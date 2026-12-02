@@ -1,0 +1,762 @@
+From d3c5817997f9e1efd60962103a7ed0393cf5116f Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Pablo=20Ruiz=20Abell=C3=A1n?= <pablikoruab98@gmail.com>
+Date: Wed, 2 Dec 2026 14:37:23 +0100
+Subject: [PATCH] feat: --json report for mo clean and mo optimize
+
+With --json the human text goes to stderr and stdout carries one JSON
+document, written at the end of the run: items with id, label, bytes,
+count, needs_privileges, status (pending, done, skipped, failed) and
+detail; steps Mole only suggests go to review[]. Without --json the
+output is unchanged.
+
+clean: report_line, skip_line and review_line feed the report; the
+steps that need root (package cache, journal) are marked and, with
+MOLE_NO_SUDO=1 or no sudo, reported as skipped. optimize: one item per
+task, outcome as status and detail, plus the lines the task printed.
+
+lib/core/json_report.sh holds the helpers (bash 3.2 safe).
+---
+ bin/clean.sh             |  30 +++++-
+ bin/optimize.sh          |  38 +++++++
+ lib/core/common.sh       |   1 +
+ lib/core/json_report.sh  | 220 +++++++++++++++++++++++++++++++++++++++
+ lib/optimize/tasks.sh    |  30 +++++-
+ tests/clean_json.bats    | 116 +++++++++++++++++++++
+ tests/optimize_json.bats |  66 ++++++++++++
+ 7 files changed, 493 insertions(+), 8 deletions(-)
+ create mode 100644 lib/core/json_report.sh
+ create mode 100644 tests/clean_json.bats
+ create mode 100644 tests/optimize_json.bats
+
+diff --git a/bin/clean.sh b/bin/clean.sh
+index 3f243d63..535ce831 100755
+--- a/bin/clean.sh
++++ b/bin/clean.sh
+@@ -13,9 +13,11 @@ mole_refuse_root
+ DRY_RUN=false
+ WHITELIST_MODE=false
+ GPU_SHADERS=false
++JSON_MODE=false
+ for arg in "$@"; do
+     case "$arg" in
+         --dry-run | -n) DRY_RUN=true ;;
++        --json) JSON_MODE=true ;;
+         --whitelist) WHITELIST_MODE=true ;;
+         --gpu-shaders) GPU_SHADERS=true ;;
+         --debug) export MO_DEBUG=1 ;;
+@@ -27,6 +29,7 @@ for arg in "$@"; do
+             echo ""
+             echo "Options:"
+             echo "  --dry-run, -n     Preview cleanup without making changes"
++            echo "  --json            Print one JSON report on stdout (text goes to stderr)"
+             echo "  --whitelist       Choose what clean keeps"
+             echo "  --gpu-shaders     Also clean GPU shader caches (games compile them again on next launch)"
+             echo "  --debug           Show detailed operation logs"
+@@ -41,6 +44,7 @@ for arg in "$@"; do
+     esac
+ done
+ export DRY_RUN
++[[ "$JSON_MODE" == "true" ]] && mole_json_start
+ 
+ TOTAL_KB=0
+ TOTAL_ITEMS=0
+@@ -52,6 +56,7 @@ report_line() {
+     local label="$1" kb="$2" count="$3" note="${4:-}"
+     local size count_note=""
+     stop_section_spinner
++    [[ "$MOLE_JSON" == "true" ]] && mole_json_clean_row "$label" "$kb" "$count" "$note"
+     size=$(bytes_to_human_kb "$kb")
+     [[ "$count" -gt 1 ]] && count_note="$(mole_count_label "$count" item), "
+     if [[ "$DRY_RUN" == "true" ]]; then
+@@ -64,6 +69,7 @@ report_line() {
+ 
+ skip_line() {
+     stop_section_spinner
++    [[ "$MOLE_JSON" == "true" ]] && mole_json_clean_skip "$1"
+     echo -e "  ${GRAY}${ICON_EMPTY} $1${NC}"
+     note_activity
+ }
+@@ -71,6 +77,7 @@ skip_line() {
+ # Something Mole leaves for the user, with the command that would act on it.
+ review_line() {
+     stop_section_spinner
++    [[ "$MOLE_JSON" == "true" ]] && mole_json_clean_review "$1"
+     echo -e "  ${YELLOW}${ICON_REVIEW}${NC} $1"
+     note_activity
+ }
+@@ -446,7 +453,7 @@ clean_user_rules() {
+         if [[ "$redirected" == true && "$root" == "$MOLE_CACHE_HOME/"* ]]; then
+             if [[ "$told" == false ]]; then
+                 group_flush
+-                skip_line "Cache folder $(mole_display_path "$MOLE_CACHE_HOME") is redirected elsewhere · left alone"
++                MOLE_JSON_ID_HINT=cache_redirected skip_line "Cache folder $(mole_display_path "$MOLE_CACHE_HOME") is redirected elsewhere · left alone"
+                 told=true
+             fi
+             continue
+@@ -648,7 +655,7 @@ clean_flatpak_unused() {
+         return 0
+     fi
+     if [[ "$DRY_RUN" == "true" ]]; then
+-        skip_line "$label · would run flatpak uninstall --user --unused"
++        MOLE_JSON_STATUS=pending skip_line "$label · would run flatpak uninstall --user --unused"
+         return 0
+     fi
+     local before after
+@@ -662,6 +669,7 @@ clean_flatpak_unused() {
+         fi
+     else
+         log_error "flatpak uninstall --user --unused failed"
++        mole_json_clean_failed "$label" "flatpak uninstall --user --unused failed"
+     fi
+ }
+ 
+@@ -751,7 +759,7 @@ clean_system() {
+ 
+     if [[ "$have_paccache" == "true" || "$have_apt" == "true" || "$have_journal" == "true" ]]; then
+         if [[ "$DRY_RUN" != "true" && "$SYSTEM_READY" != "true" ]]; then
+-            skip_line "$(sudo_items_label) · skipped without sudo"
++            MOLE_JSON_PRIV=1 MOLE_JSON_DETAIL=needs_privileges skip_line "$(sudo_items_label) · skipped without sudo"
+         else
+             clean_system_sudo_items "$have_paccache" "$have_journal" "$have_apt"
+         fi
+@@ -766,6 +774,7 @@ clean_system() {
+ 
+ clean_system_sudo_items() {
+     local have_paccache="$1" have_journal="$2" have_apt="${3:-false}"
++    local MOLE_JSON_PRIV=1 # every row below is a step that needs root
+     if [[ "$have_paccache" == "true" ]]; then
+         if mole_whitelisted "Package cache" "$PACMAN_CACHE_DIR"; then
+             skip_line "$(whitelist_note "Package cache")"
+@@ -798,6 +807,7 @@ clean_system_sudo_items() {
+                     add_total "$freed_kb" "$count"
+                 else
+                     log_error "paccache -rk2 failed"
++                    mole_json_clean_failed "Package cache, older versions" "paccache -rk2 failed"
+                 fi
+             fi
+         fi
+@@ -812,7 +822,7 @@ clean_system_sudo_items() {
+         else
+             before=$(journal_usage_kb)
+             if [[ "$DRY_RUN" == "true" ]]; then
+-                ((before > 0)) && skip_line "Journal logs older than 2 weeks · journal uses $(bytes_to_human_kb "$before") now"
++                ((before > 0)) && MOLE_JSON_STATUS=pending skip_line "Journal logs older than 2 weeks · journal uses $(bytes_to_human_kb "$before") now"
+             elif mole_c sudo journalctl --vacuum-time=2weeks > /dev/null 2>&1; then
+                 after=$(journal_usage_kb)
+                 # The vacuum ran as root; it is logged even when the size could
+@@ -822,6 +832,8 @@ clean_system_sudo_items() {
+                     report_line "Journal logs older than 2 weeks" "$((before - after))" 1
+                     add_total "$((before - after))" 1
+                 fi
++            else
++                mole_json_clean_failed "Journal logs older than 2 weeks" "journalctl --vacuum-time=2weeks failed"
+             fi
+         fi
+     fi
+@@ -848,6 +860,7 @@ apt_autoclean_preview() {
+ # no longer download, the counterpart of paccache -rk2; apt-get clean, which
+ # empties the cache, is never run. Skipped while apt or dpkg runs.
+ clean_apt_cache() {
++    local MOLE_JSON_PRIV=1 # needs root: sudo apt-get autoclean
+     if mole_whitelisted "Package cache" "$APT_ARCHIVES_DIR"; then
+         skip_line "$(whitelist_note "Package cache")"
+         return 0
+@@ -876,6 +889,7 @@ clean_apt_cache() {
+         add_total "$freed_kb" "$count"
+     else
+         log_error "apt-get autoclean failed"
++        mole_json_clean_failed "Package cache, old package files" "apt-get autoclean failed"
+     fi
+ }
+ 
+@@ -960,6 +974,13 @@ refuse_cleanup_without_write_access() {
+     return 1
+ }
+ 
++mole_json_clean_done() {
++    [[ "$MOLE_JSON" == "true" ]] || return 0
++    local mode=applied
++    [[ "$DRY_RUN" == "true" ]] && mode=preview
++    mole_json_emit clean "$mode" "$((TOTAL_KB * 1024))" true
++}
++
+ main() {
+     local initial_free
+     initial_free=$(get_free_space_kb "$HOME")
+@@ -1009,6 +1030,7 @@ main() {
+     fi
+     print_summary_block "$heading" "${details[@]}"
+     mole_sudo_end
++    mole_json_clean_done
+ }
+ 
+ # Sourced by the bats tests for its functions; run directly otherwise.
+diff --git a/bin/optimize.sh b/bin/optimize.sh
+index 866fcd6e..ff1b9a1d 100755
+--- a/bin/optimize.sh
++++ b/bin/optimize.sh
+@@ -17,9 +17,11 @@ source "$SCRIPT_DIR/lib/optimize/tasks.sh"
+ mole_refuse_root
+ 
+ DRY_RUN=false
++JSON_MODE=false
+ for arg in "$@"; do
+     case "$arg" in
+         --dry-run | -n) DRY_RUN=true ;;
++        --json) JSON_MODE=true ;;
+         --debug) export MO_DEBUG=1 ;;
+         -h | --help)
+             echo "Usage: mo optimize [OPTIONS]"
+@@ -28,6 +30,7 @@ for arg in "$@"; do
+             echo ""
+             echo "Options:"
+             echo "  --dry-run, -n     Preview optimization without making changes"
++            echo "  --json            Print one JSON report on stdout (text goes to stderr)"
+             echo "  --debug           Show detailed operation logs"
+             echo "  -h, --help        Show this help message"
+             exit 0
+@@ -40,6 +43,7 @@ for arg in "$@"; do
+     esac
+ done
+ export DRY_RUN
++[[ "$JSON_MODE" == "true" ]] && mole_json_start
+ 
+ trap 'stop_inline_spinner; show_cursor; echo ""; exit 130' INT TERM
+ 
+@@ -117,12 +121,45 @@ run_task() {
+     echo -e "${BLUE}${ICON_ARROW} ${name}${NC}"
+     _OPT_CURRENT="$name"
+     before=${#OPT_TASK_OUTCOMES[@]}
++    OPT_JSON_MSGS=()
+     "$fn" || true
+     # Every task records exactly one outcome; a task that did not is a bug.
+     if ((${#OPT_TASK_OUTCOMES[@]} != before + 1)); then
+         OPT_TASK_NAMES=("${OPT_TASK_NAMES[@]:0:before}" "$name")
+         OPT_TASK_OUTCOMES=("${OPT_TASK_OUTCOMES[@]:0:before}" failed)
+     fi
++    json_task_item "$name" "$fn" "${OPT_TASK_OUTCOMES[before]}"
++}
++
++# --json: one item per task. outcome (applied, unchanged, skipped, unavailable,
++# attention, failed) becomes status and detail as in contracts/v1.md 5.3.
++json_task_item() {
++    [[ "$MOLE_JSON" == "true" ]] || return 0
++    local name="$1" fn="$2" outcome="$3" status msgs
++    case "$outcome" in
++        applied) if [[ "$DRY_RUN" == "true" ]]; then status="pending"; else status="done"; fi ;;
++        failed) status=failed ;;
++        *) status=skipped ;;
++    esac
++    mole_json_join OPT_JSON_MSGS
++    msgs="$_MJ_OUT"
++    mole_json_item "${fn#task_}" "$name" "" "" false "$status" "$outcome" "\"outcome\":\"$outcome\",\"messages\":[$msgs]"
++}
++
++json_optimize_done() {
++    [[ "$MOLE_JSON" == "true" ]] || return 0
++    local mode=applied total=""
++    if [[ "$DRY_RUN" == "true" ]]; then
++        mode=preview
++    else
++        total="$OPT_RECLAIMED_BYTES"
++    fi
++    local o counts="" n
++    for o in applied unchanged skipped unavailable attention failed; do
++        n=$(opt_count "$o")
++        counts+="${counts:+,}\"$o\":$n"
++    done
++    mole_json_emit optimize "$mode" "$total" true "\"outcomes\":{$counts}"
+ }
+ 
+ show_summary() {
+@@ -197,6 +234,7 @@ main() {
+ 
+     show_summary
+     echo ""
++    json_optimize_done
+     local i
+     for i in "${!OPT_TASK_OUTCOMES[@]}"; do
+         [[ "${OPT_TASK_OUTCOMES[i]}" == failed ]] && log_operation optimize TASK_FAILED "${OPT_TASK_NAMES[i]}" "task outcome"
+diff --git a/lib/core/common.sh b/lib/core/common.sh
+index b38804cd..eab4015e 100644
+--- a/lib/core/common.sh
++++ b/lib/core/common.sh
+@@ -9,6 +9,7 @@ source "$_MOLE_COMMON_DIR/ui.sh"
+ source "$_MOLE_COMMON_DIR/log.sh"
+ source "$_MOLE_COMMON_DIR/delete.sh"
+ source "$_MOLE_COMMON_DIR/snapshots.sh"
++source "$_MOLE_COMMON_DIR/json_report.sh"
+ 
+ # Refuse root: user state must never be touched with inherited privileges.
+ mole_refuse_root() {
+diff --git a/lib/core/json_report.sh b/lib/core/json_report.sh
+new file mode 100644
+index 00000000..7a7d1965
+--- /dev/null
++++ b/lib/core/json_report.sh
+@@ -0,0 +1,220 @@
++#!/bin/bash
++# Mole CLI (Linux) - JSON report for `mo clean --json` and `mo optimize --json`.
++#
++# With --json, everything Mole prints for people goes to stderr and stdout
++# carries one JSON document, written once at the end of the run. Without
++# --json nothing here runs and the output is unchanged. Items follow the
++# `items[]` of the Crewdeck ActionReport (contracts/v1.md, 5.3):
++#   id, label, bytes, count, needs_privileges, status, detail
++# Bash 3.2 safe (the macOS fork carries the same file with MOLE_JSON_OS=macos);
++# no command substitution in the hot path, results come back in globals.
++
++if [[ -n "${MOLE_JSON_REPORT_LOADED:-}" ]]; then
++    return 0
++fi
++MOLE_JSON_REPORT_LOADED=1
++
++MOLE_JSON_OS="linux"
++MOLE_JSON=false
++MOLE_JSON_ITEMS=()
++MOLE_JSON_REVIEW=()
++MOLE_JSON_USED_IDS=$'\n'
++MOLE_JSON_ANY_PRIV=false
++
++# Set by a caller for the next item only (`MOLE_JSON_X=v fn`, or `local`).
++MOLE_JSON_PRIV=0       # 1: the step needs root
++MOLE_JSON_STATUS=""    # overrides the default status of the line
++MOLE_JSON_DETAIL=""    # overrides the detail taken from the line
++MOLE_JSON_ID_HINT=""   # overrides the id taken from the label
++MOLE_JSON_NO_BYTES=0   # 1: the size on the line is not what the step frees
++
++# Result slots (globals, so no subshell is needed).
++_MJ_OUT=""
++
++# Turn the JSON mode on: human text moves to stderr, the report goes to fd 7.
++mole_json_start() {
++    MOLE_JSON=true
++    exec 7>&1 1>&2
++}
++
++# _MJ_OUT = $1 escaped for a JSON string (no quotes).
++mole_json_escape() {
++    local s="$1" c
++    s=${s//\\/\\\\}
++    s=${s//\"/\\\"}
++    s=${s//$'\n'/\\n}
++    s=${s//$'\r'/\\r}
++    s=${s//$'\t'/\\t}
++    while [[ "$s" =~ ([[:cntrl:]]) ]]; do
++        c="${BASH_REMATCH[1]}"
++        s=${s//"$c"/$(printf '\\u%04x' "'$c")}
++    done
++    _MJ_OUT="$s"
++}
++
++# _MJ_OUT = "$1" as a JSON string, or null when empty.
++mole_json_str() {
++    if [[ -z "$1" ]]; then
++        _MJ_OUT="null"
++        return 0
++    fi
++    mole_json_escape "$1"
++    _MJ_OUT="\"$_MJ_OUT\""
++}
++
++# _MJ_OUT = $1 as a JSON integer, or null when it is not one.
++mole_json_int() {
++    if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
++        _MJ_OUT=$((10#$1))
++    else
++        _MJ_OUT="null"
++    fi
++}
++
++# _MJ_OUT = $1 without colour codes, trimmed.
++mole_json_plain() {
++    local s="$1" re=$'\033''\[[0-9;]*[A-Za-z]'
++    while [[ "$s" =~ $re ]]; do
++        s=${s//"${BASH_REMATCH[0]}"/}
++    done
++    s=${s#"${s%%[![:space:]]*}"}
++    s=${s%"${s##*[![:space:]]}"}
++    _MJ_OUT="$s"
++}
++
++# _MJ_OUT = stable snake_case id from $1 (unique inside the report).
++mole_json_make_id() {
++    local base id n=1
++    base=$(printf '%s' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -e 's/[^a-z0-9]\{1,\}/_/g' -e 's/^_//' -e 's/_$//')
++    [[ -n "$base" ]] || base="item"
++    id="$base"
++    while [[ "$MOLE_JSON_USED_IDS" == *$'\n'"$id"$'\n'* ]]; do
++        n=$((n + 1))
++        id="${base}_$n"
++    done
++    MOLE_JSON_USED_IDS+="$id"$'\n'
++    _MJ_OUT="$id"
++}
++
++# mole_json_item <id|""> <label> <bytes|""> <count|""> <needs_privileges true|false> <status> <detail|""> [<extra fields>]
++# <extra fields> is raw JSON members without braces, e.g. "outcome":"applied".
++mole_json_item() {
++    local id="$1" label="$2" bytes="$3" count="$4" priv="$5" status="$6" detail="$7" extra="${8:-}"
++    local j_id j_label j_bytes j_count j_detail
++    [[ -n "$id" ]] || id="$label"
++    mole_json_make_id "$id"
++    j_id="$_MJ_OUT"
++    mole_json_escape "$label"
++    j_label="$_MJ_OUT"
++    mole_json_int "$bytes"
++    j_bytes="$_MJ_OUT"
++    mole_json_int "$count"
++    j_count="$_MJ_OUT"
++    mole_json_str "$detail"
++    j_detail="$_MJ_OUT"
++    [[ "$priv" == true ]] && MOLE_JSON_ANY_PRIV=true
++    MOLE_JSON_ITEMS+=("{\"id\":\"$j_id\",\"label\":\"$j_label\",\"bytes\":$j_bytes,\"count\":$j_count,\"needs_privileges\":$priv,\"status\":\"$status\",\"detail\":$j_detail${extra:+,$extra}}")
++}
++
++# One line Mole hints at but never acts on (a command for the user).
++# mole_json_review <label> <detail>
++mole_json_review() {
++    local j_label j_detail
++    mole_json_escape "$1"
++    j_label="$_MJ_OUT"
++    mole_json_str "$2"
++    j_detail="$_MJ_OUT"
++    MOLE_JSON_REVIEW+=("{\"label\":\"$j_label\",\"detail\":$j_detail}")
++}
++
++# Split "label · detail" (colour codes allowed) into _MJ_LABEL and _MJ_DETAIL.
++_MJ_LABEL=""
++_MJ_DETAIL=""
++mole_json_split_line() {
++    mole_json_plain "$1"
++    local text="$_MJ_OUT"
++    if [[ "$text" == *" · "* ]]; then
++        _MJ_LABEL="${text%% · *}"
++        _MJ_DETAIL="${text#* · }"
++    else
++        _MJ_LABEL="$text"
++        _MJ_DETAIL=""
++    fi
++}
++
++# The id of the line: the caller's hint, else the label.
++_mj_line_id() {
++    if [[ -n "$MOLE_JSON_ID_HINT" ]]; then
++        printf '%s' "$MOLE_JSON_ID_HINT"
++    else
++        printf '%s' "$1"
++    fi
++}
++
++# report_line: a measured step. Preview: pending. Real run: done.
++# mole_json_clean_row <label> <kb> <count> <note>
++mole_json_clean_row() {
++    local label="$1" kb="$2" count="$3" note="${4:-}" status bytes priv=false id
++    mole_json_plain "$label"
++    label="$_MJ_OUT"
++    mole_json_plain "$note"
++    note="${_MJ_OUT#(}"
++    note="${note%)}"
++    if [[ "${DRY_RUN:-false}" == "true" ]]; then status="pending"; else status="done"; fi
++    [[ -n "$MOLE_JSON_STATUS" ]] && status="$MOLE_JSON_STATUS"
++    [[ "$MOLE_JSON_PRIV" == 1 ]] && priv=true
++    bytes=""
++    if [[ "$kb" =~ ^[0-9]+$ && "$MOLE_JSON_NO_BYTES" != 1 ]]; then
++        bytes=$((10#$kb * 1024))
++    fi
++    id=$(_mj_line_id "$label")
++    mole_json_item "$id" "$label" "$bytes" "$count" "$priv" "$status" "${MOLE_JSON_DETAIL:-$note}"
++}
++
++# skip_line: a step left alone, or (with MOLE_JSON_STATUS=pending) one that
++# would run but has no size.
++mole_json_clean_skip() {
++    local priv=false status="skipped" id
++    mole_json_split_line "$1"
++    [[ "$MOLE_JSON_PRIV" == 1 ]] && priv=true
++    [[ -n "$MOLE_JSON_STATUS" ]] && status="$MOLE_JSON_STATUS"
++    id=$(_mj_line_id "$_MJ_LABEL")
++    mole_json_item "$id" "$_MJ_LABEL" "" "" "$priv" "$status" "${MOLE_JSON_DETAIL:-$_MJ_DETAIL}"
++}
++
++# A real step that was tried and failed.
++mole_json_clean_failed() {
++    [[ "$MOLE_JSON" == "true" ]] || return 0
++    local label="$1" detail="${2:-}" priv=false
++    [[ "$MOLE_JSON_PRIV" == 1 ]] && priv=true
++    mole_json_item "$label" "$label" "" "" "$priv" "failed" "$detail"
++}
++
++mole_json_clean_review() {
++    mole_json_split_line "$1"
++    mole_json_review "$_MJ_LABEL" "$_MJ_DETAIL"
++}
++
++# _MJ_OUT = the elements of the named array joined with commas.
++mole_json_join() {
++    local name="$1" n i out=""
++    eval "n=\${#${name}[@]}"
++    for ((i = 0; i < n; i++)); do
++        eval "out+=\"\${out:+,}\${${name}[$i]}\""
++    done
++    _MJ_OUT="$out"
++}
++
++# Write the report to fd 7.
++# mole_json_emit <command> <mode> <total_bytes|""> <complete true|false> [<extra top-level members>]
++mole_json_emit() {
++    local command="$1" mode="$2" total="$3" complete="$4" extra="${5:-}" items review j_total
++    mole_json_join MOLE_JSON_ITEMS
++    items="$_MJ_OUT"
++    mole_json_join MOLE_JSON_REVIEW
++    review="$_MJ_OUT"
++    mole_json_int "$total"
++    j_total="$_MJ_OUT"
++    printf '{"emitter_version":1,"command":"%s","os":"%s","mode":"%s","complete":%s,"needs_privileges":%s,"total_bytes":%s,%s"items":[%s],"review":[%s]}\n' \
++        "$command" "$MOLE_JSON_OS" "$mode" "$complete" "$MOLE_JSON_ANY_PRIV" "$j_total" "${extra:+$extra,}" "$items" "$review" >&7
++}
+diff --git a/lib/optimize/tasks.sh b/lib/optimize/tasks.sh
+index fa950204..9af81b05 100644
+--- a/lib/optimize/tasks.sh
++++ b/lib/optimize/tasks.sh
+@@ -22,17 +22,39 @@ declare -a OPT_TASK_OUTCOMES=()
+ OPT_RECLAIMED_BYTES=0
+ _OPT_CURRENT=""
+ 
++# --json: the lines a task prints, kept for the report of that task.
++OPT_JSON_MSGS=()
++opt_json_msg() {
++    [[ "${MOLE_JSON:-false}" == "true" ]] || return 0
++    mole_json_plain "$2"
++    mole_json_escape "$_MJ_OUT"
++    OPT_JSON_MSGS+=("{\"kind\":\"$1\",\"text\":\"$_MJ_OUT\"}")
++}
++
+ opt_line() {
++    opt_json_msg line "$1"
+     if [[ "${DRY_RUN:-false}" == "true" ]]; then
+         echo -e "  ${YELLOW}${ICON_DRY_RUN}${NC} $1"
+     else
+         echo -e "  ${GREEN}${ICON_SUCCESS}${NC} $1"
+     fi
+ }
+-opt_warn() { echo -e "  ${YELLOW}${ICON_WARNING}${NC} $1"; }
+-opt_gray() { echo -e "  ${GRAY}${ICON_EMPTY} $1${NC}"; }
+-opt_sub() { echo -e "    ${GRAY}${ICON_SUBLIST}${NC} $1"; }
+-opt_hint() { echo -e "    ${GRAY}$1${NC}"; }
++opt_warn() {
++    opt_json_msg warn "$1"
++    echo -e "  ${YELLOW}${ICON_WARNING}${NC} $1"
++}
++opt_gray() {
++    opt_json_msg gray "$1"
++    echo -e "  ${GRAY}${ICON_EMPTY} $1${NC}"
++}
++opt_sub() {
++    opt_json_msg sub "$1"
++    echo -e "    ${GRAY}${ICON_SUBLIST}${NC} $1"
++}
++opt_hint() {
++    opt_json_msg hint "$1"
++    echo -e "    ${GRAY}$1${NC}"
++}
+ # singular or plural verb phrase for a count
+ opt_agree() { if [[ "$1" == "1" ]]; then printf '%s' "$2"; else printf '%s' "$3"; fi; }
+ 
+diff --git a/tests/clean_json.bats b/tests/clean_json.bats
+new file mode 100644
+index 00000000..23771aec
+--- /dev/null
++++ b/tests/clean_json.bats
+@@ -0,0 +1,116 @@
++#!/usr/bin/env bats
++
++# mo clean --json: one JSON report on stdout, the human text on stderr, and the
++# human text unchanged without --json.
++
++bats_require_minimum_version 1.5.0
++
++load helpers
++
++# Evaluate a Python expression on the JSON document in $output.
++json_get() {
++    printf '%s' "$output" | python3 -c 'import json,sys; d=json.load(sys.stdin); print('"$1"')'
++}
++
++# The script, as a user runs it. Extra arguments are mo clean's.
++run_clean() {
++    run --separate-stderr env HOME="$HOME" MO_NO_OPLOG=1 bash "$REPO/bin/clean.sh" "$@"
++}
++
++fixture_caches() {
++    mkdir -p "$HOME/.cache/pip/http" "$HOME/.npm/_cacache"
++    head -c 2097152 /dev/zero > "$HOME/.cache/pip/http/blob"
++    head -c 3145728 /dev/zero > "$HOME/.npm/_cacache/blob"
++}
++
++@test "--json is in the help, and an unknown option still fails" {
++    run_clean --help
++    [ "$status" -eq 0 ]
++    [[ "$output" == *"--json"* ]]
++    run_clean --bogus
++    [ "$status" -eq 1 ]
++}
++
++@test "dry run: stdout is one valid JSON report, items follow the ActionReport" {
++    fixture_caches
++    run_clean --dry-run --json
++    [ "$status" -eq 0 ]
++    [ "$(printf '%s\n' "$output" | wc -l)" -eq 1 ]
++    [ "$(json_get 'd["command"], d["os"], d["mode"], d["complete"], d["needs_privileges"]')" = "clean linux preview True False" ]
++    [ "$(json_get '[i["id"] for i in d["items"]]')" = "['npm_cache', 'pip_cache']" ]
++    [ "$(json_get 'd["total_bytes"] == sum(i["bytes"] for i in d["items"])')" = "True" ]
++    [ "$(json_get 'sorted(set(i["status"] for i in d["items"]))')" = "['pending']" ]
++    [ "$(json_get 'all(set(i) == {"id","label","bytes","count","needs_privileges","status","detail"} for i in d["items"])')" = "True" ]
++    [ "$(json_get '[i["label"] for i in d["items"] if i["id"] == "pip_cache"][0]')" = "pip cache" ]
++    [[ "$stderr" == *"Dry run complete"* ]]
++}
++
++@test "the text of a run is the same with and without --json (it goes to stderr)" {
++    fixture_caches
++    run_clean --dry-run
++    local plain="$output"
++    run_clean --dry-run --json
++    [ "$stderr" = "$plain" ]
++}
++
++@test "a real run reports done and the bytes it freed; the files are gone" {
++    fixture_caches
++    run_clean --json
++    [ "$status" -eq 0 ]
++    [ "$(json_get 'd["mode"], d["complete"]')" = "applied True" ]
++    [ "$(json_get 'sorted(set(i["status"] for i in d["items"] if not i["needs_privileges"]))')" = "['done']" ]
++    [ ! -e "$HOME/.cache/pip/http/blob" ]
++}
++
++@test "real run with MOLE_NO_SUDO: the root step is skipped with needs_privileges and sudo is never called" {
++    fixture_caches
++    fake_command journalctl 'echo "Archived and active journals take up 8.0M in the file system."'
++    fake_command sudo 'echo "$*" >> "'"$TEST_ROOT"'/sudo.log"; exit 0'
++    export MOLE_NO_SUDO=1
++    run_clean --json
++    [ "$status" -eq 0 ]
++    [ "$(json_get 'd["needs_privileges"]')" = "True" ]
++    [ "$(json_get '[(i["status"], i["detail"]) for i in d["items"] if i["needs_privileges"]]')" = "[('skipped', 'needs_privileges')]" ]
++    [ ! -e "$TEST_ROOT/sudo.log" ]
++}
++
++@test "system steps in a preview: measured without root, so pending with needs_privileges, bytes null for the journal" {
++    mkdir -p "$TEST_ROOT/archives"
++    fake_command pgrep 'exit 1'
++    fake_command apt-get '[[ "$1" == -s && "$2" == autoclean ]] && { echo "Del molefake 0.1-1 [300 kB]"; echo "Del big 3 [2.5 MB]"; }; exit 0'
++    fake_command journalctl 'echo "Archived and active journals take up 8.0M in the file system."'
++    mole_run clean 'exec 2>/dev/null; mole_json_start; APT_ARCHIVES_DIR="'"$TEST_ROOT"'/archives"; DRY_RUN=true
++        clean_system_sudo_items false true true; mole_json_clean_done'
++    [ "$status" -eq 0 ]
++    [ "$(json_get '[(i["id"], i["bytes"], i["count"], i["status"], i["needs_privileges"]) for i in d["items"]]')" = "[('package_cache_old_package_files', 2799616, 2, 'pending', True), ('journal_logs_older_than_2_weeks', None, None, 'pending', True)]" ]
++    [ "$(json_get '[i["detail"] for i in d["items"]]')" = "['no longer downloadable', 'journal uses 8.4MB now']" ]
++}
++
++@test "a root step that fails in a real run is a failed item, not silence" {
++    mkdir -p "$TEST_ROOT/sys/var/cache/pacman/pkg"
++    fake_command paccache '[[ "$1" == -dk2 ]] && echo "==> finished dry run: 3 candidates (disk space saved: 2.00 MiB)"; exit 0'
++    fake_command sudo 'exit 1'
++    mole_run clean 'exec 2>/dev/null; mole_json_start; PACMAN_CACHE_DIR="'"$TEST_ROOT"'/sys/var/cache/pacman/pkg"; SYSTEM_READY=true
++        clean_system_sudo_items true false false; mole_json_clean_done'
++    [ "$status" -eq 0 ]
++    [ "$(json_get '[(i["label"], i["status"], i["needs_privileges"]) for i in d["items"]]')" = "[('Package cache, older versions', 'failed', True)]" ]
++}
++
++@test "whitelisted and left-alone lines are skipped items with their reason; review lines are listed apart" {
++    mole_run clean 'exec 2>/dev/null; mole_json_start
++        skip_line "$(whitelist_note Trash)"
++        review_line "Core dumps · 2 dumps, 1MB, ${GRAY}sudo rm /var/lib/systemd/coredump/core.*${NC}"
++        mole_json_clean_done'
++    [ "$status" -eq 0 ]
++    [ "$(json_get '[(i["id"], i["status"], i["detail"]) for i in d["items"]]')" = "[('trash', 'skipped', 'skipped (whitelist)')]" ]
++    [ "$(json_get '[(r["label"], r["detail"]) for r in d["review"]]')" = "[('Core dumps', '2 dumps, 1MB, sudo rm /var/lib/systemd/coredump/core.*')]" ]
++}
++
++@test "ids are stable snake_case and unique; text with quotes, tabs and colours stays valid JSON" {
++    mole_run clean 'exec 2>/dev/null; mole_json_start
++        report_line "Two \"words\" & more" 10 1
++        report_line "Two \"words\" & more" 20 2 " ${GRAY}(a	tab)${NC}"
++        mole_json_clean_done'
++    [ "$status" -eq 0 ]
++    [ "$(json_get '[(i["id"], i["label"], i["bytes"], i["detail"]) for i in d["items"]]')" = "[('two_words_more', 'Two \"words\" & more', 10240, None), ('two_words_more_2', 'Two \"words\" & more', 20480, 'a\ttab')]" ]
++}
+diff --git a/tests/optimize_json.bats b/tests/optimize_json.bats
+new file mode 100644
+index 00000000..200da6de
+--- /dev/null
++++ b/tests/optimize_json.bats
+@@ -0,0 +1,66 @@
++#!/usr/bin/env bats
++
++# mo optimize --json: one JSON report on stdout, the human text on stderr, and
++# the human text unchanged without --json.
++
++bats_require_minimum_version 1.5.0
++
++load helpers
++
++json_get() {
++    printf '%s' "$output" | python3 -c 'import json,sys; d=json.load(sys.stdin); print('"$1"')'
++}
++
++run_optimize() {
++    run --separate-stderr env HOME="$HOME" MO_NO_OPLOG=1 bash "$REPO/bin/optimize.sh" "$@"
++}
++
++desktop() {
++    local file="$1"
++    shift
++    mkdir -p "$(dirname "$file")"
++    { echo "[Desktop Entry]"; echo "Type=Application"; printf '%s\n' "$@"; } > "$file"
++}
++
++@test "--json is in the help, and an unknown option still fails" {
++    run_optimize --help
++    [ "$status" -eq 0 ]
++    [[ "$output" == *"--json"* ]]
++    run_optimize --bogus
++    [ "$status" -eq 1 ]
++}
++
++@test "dry run: one valid JSON report, one item per task, outcomes counted" {
++    run_optimize --dry-run --json
++    [ "$status" -eq 0 ]
++    [ "$(printf '%s\n' "$output" | wc -l)" -eq 1 ]
++    [ "$(json_get 'd["command"], d["os"], d["mode"], d["complete"], d["total_bytes"]')" = "optimize linux preview True None" ]
++    [ "$(json_get 'len(d["items"]) >= 8')" = "True" ]
++    [ "$(json_get 'sum(d["outcomes"].values()) == len(d["items"])')" = "True" ]
++    [ "$(json_get 'len(set(i["id"] for i in d["items"])) == len(d["items"])')" = "True" ]
++    [ "$(json_get 'all(i["status"] in ("pending","done","skipped","failed") and i["needs_privileges"] is False and i["detail"] == i["outcome"] for i in d["items"])')" = "True" ]
++    [ "$(json_get '[i["id"] for i in d["items"]][:3]')" = "['fonts', 'launchers', 'icon_cache']" ]
++}
++
++@test "the text of a run is the same with and without --json (it goes to stderr)" {
++    run_optimize --dry-run
++    local plain="$output"
++    run_optimize --dry-run --json
++    [ "$stderr" = "$plain" ]
++}
++
++@test "a task's outcome becomes status and detail: attention is skipped/attention, with the lines it printed" {
++    desktop "$HOME/.config/autostart/old.desktop" "Name=Old" "Exec=/opt/removed/old"
++    run_optimize --dry-run --json
++    [ "$status" -eq 0 ]
++    [ "$(json_get '[(i["status"], i["detail"], i["outcome"]) for i in d["items"] if i["id"] == "autostart"][0]')" = "('skipped', 'attention', 'attention')" ]
++    [ "$(json_get 'any("old.desktop" in m["text"] for i in d["items"] if i["id"] == "autostart" for m in i["messages"])')" = "True" ]
++    [ "$(json_get 'd["outcomes"]["attention"] >= 1')" = "True" ]
++}
++
++@test "a real run: mode applied, total_bytes is a number, nothing stays pending" {
++    run_optimize --json
++    [ "$status" -eq 0 ]
++    [ "$(json_get 'd["mode"], d["complete"], type(d["total_bytes"]).__name__')" = "applied True int" ]
++    [ "$(json_get 'sorted(set(i["status"] for i in d["items"]) - {"skipped", "done"})')" = "[]" ]
++}
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,2 @@
+mo clean --dry-run --json   (notty.*)
+MOLE_NO_SUDO=1 mo clean --json   (real.*, container only)

@@ -1,0 +1,36 @@
+Clean Your Linux
+
+Dry Run Mode, Preview only, no deletions
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ○ Thumbnails · 1.1MB dry
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ○ npm cache · 3.1MB dry
+  ○ pip cache · 2.1MB dry
+  ○ Go build cache · 1.1MB dry
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ○ Trash · 2.1MB dry
+
+➤ System
+  ○ Unused Flatpak runtimes · would run flatpak uninstall --user --unused
+  ○ Package cache, old package files · 194 items, 71.1MB (no longer downloadable) dry
+  ○ Journal logs older than 2 weeks · journal uses 8.4MB now
+
+======================================================================
+Dry run complete - no changes made
+Potential space: 80.6MB · 199 items
+======================================================================

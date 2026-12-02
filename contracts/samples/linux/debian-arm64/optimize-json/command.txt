@@ -1,0 +1,2 @@
+mo optimize --dry-run --json   (notty.*)
+MOLE_NO_SUDO=1 mo optimize --json   (real.*, container only)

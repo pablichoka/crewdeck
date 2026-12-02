@@ -1,0 +1,34 @@
+Clean Your Linux
+
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ✓ Thumbnails · 1.1MB
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ✓ npm cache · 3.1MB
+  ✓ pip cache · 2.1MB
+  ✓ Go build cache · 1.1MB
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ✓ Trash · 2.1MB
+
+➤ System
+  ○ Package cache and journal · skipped without sudo
+
+======================================================================
+Cleanup complete
+Removed: 9.4MB · 5 items
+Free space: 806.90GB (+9.1MB)
+======================================================================

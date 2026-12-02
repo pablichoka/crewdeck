@@ -1,0 +1,729 @@
+From 74b80d80429a82a3720db08fa615f81f93bf7736 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Pablo=20Ruiz=20Abell=C3=A1n?= <pablikoruab98@gmail.com>
+Date: Wed, 2 Dec 2026 14:55:27 +0100
+Subject: [PATCH] feat: --json report for mo clean and mo optimize
+
+With --json the human text goes to stderr and stdout carries one JSON
+document, written at the end of the run: items with id, label, bytes,
+count, needs_privileges, status (pending, done, skipped, failed) and
+detail. Without --json the output is unchanged.
+
+clean: one item per section, built from the preview ledger (dry run;
+rows covered by a measured ancestor are listed in paths[] but not
+counted, as in the human totals) or from mole_add_cleaned_row (real run).
+The System step is reported as skipped with needs_privileges when there
+is no sudo. optimize: one item per catalog action, the outcome as status
+and detail, plus the lines the task printed.
+
+lib/core/json_report.sh holds the helpers (bash 3.2 safe).
+---
+ bin/clean.sh             |  92 ++++++++++++++++++++++++
+ bin/optimize.sh          |   7 ++
+ lib/core/common.sh       |   1 +
+ lib/core/file_ops.sh     |   3 +
+ lib/core/help.sh         |   2 +
+ lib/core/json_report.sh  | 145 ++++++++++++++++++++++++++++++++++++++
+ lib/optimize/outcomes.sh |  39 +++++++++++
+ lib/optimize/tasks.sh    |   6 ++
+ tests/clean_json.bats    | 147 +++++++++++++++++++++++++++++++++++++++
+ tests/optimize_json.bats |  74 ++++++++++++++++++++
+ 10 files changed, 516 insertions(+)
+ create mode 100644 lib/core/json_report.sh
+ create mode 100644 tests/clean_json.bats
+ create mode 100644 tests/optimize_json.bats
+
+diff --git a/bin/clean.sh b/bin/clean.sh
+index dc2dcb85..0d4a4cfe 100755
+--- a/bin/clean.sh
++++ b/bin/clean.sh
+@@ -483,6 +483,7 @@ render_clean_preview_from_ledger() {
+ 
+             [[ "$size_kb" =~ ^[0-9]+$ ]] || size_kb=0
+             [[ "$count" =~ ^[0-9]+$ && "$count" -gt 0 ]] || count=1
++            [[ "$MOLE_JSON" == "true" ]] && mole_json_clean_row "$section" "$size_kb" "$count" "$size_known" "$path" "$covered_by"
+             local item_note=""
+             [[ "$count" -gt 1 ]] && item_note=", $count items"
+             # A row inside another measured candidate stays visible, so the
+@@ -514,6 +515,91 @@ render_clean_preview_from_ledger() {
+     fi
+ }
+ 
++# --json: one item per section, the same grouping the human run prints.
++# Rows come from the preview ledger (dry run) or from mole_add_cleaned_row
++# (real run), and are counted exactly as the human totals count them: a row
++# covered by a measured ancestor is listed but adds nothing.
++MOLE_JSON_SEC_NAMES=()
++MOLE_JSON_SEC_KB=()
++MOLE_JSON_SEC_COUNT=()
++MOLE_JSON_SEC_UNKNOWN=()
++MOLE_JSON_SEC_PATHS=()
++
++# Args: section, size_kb, count, size_known, path (optional), covered_by (optional)
++mole_json_clean_row() {
++    local section="${1:-Uncategorized}" size_kb="${2:-0}" count="${3:-1}" size_known="${4:-true}" path="${5:-}" covered_by="${6:-}"
++    local i n=${#MOLE_JSON_SEC_NAMES[@]} idx=-1 bytes="null"
++    for ((i = 0; i < n; i++)); do
++        if [[ "${MOLE_JSON_SEC_NAMES[$i]}" == "$section" ]]; then
++            idx=$i
++            break
++        fi
++    done
++    if [[ $idx -lt 0 ]]; then
++        idx=$n
++        MOLE_JSON_SEC_NAMES[idx]="$section"
++        MOLE_JSON_SEC_KB[idx]=0
++        MOLE_JSON_SEC_COUNT[idx]=0
++        MOLE_JSON_SEC_UNKNOWN[idx]=0
++        MOLE_JSON_SEC_PATHS[idx]=""
++    fi
++    [[ "$size_kb" =~ ^[0-9]+$ ]] || size_kb=0
++    [[ "$count" =~ ^[0-9]+$ ]] || count=1
++    [[ "$size_known" == "true" ]] && bytes=$((size_kb * 1024))
++    if [[ -z "$covered_by" ]]; then
++        MOLE_JSON_SEC_KB[idx]=$((MOLE_JSON_SEC_KB[idx] + size_kb))
++        MOLE_JSON_SEC_COUNT[idx]=$((MOLE_JSON_SEC_COUNT[idx] + count))
++        [[ "$size_known" == "true" ]] || MOLE_JSON_SEC_UNKNOWN[idx]=$((MOLE_JSON_SEC_UNKNOWN[idx] + 1))
++    fi
++    if [[ -n "$path" ]]; then
++        local j_path j_covered
++        mole_json_escape "$path"
++        j_path="$_MJ_OUT"
++        mole_json_str "$covered_by"
++        j_covered="$_MJ_OUT"
++        MOLE_JSON_SEC_PATHS[idx]+="${MOLE_JSON_SEC_PATHS[idx]:+,}{\"path\":\"$j_path\",\"bytes\":$bytes,\"count\":$count,\"covered_by\":$j_covered}"
++    fi
++}
++
++# Write the report. Arg: the exit status the run ends with (0, or the timeout
++# or signal status that cut it short).
++mole_json_clean_done() {
++    [[ "$MOLE_JSON" == "true" ]] || return 0
++    local cancel_rc="${1:-0}" mode="applied" status="done" partial="false" complete="false"
++    local i n=${#MOLE_JSON_SEC_NAMES[@]} bytes extra priv family
++    if [[ "$DRY_RUN" == "true" ]]; then
++        mode="preview"
++        status="pending"
++        [[ "${DRY_RUN_TOTAL_PARTIAL:-false}" == "true" ]] && partial="true"
++    else
++        [[ ${MOLE_CLEAN_SIZING_TIMEOUTS:-0} -gt 0 ]] && partial="true"
++    fi
++    [[ "$cancel_rc" -eq 0 ]] && complete="true"
++
++    # The system caches need root and Mole never gets it here: say so.
++    if [[ -z "$EXTERNAL_VOLUME_TARGET" && "$SYSTEM_CLEAN" != "true" ]]; then
++        mole_json_item "system" "System" "" "" true "skipped" "needs_privileges"
++    fi
++    for ((i = 0; i < n; i++)); do
++        priv=false
++        [[ "${MOLE_JSON_SEC_NAMES[$i]}" == "System" ]] && priv=true
++        bytes=$((MOLE_JSON_SEC_KB[i] * 1024))
++        extra="\"partial\":false"
++        if [[ ${MOLE_JSON_SEC_UNKNOWN[$i]} -gt 0 ]]; then
++            extra="\"partial\":true"
++            [[ ${MOLE_JSON_SEC_KB[$i]} -gt 0 ]] || bytes=""
++        fi
++        [[ "$DRY_RUN" == "true" ]] && extra+=",\"paths\":[${MOLE_JSON_SEC_PATHS[$i]}]"
++        mole_json_item "" "${MOLE_JSON_SEC_NAMES[$i]}" "$bytes" "${MOLE_JSON_SEC_COUNT[$i]}" "$priv" "$status" "" "$extra"
++    done
++    if [[ "$DRY_RUN" == "true" && ${#DEFERRED_CLEANUP_FAMILIES[@]} -gt 0 ]]; then
++        for family in "${DEFERRED_CLEANUP_FAMILIES[@]}"; do
++            mole_json_review "Skipped in this preview" "$family"
++        done
++    fi
++    mole_json_emit clean "$mode" "$((total_size_cleaned * 1024))" "$complete" "\"partial\":$partial,\"exit_status\":$cancel_rc"
++}
++
+ read_clean_sudo_choice() {
+     local had_force_char=false
+     local previous_force_char="${MOLE_READ_KEY_FORCE_CHAR:-}"
+@@ -2266,6 +2352,7 @@ perform_cleanup() {
+     print_summary_block "$summary_heading" "${summary_details[@]}"
+     printf '\n'
+ 
++    mole_json_clean_done "$cleanup_cancel_rc"
+     return "$cleanup_cancel_rc"
+ }
+ 
+@@ -2307,6 +2394,7 @@ run_cloud_and_office_cleanup() {
+ }
+ 
+ main() {
++    local json_requested=false
+     while [[ $# -gt 0 ]]; do
+         case "$1" in
+             "--help" | "-h")
+@@ -2320,6 +2408,9 @@ main() {
+                 DRY_RUN=true
+                 export MOLE_DRY_RUN=1
+                 ;;
++            "--json")
++                json_requested=true
++                ;;
+             "--external")
+                 shift
+                 if [[ $# -eq 0 ]]; then
+@@ -2353,6 +2444,7 @@ main() {
+     done
+ 
+     CLEAN_STATUS_ON_SUCCESS="done"
++    [[ "$json_requested" == "true" ]] && mole_json_start
+     mole_report_program_status working
+     refuse_cleanup_without_write_access || exit 1
+     start_cleanup
+diff --git a/bin/optimize.sh b/bin/optimize.sh
+index 1df30888..0974629b 100755
+--- a/bin/optimize.sh
++++ b/bin/optimize.sh
+@@ -210,6 +210,7 @@ main() {
+     export MOLE_CURRENT_COMMAND="optimize"
+ 
+     local health_json
++    local json_requested=false
+     for arg in "$@"; do
+         case "$arg" in
+             "--help" | "-h")
+@@ -222,6 +223,9 @@ main() {
+             "--dry-run" | "-n")
+                 export MOLE_DRY_RUN=1
+                 ;;
++            "--json")
++                json_requested=true
++                ;;
+             "--whitelist")
+                 manage_whitelist "optimize"
+                 exit 0
+@@ -236,6 +240,8 @@ main() {
+ 
+     log_operation_session_start "optimize"
+ 
++    [[ "$json_requested" == "true" ]] && mole_json_start
++
+     trap 'cleanup_all "$?"' EXIT
+     trap handle_interrupt INT TERM
+ 
+@@ -331,6 +337,7 @@ main() {
+ 
+     show_optimization_summary
+ 
++    mole_json_optimize_done
+     printf '\n'
+     optimize_outcomes_succeeded
+ }
+diff --git a/lib/core/common.sh b/lib/core/common.sh
+index dcb1c812..d4929c79 100755
+--- a/lib/core/common.sh
++++ b/lib/core/common.sh
+@@ -25,6 +25,7 @@ source "$_MOLE_CORE_DIR/ui.sh"
+ source "$_MOLE_CORE_DIR/app_protection.sh"
+ source "$_MOLE_CORE_DIR/bundle_resolver.sh"
+ source "$_MOLE_CORE_DIR/pkg_receipts.sh"
++source "$_MOLE_CORE_DIR/json_report.sh"
+ 
+ # Load sudo management if available
+ if [[ -f "$_MOLE_CORE_DIR/sudo.sh" ]]; then
+diff --git a/lib/core/file_ops.sh b/lib/core/file_ops.sh
+index a7b329af..7bd2eb31 100644
+--- a/lib/core/file_ops.sh
++++ b/lib/core/file_ops.sh
+@@ -4323,6 +4323,9 @@ mole_add_cleaned_row() {
+     local count="${1:-0}" size_kb="${2:-0}"
+     [[ "$count" =~ ^[0-9]+$ ]] || count=0
+     [[ "$size_kb" =~ ^[0-9]+$ ]] || size_kb=0
++    if [[ "${MOLE_JSON:-false}" == "true" && "${DRY_RUN:-false}" != "true" ]] && declare -F mole_json_clean_row > /dev/null; then
++        mole_json_clean_row "${CURRENT_SECTION:-Uncategorized}" "$size_kb" "$count" true
++    fi
+     files_cleaned=$((${files_cleaned:-0} + count))
+     total_size_cleaned=$((${total_size_cleaned:-0} + size_kb))
+     total_items=$((${total_items:-0} + 1))
+diff --git a/lib/core/help.sh b/lib/core/help.sh
+index e980ae0f..507e5252 100644
+--- a/lib/core/help.sh
++++ b/lib/core/help.sh
+@@ -7,6 +7,7 @@ show_clean_help() {
+     echo ""
+     echo "Options:"
+     echo "  --dry-run, -n     Preview cleanup without making changes"
++    echo "  --json            Print one JSON report on stdout (text goes to stderr)"
+     echo "  --external PATH   Clean OS metadata from a mounted external volume"
+     echo "  --whitelist       Manage protected paths"
+     echo "  --debug           Show detailed operation logs"
+@@ -31,6 +32,7 @@ show_optimize_help() {
+     echo ""
+     echo "Options:"
+     echo "  --dry-run, -n     Preview optimization without making changes"
++    echo "  --json            Print one JSON report on stdout (text goes to stderr)"
+     echo "  --whitelist       Manage protected items"
+     echo "  --debug           Show detailed operation logs"
+     echo "  -h, --help        Show this help message"
+diff --git a/lib/core/json_report.sh b/lib/core/json_report.sh
+new file mode 100644
+index 00000000..3434024b
+--- /dev/null
++++ b/lib/core/json_report.sh
+@@ -0,0 +1,145 @@
++#!/bin/bash
++# Mole - JSON report for `mo clean --json` and `mo optimize --json`.
++#
++# With --json, everything Mole prints for people goes to stderr and stdout
++# carries one JSON document, written once at the end of the run. Without
++# --json nothing here runs and the output is unchanged. Items follow the
++# `items[]` of the Crewdeck ActionReport (contracts/v1.md, 5.3):
++#   id, label, bytes, count, needs_privileges, status, detail
++# Bash 3.2 safe; no command substitution in the hot path, results come back in
++# globals. The Linux fork carries the same helpers with MOLE_JSON_OS=linux.
++
++if [[ -n "${MOLE_JSON_REPORT_LOADED:-}" ]]; then
++    return 0
++fi
++MOLE_JSON_REPORT_LOADED=1
++
++MOLE_JSON_OS="macos"
++MOLE_JSON=false
++MOLE_JSON_ITEMS=()
++MOLE_JSON_REVIEW=()
++MOLE_JSON_USED_IDS=$'\n'
++MOLE_JSON_ANY_PRIV=false
++
++# Result slot (a global, so no subshell is needed).
++_MJ_OUT=""
++
++# Turn the JSON mode on: human text moves to stderr, the report goes to fd 7.
++mole_json_start() {
++    MOLE_JSON=true
++    exec 7>&1 1>&2
++}
++
++# _MJ_OUT = $1 escaped for a JSON string (no quotes).
++mole_json_escape() {
++    local s="$1" c
++    s=${s//\\/\\\\}
++    s=${s//\"/\\\"}
++    s=${s//$'\n'/\\n}
++    s=${s//$'\r'/\\r}
++    s=${s//$'\t'/\\t}
++    while [[ "$s" =~ ([[:cntrl:]]) ]]; do
++        c="${BASH_REMATCH[1]}"
++        s=${s//"$c"/$(printf '\\u%04x' "'$c")}
++    done
++    _MJ_OUT="$s"
++}
++
++# _MJ_OUT = "$1" as a JSON string, or null when empty.
++mole_json_str() {
++    if [[ -z "$1" ]]; then
++        _MJ_OUT="null"
++        return 0
++    fi
++    mole_json_escape "$1"
++    _MJ_OUT="\"$_MJ_OUT\""
++}
++
++# _MJ_OUT = $1 as a JSON integer, or null when it is not one.
++mole_json_int() {
++    if [[ "${1:-}" =~ ^[0-9]+$ ]]; then
++        _MJ_OUT=$((10#$1))
++    else
++        _MJ_OUT="null"
++    fi
++}
++
++# _MJ_OUT = $1 without colour codes, trimmed.
++mole_json_plain() {
++    local s="$1" re=$'\033''\[[0-9;]*[A-Za-z]'
++    while [[ "$s" =~ $re ]]; do
++        s=${s//"${BASH_REMATCH[0]}"/}
++    done
++    s=${s#"${s%%[![:space:]]*}"}
++    s=${s%"${s##*[![:space:]]}"}
++    _MJ_OUT="$s"
++}
++
++# _MJ_OUT = stable snake_case id from $1 (unique inside the report).
++mole_json_make_id() {
++    local base id n=1
++    base=$(printf '%s' "$1" | LC_ALL=C tr '[:upper:]' '[:lower:]' | LC_ALL=C sed -e 's/[^a-z0-9]\{1,\}/_/g' -e 's/^_//' -e 's/_$//')
++    [[ -n "$base" ]] || base="item"
++    id="$base"
++    while [[ "$MOLE_JSON_USED_IDS" == *$'\n'"$id"$'\n'* ]]; do
++        n=$((n + 1))
++        id="${base}_$n"
++    done
++    MOLE_JSON_USED_IDS+="$id"$'\n'
++    _MJ_OUT="$id"
++}
++
++# mole_json_item <id|""> <label> <bytes|""> <count|""> <needs_privileges true|false> <status> <detail|""> [<extra fields>]
++# <extra fields> is raw JSON members without braces, e.g. "outcome":"applied".
++mole_json_item() {
++    local id="$1" label="$2" bytes="$3" count="$4" priv="$5" status="$6" detail="$7" extra="${8:-}"
++    local j_id j_label j_bytes j_count j_detail
++    [[ -n "$id" ]] || id="$label"
++    mole_json_make_id "$id"
++    j_id="$_MJ_OUT"
++    mole_json_escape "$label"
++    j_label="$_MJ_OUT"
++    mole_json_int "$bytes"
++    j_bytes="$_MJ_OUT"
++    mole_json_int "$count"
++    j_count="$_MJ_OUT"
++    mole_json_str "$detail"
++    j_detail="$_MJ_OUT"
++    [[ "$priv" == true ]] && MOLE_JSON_ANY_PRIV=true
++    MOLE_JSON_ITEMS+=("{\"id\":\"$j_id\",\"label\":\"$j_label\",\"bytes\":$j_bytes,\"count\":$j_count,\"needs_privileges\":$priv,\"status\":\"$status\",\"detail\":$j_detail${extra:+,$extra}}")
++}
++
++# One line Mole hints at but never acts on.
++# mole_json_review <label> <detail>
++mole_json_review() {
++    local j_label j_detail
++    mole_json_escape "$1"
++    j_label="$_MJ_OUT"
++    mole_json_str "$2"
++    j_detail="$_MJ_OUT"
++    MOLE_JSON_REVIEW+=("{\"label\":\"$j_label\",\"detail\":$j_detail}")
++}
++
++# _MJ_OUT = the elements of the named array joined with commas.
++mole_json_join() {
++    local name="$1" n i out=""
++    eval "n=\${#${name}[@]}"
++    for ((i = 0; i < n; i++)); do
++        eval "out+=\"\${out:+,}\${${name}[$i]}\""
++    done
++    _MJ_OUT="$out"
++}
++
++# Write the report to fd 7.
++# mole_json_emit <command> <mode> <total_bytes|""> <complete true|false> [<extra top-level members>]
++mole_json_emit() {
++    local command="$1" mode="$2" total="$3" complete="$4" extra="${5:-}" items review j_total
++    mole_json_join MOLE_JSON_ITEMS
++    items="$_MJ_OUT"
++    mole_json_join MOLE_JSON_REVIEW
++    review="$_MJ_OUT"
++    mole_json_int "$total"
++    j_total="$_MJ_OUT"
++    printf '{"emitter_version":1,"command":"%s","os":"%s","mode":"%s","complete":%s,"needs_privileges":%s,"total_bytes":%s,%s"items":[%s],"review":[%s]}\n' \
++        "$command" "$MOLE_JSON_OS" "$mode" "$complete" "$MOLE_JSON_ANY_PRIV" "$j_total" "${extra:+$extra,}" "$items" "$review" >&7
++}
+diff --git a/lib/optimize/outcomes.sh b/lib/optimize/outcomes.sh
+index 5fa2f03b..e35020c5 100644
+--- a/lib/optimize/outcomes.sh
++++ b/lib/optimize/outcomes.sh
+@@ -57,6 +57,8 @@ optimize_task_start() {
+     fi
+     MOLE_OPTIMIZE_TASK_ACTIVE=1
+     MOLE_OPTIMIZE_TASK_OUTCOME=""
++    MOLE_OPTIMIZE_JSON_MSGS=()
++    MOLE_OPTIMIZE_JSON_SUDO=false
+ }
+ 
+ optimize_task_result() {
+@@ -131,10 +133,47 @@ optimize_task_finish() {
+ 
+     MOLE_OPTIMIZE_RESULT_ACTIONS+=("$action")
+     MOLE_OPTIMIZE_RESULT_OUTCOMES+=("$MOLE_OPTIMIZE_TASK_OUTCOME")
++    optimize_json_item "$action" "$MOLE_OPTIMIZE_TASK_OUTCOME"
+     MOLE_OPTIMIZE_TASK_ACTIVE=0
+     MOLE_OPTIMIZE_TASK_OUTCOME=""
+ }
+ 
++# --json: one item per task. The outcome becomes status and detail as in
++# contracts/v1.md 5.3. needs_privileges is true when the task asked whether sudo
++# was available (optimize_sudo_available); the lines it printed travel along.
++MOLE_OPTIMIZE_JSON_MSGS=()
++MOLE_OPTIMIZE_JSON_SUDO=false
++optimize_json_item() {
++    [[ "${MOLE_JSON:-false}" == "true" ]] || return 0
++    local action="$1" outcome="$2" status label msgs index
++    case "$outcome" in
++        "$MOLE_OPTIMIZE_OUTCOME_APPLIED") if [[ "${MOLE_DRY_RUN:-0}" == "1" ]]; then status="pending"; else status="done"; fi ;;
++        "$MOLE_OPTIMIZE_OUTCOME_FAILED") status="failed" ;;
++        *) status="skipped" ;;
++    esac
++    label="$action"
++    index=$(optimize_catalog_index_for "$action") && label="${MOLE_OPTIMIZE_HEALTH_NAMES[$index]}"
++    mole_json_join MOLE_OPTIMIZE_JSON_MSGS
++    msgs="$_MJ_OUT"
++    mole_json_item "$action" "$label" "" "" "$MOLE_OPTIMIZE_JSON_SUDO" "$status" "$outcome" "\"outcome\":\"$outcome\",\"messages\":[$msgs]"
++}
++
++# --json: the report, once every task has an item.
++mole_json_optimize_done() {
++    [[ "${MOLE_JSON:-false}" == "true" ]] || return 0
++    local mode="applied" total="" outcome counts="" n
++    if [[ "${MOLE_DRY_RUN:-0}" == "1" ]]; then
++        mode="preview"
++    else
++        total=$((${OPTIMIZE_CACHE_CLEANED_KB:-0} * 1024))
++    fi
++    for outcome in "${MOLE_OPTIMIZE_OUTCOME_VALUES[@]}"; do
++        n=$(optimize_outcome_count "$outcome")
++        counts+="${counts:+,}\"$outcome\":$n"
++    done
++    mole_json_emit optimize "$mode" "$total" true "\"outcomes\":{$counts}"
++}
++
+ optimize_outcome_count() {
+     local requested="$1"
+     if ! _optimize_outcome_is_valid "$requested"; then
+diff --git a/lib/optimize/tasks.sh b/lib/optimize/tasks.sh
+index 8baed30b..afd74633 100644
+--- a/lib/optimize/tasks.sh
++++ b/lib/optimize/tasks.sh
+@@ -19,6 +19,11 @@ readonly MOLE_SQLITE_MAX_SIZE=104857600 # 100MB
+ # Dry-run aware output.
+ opt_msg() {
+     local message="$1"
++    if [[ "${MOLE_JSON:-false}" == "true" ]]; then
++        mole_json_plain "$message"
++        mole_json_escape "$_MJ_OUT"
++        MOLE_OPTIMIZE_JSON_MSGS+=("{\"kind\":\"line\",\"text\":\"$_MJ_OUT\"}")
++    fi
+     if [[ "${MOLE_DRY_RUN:-0}" == "1" ]]; then
+         echo -e "  ${YELLOW}${ICON_DRY_RUN}${NC} $message"
+     else
+@@ -37,6 +42,7 @@ opt_numeric_kb() {
+ # (e.g. ./scripts/test.sh, manual repro) cannot reach a real sudo invocation
+ # even when this helper is invoked outside the optimize entrypoint.
+ optimize_sudo_available() {
++    MOLE_OPTIMIZE_JSON_SUDO=true # --json: this task needs root
+     if [[ "${MOLE_TEST_MODE:-0}" == "1" || "${MOLE_TEST_NO_AUTH:-0}" == "1" ]]; then
+         return 1
+     fi
+diff --git a/tests/clean_json.bats b/tests/clean_json.bats
+new file mode 100644
+index 00000000..0fd2a945
+--- /dev/null
++++ b/tests/clean_json.bats
+@@ -0,0 +1,147 @@
++#!/usr/bin/env bats
++
++load helpers/common
++
++# mo clean --json: one JSON report on stdout (the human text goes to stderr),
++# one item per section, and the human run unchanged without --json.
++
++setup_file() {
++	mole_test_setup_home clean-json
++	mkdir -p "$HOME/Library/Caches" "$HOME/.config/mole"
++}
++
++teardown_file() {
++	mole_test_teardown_home
++}
++
++json_valid() {
++	printf '%s' "$output" | python3 -c 'import json,sys; json.load(sys.stdin)'
++}
++
++# Evaluate a Python expression on the JSON document in $output.
++json_get() {
++	printf '%s' "$output" | python3 -c 'import json,sys; d=json.load(sys.stdin); print('"$1"')'
++}
++
++# perform_cleanup with every section stubbed; $1 holds the stubs to override.
++# Pass JSON=1 to start the JSON mode (human text then goes to /dev/null here).
++run_cleanup_with() {
++	export STUBS="$1"
++	run env HOME="$HOME" PROJECT_ROOT="$PROJECT_ROOT" /bin/bash --noprofile --norc <<'EOF'
++set -euo pipefail
++source "$PROJECT_ROOT/bin/clean.sh"
++for fn in clean_user_essentials clean_finder_metadata clean_app_caches \
++    clean_browsers run_cloud_and_office_cleanup clean_developer_tools \
++    clean_user_gui_applications clean_virtualization_tools \
++    clean_application_support_logs clean_orphaned_app_data \
++    clean_orphaned_system_services clean_orphaned_container_stubs \
++    show_user_launch_agent_hint_notice \
++    clean_apple_silicon_caches clean_cached_device_firmware \
++    clean_time_machine_failed_backups check_large_file_candidates \
++    show_project_artifact_hint_notice; do
++    eval "$fn() { return 0; }"
++done
++eval "$STUBS"
++if [[ "${MOLE_DRY_RUN:-0}" == "1" ]]; then
++    prepare_clean_preview_file
++    write_clean_preview_header
++fi
++if [[ "${JSON:-0}" == "1" ]]; then
++    exec 2> /dev/null
++    mole_json_start
++fi
++perform_cleanup
++EOF
++}
++
++preview_stubs() {
++	cat <<'EOF'
++clean_user_essentials() {
++    export _MOLE_DRY_RUN_TARGET_PREVALIDATED=true
++    record_dry_run_cleanup_target "$HOME/Library/Caches/a" 4096 3 true
++    record_dry_run_cleanup_target "$HOME/Library/Caches/a/inner" 100 1 true
++    record_dry_run_cleanup_target "$HOME/Library/Caches/q\"t	ab" 0 1 false
++}
++clean_browsers() {
++    export _MOLE_DRY_RUN_TARGET_PREVALIDATED=true
++    record_dry_run_cleanup_target "$HOME/Library/Caches/Browser" 10 1 true
++}
++EOF
++}
++
++@test "--json is in the help of clean and optimize" {
++	run env HOME="$HOME" "$PROJECT_ROOT/mole" clean --help
++	[[ "$status" -eq 0 ]]
++	[[ "$output" == *"--json"* ]]
++	run env HOME="$HOME" "$PROJECT_ROOT/mole" optimize --help
++	[[ "$status" -eq 0 ]]
++	[[ "$output" == *"--json"* ]]
++}
++
++@test "dry run: one item per section, covered rows listed but not counted, unknown size marks partial" {
++	JSON=1 MOLE_DRY_RUN=1 run_cleanup_with "$(preview_stubs)"
++
++	[[ "$status" -eq 0 ]] || { echo "$output"; return 1; }
++	json_valid
++	[[ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 1 ]]
++	[[ "$(json_get 'd["command"], d["os"], d["mode"], d["complete"], d["partial"]')" == "clean macos preview True True" ]]
++	[[ "$(json_get '[i["id"] for i in d["items"]]')" == "['system', 'user_essentials', 'browsers']" ]]
++	[[ "$(json_get '[(i["bytes"], i["count"], i["partial"]) for i in d["items"] if i["id"] == "user_essentials"][0]')" == "(4194304, 4, True)" ]]
++	[[ "$(json_get 'd["total_bytes"] == (4096 + 10) * 1024')" == "True" ]]
++	[[ "$(json_get '[(p["covered_by"] is not None) for i in d["items"] if i["id"] == "user_essentials" for p in i["paths"]]')" == "[False, True, False]" ]]
++	[[ "$(json_get '[p["path"] for i in d["items"] if i["id"] == "user_essentials" for p in i["paths"]][2].endswith("q\"t\tab")')" == "True" ]]
++	[[ "$(json_get '[p["bytes"] for i in d["items"] if i["id"] == "user_essentials" for p in i["paths"]]')" == "[4194304, 102400, None]" ]]
++	[[ "$(json_get 'sorted(set(i["status"] for i in d["items"] if i["id"] != "system"))')" == "['pending']" ]]
++}
++
++@test "without sudo the System step is an item that needs privileges and was skipped" {
++	JSON=1 MOLE_DRY_RUN=1 run_cleanup_with "$(preview_stubs)"
++
++	[[ "$status" -eq 0 ]]
++	[[ "$(json_get '[(i["label"], i["bytes"], i["status"], i["detail"], i["needs_privileges"]) for i in d["items"] if i["id"] == "system"][0]')" == "('System', None, 'skipped', 'needs_privileges', True)" ]]
++	[[ "$(json_get 'd["needs_privileges"]')" == "True" ]]
++}
++
++@test "real run: done items from the cleaned rows, bytes in KB x 1024, no paths" {
++	JSON=1 MOLE_DRY_RUN=0 run_cleanup_with 'clean_user_essentials() { mole_add_cleaned_row 2 2048; mole_add_cleaned_row 1 1; }
++clean_browsers() { mole_add_cleaned_row 5 100; }'
++
++	[[ "$status" -eq 0 ]] || { echo "$output"; return 1; }
++	json_valid
++	[[ "$(json_get 'd["mode"], d["complete"], d["total_bytes"]')" == "applied True $(((2048 + 1 + 100) * 1024))" ]]
++	[[ "$(json_get '[(i["id"], i["bytes"], i["count"], i["status"]) for i in d["items"] if i["id"] != "system"]')" == "[('user_essentials', $(((2048 + 1) * 1024)), 3, 'done'), ('browsers', $((100 * 1024)), 5, 'done')]" ]]
++	[[ "$(json_get '"paths" in d["items"][1]')" == "False" ]]
++}
++
++@test "a cancelled run still prints the report, marked incomplete with the exit status" {
++	JSON=1 MOLE_DRY_RUN=0 run_cleanup_with 'clean_user_essentials() { return 124; }'
++
++	[[ "$status" -eq 124 ]]
++	json_valid
++	[[ "$(json_get 'd["complete"], d["exit_status"]')" == "False 124" ]]
++}
++
++@test "without --json nothing is added to the run" {
++	MOLE_DRY_RUN=1 run_cleanup_with "$(preview_stubs)"
++
++	[[ "$status" -eq 0 ]]
++	[[ "$output" != *"emitter_version"* ]]
++	[[ "$output" == *"Dry run complete"* ]]
++}
++
++@test "ids are unique snake_case and text with quotes, tabs and colours stays valid JSON" {
++	run env PROJECT_ROOT="$PROJECT_ROOT" /bin/bash --noprofile --norc <<'EOF'
++set -euo pipefail
++source "$PROJECT_ROOT/lib/core/common.sh"
++exec 2> /dev/null
++mole_json_start
++mole_json_item "" "Cloud & Office" 10 1 false pending ""
++mole_json_item "" "Cloud & Office" "" "" true skipped $'a "quote"\ttab \033[0;31mred\033[0m'
++mole_json_emit clean preview 10 true
++EOF
++
++	[[ "$status" -eq 0 ]] || { echo "$output"; return 1; }
++	json_valid
++	[[ "$(json_get '[i["id"] for i in d["items"]]')" == "['cloud_office', 'cloud_office_2']" ]]
++	[[ "$(json_get 'd["items"][1]["detail"]')" == $'a "quote"\ttab \033[0;31mred\033[0m' ]]
++}
+diff --git a/tests/optimize_json.bats b/tests/optimize_json.bats
+new file mode 100644
+index 00000000..d0c07fc6
+--- /dev/null
++++ b/tests/optimize_json.bats
+@@ -0,0 +1,74 @@
++#!/usr/bin/env bats
++
++load helpers/common
++
++# mo optimize --json: one item per task, from the catalog action, with the
++# outcome as status and detail (contracts/v1.md 5.3 of Crewdeck).
++
++json_get() {
++	printf '%s' "$output" | python3 -c 'import json,sys; d=json.load(sys.stdin); print('"$1"')'
++}
++
++setup_file() {
++	mole_test_setup_project_root
++}
++
++run_tasks() {
++	export BODY="$1"
++	run env PROJECT_ROOT="$PROJECT_ROOT" MOLE_DRY_RUN="${MOLE_DRY_RUN:-1}" /bin/bash --noprofile --norc <<'EOF'
++set -euo pipefail
++source "$PROJECT_ROOT/lib/core/common.sh"
++source "$PROJECT_ROOT/lib/optimize/tasks.sh"
++exec 2> /dev/null
++mole_json_start
++optimize_outcomes_reset
++eval "$BODY"
++mole_json_optimize_done
++EOF
++}
++
++@test "each outcome maps to status and detail; the lines a task printed travel along" {
++	run_tasks 'optimize_task_start; opt_msg "Refreshed \"cache\""; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_APPLIED"; optimize_task_finish cache_refresh
++optimize_task_start; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_UNCHANGED"; optimize_task_finish saved_state_cleanup
++optimize_task_start; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_ATTENTION"; optimize_task_finish fix_broken_configs
++optimize_task_start; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_FAILED"; optimize_task_finish network_optimization'
++
++	[[ "$status" -eq 0 ]] || { echo "$output"; return 1; }
++	[[ "$(json_get 'd["command"], d["os"], d["mode"], d["complete"], d["total_bytes"]')" == "optimize macos preview True None" ]]
++	[[ "$(json_get '[(i["id"], i["status"], i["detail"]) for i in d["items"]]')" == "[('cache_refresh', 'pending', 'applied'), ('saved_state_cleanup', 'skipped', 'unchanged'), ('fix_broken_configs', 'skipped', 'attention'), ('network_optimization', 'failed', 'failed')]" ]]
++	[[ "$(json_get 'd["items"][0]["label"]')" == "Finder Cache Refresh" ]]
++	[[ "$(json_get '[(m["kind"], m["text"]) for m in d["items"][0]["messages"]]')" == "[('line', 'Refreshed \"cache\"')]" ]]
++	[[ "$(json_get 'd["outcomes"]')" == "{'applied': 1, 'unchanged': 1, 'skipped': 0, 'unavailable': 0, 'attention': 1, 'failed': 1}" ]]
++}
++
++@test "a real run: applied is done and total_bytes comes from the cleaned cache" {
++	MOLE_DRY_RUN=0 run_tasks 'OPTIMIZE_CACHE_CLEANED_KB=3
++optimize_task_start; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_APPLIED"; optimize_task_finish cache_refresh'
++
++	[[ "$status" -eq 0 ]] || { echo "$output"; return 1; }
++	[[ "$(json_get 'd["mode"], d["total_bytes"], d["items"][0]["status"]')" == "applied 3072 done" ]]
++}
++
++@test "a task that asks whether sudo is available is reported as needing privileges" {
++	run_tasks 'optimize_task_start; optimize_sudo_available || true; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_SKIPPED"; optimize_task_finish cache_refresh
++optimize_task_start; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_UNCHANGED"; optimize_task_finish saved_state_cleanup'
++
++	[[ "$status" -eq 0 ]] || { echo "$output"; return 1; }
++	[[ "$(json_get '[i["needs_privileges"] for i in d["items"]]')" == "[True, False]" ]]
++	[[ "$(json_get 'd["needs_privileges"]')" == "True" ]]
++}
++
++@test "without --json the task lines are printed and no report is" {
++	run env PROJECT_ROOT="$PROJECT_ROOT" MOLE_DRY_RUN=1 /bin/bash --noprofile --norc <<'EOF'
++set -euo pipefail
++source "$PROJECT_ROOT/lib/core/common.sh"
++source "$PROJECT_ROOT/lib/optimize/tasks.sh"
++optimize_outcomes_reset
++optimize_task_start; opt_msg "Refreshed"; optimize_task_result "$MOLE_OPTIMIZE_OUTCOME_APPLIED"; optimize_task_finish cache_refresh
++mole_json_optimize_done
++EOF
++
++	[[ "$status" -eq 0 ]]
++	[[ "$output" == *"Refreshed"* ]]
++	[[ "$output" != *"emitter_version"* ]]
++}
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,2 @@
+PATH=/tmp/nosudo:$PATH MO_NO_OPLOG=1 ALARM_SECS=600 perl docs/recon/mole-macos-assets/alarm.pl <Mole@74b80d80>/mo optimize --dry-run --json </dev/null
+(sin TTY; sudo falso de P-08 delante en el PATH; solo --dry-run)

@@ -1,0 +1,76 @@
+
+Optimize
+○ DRY RUN MODE, No files will be modified
+
+⚙ System  18/24 GB RAM | 734/926 GB Disk | Uptime 10d
+◎ Memory is tight · com.app…n.VirtualMachine 5.06GB
+
+Performance diagnosis
+  • Virtual machine using 5.43GB (6 containers running)
+
+➤ Finder Cache Refresh
+  ○ QuickLook thumbnails refreshed
+  ○ Icon services cache rebuilt
+
+➤ App State Cleanup
+  ○ App saved states optimized
+
+➤ Broken Config Repair
+  ○ All preference files valid
+
+➤ Network Cache Refresh
+  ○ DNS cache refresh skipped, active VPN detected
+
+➤ Database Optimization
+  ◎ Close these apps before database optimization: Mail
+
+➤ Prevent Finder .DS_Store
+  ○ .DS_Store prevention enabled on network & USB volumes
+
+➤ Legacy Overrides
+  ○ No legacy App Nap or disk-image overrides found
+
+➤ Network Stack Refresh
+  ○ Network stack refresh skipped, active VPN detected
+
+➤ Permission Repair
+  ○ User directory permissions already optimal
+
+➤ Spotlight Optimization
+  ○ Spotlight index already optimal
+
+➤ Spotlight Orphan Rules
+  ○ Spotlight search rules already clean
+
+➤ Periodic Maintenance
+  ○ Periodic maintenance skipped (not available on this macOS version)
+
+➤ Shared File Lists
+  - Shared file lists not readable (check directory permissions and Full Disk Access)
+
+➤ Disk Health
+  ○ Disk verify skipped
+
+➤ Login Items
+  ○ Login items all healthy (3 checked)
+
+➤ Quarantine Database Cleanup
+  ○ Quarantine database already clean
+
+➤ Launch Agents Cleanup
+  ◎ Launch Agent com.google.GoogleUpdater.wake: program missing at ~/Library/Application Support/Google/GoogleUpdater/Current/GoogleUpdater.app/Contents/MacOS/GoogleUpdater
+  ◎ 1 Launch Agent(s) point at a missing program · left in ~/Library/LaunchAgents
+
+➤ Notifications
+  ○ Notification Center database is healthy (705KB)
+
+➤ Usage Data
+  ○ Knowledge database is healthy (8.9MB)
+
+======================================================================
+Dry Run Complete, No Changes Made
+Would apply 2 optimizations
+10 unchanged | 4 skipped | 2 unavailable | 1 need attention
+Run without --dry-run to apply these changes
+======================================================================
+

@@ -1,0 +1,312 @@
+
+Clean Your Mac
+
+Dry Run Mode, Preview only, no deletions
+
+◎ System caches need sudo, run sudo -v && mo clean --dry-run for full preview
+
+⚙ Apple Silicon | Free space: 163.78GB
+⚙ Whitelist: 25 core patterns active
+
+➤ User essentials
+  ○ User app cache · 74 items, 6.49GB dry
+  ○ User app logs · 69 items, 44.1MB dry
+  ◎ Trash · skipped, grant Full Disk Access to your terminal
+
+➤ App caches
+  ○ Crash reporter data · 33 items, 135KB dry
+  ○ Wallpaper aerials temp files · 13 items, 1.78GB dry
+  ○ Geod temp files · 724 items, 111.3MB dry
+  ○ macOS Help system cache · 8 items, 46.6MB dry
+  ○ Maps geo tile cache · 9 items, 73.7MB dry
+  ○ Apple Media Services temp files · 7 items, 9.6MB dry
+  ○ Apple Media Services cache · 7 items, 5.3MB dry
+  ○ Parsecd cache · 14 items, 17.4MB dry
+  ○ Apple Python cache · 5 items, 404.1MB dry
+  ○ Group Containers logs/caches · 32.8MB dry
+
+➤ Browsers
+  ○ Arc cache · 4 items, 33KB dry
+  ○ Arc GR shader cache · 216 items, 7.1MB dry
+  ○ Arc Graphite Dawn cache · 75 items, 13.6MB dry
+  ○ Arc GPU cache · 11 items, 2.2MB dry
+  ○ Arc shader cache · 5 items, 561KB dry
+  ○ Arc GR shader cache · 216 items, 7.1MB dry
+  ○ Arc Dawn cache · 75 items, 13.6MB dry
+  ○ Arc component CRX cache · 19 items, 58.2MB dry
+  ○ Arc extensions CRX cache · 4 items, 6.6MB dry
+  ○ Arc Service Worker, would clean 1.96GB, 0 protected
+  ○ Dia cache · 4 items, 145.3MB dry
+  ◎ Dia Application Support cache · skipped (Dia running)
+
+➤ Cloud & Office
+  ○ Microsoft Word temp files · 15 items, 1.9MB dry
+  ○ Microsoft Excel temp files · 4 items, 1.1MB dry
+
+➤ Developer tools
+  ○ npm cache · would clean
+  ○ npm cache directory · 4 items, 5.94GB dry
+  ○ npm logs · 13 items, 53KB dry
+  ○ npm prebuilds · 2 items, 7.7MB dry
+  ○ pnpm cache · would clean
+  ○ pnpm metadata cache · 2 items, 92.2MB dry
+  ○ Corepack cache · would clean
+  ○ pip cache · would clean
+  ○ uv cache · would clean
+  ○ Pytest cache · 3 items, 16KB dry
+  ○ Docker build cache and dangling images · would prune, build cache unused for 7 days
+  ○ Flutter build cache (.dart_tool) · 4KB dry
+  ○ Flutter build cache (.dart_tool) · 41KB dry
+  ○ Flutter build cache (.dart_tool) · 4KB dry
+  ○ Flutter build cache (.dart_tool) · 41KB dry
+  ○ Next.js build cache · 3 items, 106KB dry
+  ○ Flutter build cache (.dart_tool) · 104.5MB dry
+  ○ Python bytecode cache · project-b · 1 dir, 90KB dry
+  ○ Flutter build cache (.dart_tool) · 70KB dry
+  ○ Flutter build cache (build/) · 2.20GB dry
+  ○ Python bytecode cache · app_backend · 44 dirs, 4.9MB dry
+  ◎ Project caches · skipped 1 slow/incomplete root scan
+  ⊙ Android NDK versions · 2 · 26.3.11579264 besides 27.0.12077973 · ~/Library/Android/sdk/ndk
+  ○ Android Studio cache · 18 items, 232.1MB dry
+  ○ Android SDK cache · 42 items, 3.3MB dry
+  ○ Dart analysis cache · 259 items, 284.0MB dry
+  ○ Clang module cache · 54.5MB dry
+  ○ Sentry crash reports · 5 items, 20KB dry
+  ○ Crashlytics data · 786KB dry
+  ○ Antigravity cache · 19 items, 112.5MB dry
+  ○ Antigravity browser cache · 2 items, 16.6MB dry
+  ○ Antigravity code cache · 2 items, 639KB dry
+  ○ Antigravity GPU cache · 5 items, 561KB dry
+  ○ Antigravity Dawn cache · 5 items, 561KB dry
+  ○ Antigravity WebGPU cache · 5 items, 561KB dry
+  ○ Antigravity Graphite cache · 8 items, 5.9MB dry
+  ○ Antigravity component cache · 4KB dry
+  ○ Antigravity extension cache · 2 items, 156KB dry
+  ○ Prisma cache · 37.1MB dry
+  ○ OpenCode cache · 2 items, 5.9MB dry
+  ○ Obsolete VS Code extension · 1.1MB dry
+  ○ Obsolete VS Code extension · 1.06GB dry
+  ○ Obsolete VS Code extension · 4.9MB dry
+  ○ Cursor cache · 2 items, 8KB dry
+  ○ Homebrew cache · 326 items, 2.43GB dry
+  ○ Homebrew cleanup · would free 1.6GB
+    ~/Library/Caches/Homebrew/abseil--20260817.0 · 1.9MB
+    ~/Library/Caches/Homebrew/abseil_bottle_manifest--20260817.0-1 · 117.1KB
+    ~/Library/Caches/Homebrew/apache-arrow_bottle_manifest--26.0.0_2 · 234.8KB
+    ~/Library/Caches/Homebrew/arduino-cli--1.5.1 · 8.8MB
+    ~/Library/Caches/Homebrew/arduino-cli_bottle_manifest--1.5.1 · 9.9KB
+    ~/Library/Caches/Homebrew/aws-c-cal--1.0.0_1 · 44KB
+    ~/Library/Caches/Homebrew/aws-c-cal_bottle_manifest--1.0.0_1 · 28.8KB
+    ~/Library/Caches/Homebrew/aws-c-compression--1.0.0 · 15.5KB
+    ~/Library/Caches/Homebrew/aws-c-compression_bottle_manifest--1.0.0 · 21.8KB
+    ~/Library/Caches/Homebrew/aws-c-event-stream--1.0.0_1 · 47KB
+    ~/Library/Caches/Homebrew/aws-c-event-stream_bottle_manifest--1.0.0_1 · 50.4KB
+    ~/Library/Caches/Homebrew/aws-c-mqtt_bottle_manifest--1.1.2 · 55.2KB
+    ~/Library/Caches/Homebrew/aws-c-sdkutils--1.0.1 · 54.7KB
+    ~/Library/Caches/Homebrew/aws-c-sdkutils_bottle_manifest--1.0.1 · 18.4KB
+    ~/Library/Caches/Homebrew/aws-checksums--1.0.1 · 78.9KB
+    ~/Library/Caches/Homebrew/aws-checksums_bottle_manifest--1.0.1 · 18.3KB
+    ~/Library/Caches/Homebrew/aws-crt-cpp_bottle_manifest--0.44.3 · 88.5KB
+    ~/Library/Caches/Homebrew/aws-sdk-cpp_bottle_manifest--1.11.915_2 · 232.9KB
+    ~/Library/Caches/Homebrew/boost--1.92.0_1 · 60.2MB
+    ~/Library/Caches/Homebrew/boost_bottle_manifest--1.92.0_1 · 61.7KB
+    ~/Library/Caches/Homebrew/brotli--1.2.1 · 791.9KB
+    ~/Library/Caches/Homebrew/brotli_bottle_manifest--1.2.1 · 13.8KB
+    ~/Library/Caches/Homebrew/c-ares--1.34.9 · 312.7KB
+    ~/Library/Caches/Homebrew/c-ares_bottle_manifest--1.34.9 · 13.1KB
+    ~/Library/Caches/Homebrew/cairo--1.18.6 · 1.6MB
+    ~/Library/Caches/Homebrew/cairo_bottle_manifest--1.18.6 · 134KB
+    ~/Library/Caches/Homebrew/cfitsio--4.7.0 · 688.9KB
+    ~/Library/Caches/Homebrew/cfitsio_bottle_manifest--4.7.0 · 20.1KB
+    ~/Library/Caches/Homebrew/cgal--6.2.1 · 7.8MB
+    ~/Library/Caches/Homebrew/cgal_bottle_manifest--6.2.1 · 46.7KB
+    ~/Library/Caches/Homebrew/eigen--5.0.1 · 1.7MB
+    ~/Library/Caches/Homebrew/eigen_bottle_manifest--5.0.1 · 2.1KB
+    ~/Library/Caches/Homebrew/freetype--2.15.0 · 1.1MB
+    ~/Library/Caches/Homebrew/freetype_bottle_manifest--2.15.0 · 27.6KB
+    ~/Library/Caches/Homebrew/gcc--16.2.0 · 164.2MB
+    ~/Library/Caches/Homebrew/gcc_bottle_manifest--16.2.0-1 · 74.8KB
+    ~/Library/Caches/Homebrew/geos--3.15.0 · 4.4MB
+    ~/Library/Caches/Homebrew/geos_bottle_manifest--3.15.0 · 16.8KB
+    ~/Library/Caches/Homebrew/gettext--1.0 · 10.3MB
+    ~/Library/Caches/Homebrew/gettext_bottle_manifest--1.0-2 · 84.7KB
+    ~/Library/Caches/Homebrew/giflib--6.1.3 · 143.3KB
+    ~/Library/Caches/Homebrew/giflib_bottle_manifest--6.1.3-1 · 13.3KB
+    ~/Library/Caches/Homebrew/glib--2.90.1 · 9.4MB
+    ~/Library/Caches/Homebrew/glib_bottle_manifest--2.90.1-1 · 73.1KB
+    ~/Library/Caches/Homebrew/gnupg--2.5.24_1 · 5.7MB
+    ~/Library/Caches/Homebrew/gnupg_bottle_manifest--2.5.24_1 · 162.1KB
+    ~/Library/Caches/Homebrew/gnutls--3.8.13_2 · 3MB
+    ~/Library/Caches/Homebrew/gnutls_bottle_manifest--3.8.13_2-1 · 29.3KB
+    ~/Library/Caches/Homebrew/gpgme--2.2.0 · 794.4KB
+    ~/Library/Caches/Homebrew/gpgme_bottle_manifest--2.2.0 · 183.7KB
+    ~/Library/Caches/Homebrew/gpgmepp--2.2.0 · 201.2KB
+    ~/Library/Caches/Homebrew/gpgmepp_bottle_manifest--2.2.0 · 189.5KB
+    ~/Library/Caches/Homebrew/graphite2--1.3.15 · 92.4KB
+    ~/Library/Caches/Homebrew/graphite2_bottle_manifest--1.3.15 · 10.5KB
+    ~/Library/Caches/Homebrew/hdf5--2.2.0 · 9.4MB
+    ~/Library/Caches/Homebrew/hdf5_bottle_manifest--2.2.0 · 95.9KB
+    ~/Library/Caches/Homebrew/highway--1.4.0 · 928.5KB
+    ~/Library/Caches/Homebrew/highway_bottle_manifest--1.4.0 · 10.2KB
+    ~/Library/Caches/Homebrew/icu4c@79--79.1 · 32.1MB
+    ~/Library/Caches/Homebrew/icu4c@79_bottle_manifest--79.1 · 17.9KB
+    ~/Library/Caches/Homebrew/imath--3.2.3 · 195.2KB
+    ~/Library/Caches/Homebrew/imath_bottle_manifest--3.2.3 · 17.9KB
+    ~/Library/Caches/Homebrew/isl--0.28 · 1.7MB
+    ~/Library/Caches/Homebrew/isl_bottle_manifest--0.28 · 13.9KB
+    ~/Library/Caches/Homebrew/jpeg-turbo--3.2.1 · 1.3MB
+    ~/Library/Caches/Homebrew/jpeg-turbo_bottle_manifest--3.2.1 · 14.2KB
+    ~/Library/Caches/Homebrew/json-c--0.19 · 106.9KB
+    ~/Library/Caches/Homebrew/json-c_bottle_manifest--0.19-1 · 15KB
+    ~/Library/Caches/Homebrew/libde265--1.1.3 · 168.4KB
+    ~/Library/Caches/Homebrew/libde265_bottle_manifest--1.1.3 · 13.9KB
+    ~/Library/Caches/Homebrew/libdeflate--1.26 · 113KB
+    ~/Library/Caches/Homebrew/libdeflate_bottle_manifest--1.26 · 17.7KB
+    ~/Library/Caches/Homebrew/libgcrypt--1.12.4 · 1.5MB
+    ~/Library/Caches/Homebrew/libgcrypt_bottle_manifest--1.12.4 · 28.5KB
+    ~/Library/Caches/Homebrew/libgpg-error--1.61 · 581.6KB
+    ~/Library/Caches/Homebrew/libgpg-error_bottle_manifest--1.61 · 15.2KB
+    ~/Library/Caches/Homebrew/libheif--1.23.7 · 3MB
+    ~/Library/Caches/Homebrew/libheif_bottle_manifest--1.23.7 · 78.6KB
+    ~/Library/Caches/Homebrew/libmpc--1.4.1 · 156.2KB
+    ~/Library/Caches/Homebrew/libmpc_bottle_manifest--1.4.1 · 16.4KB
+    ~/Library/Caches/Homebrew/libpng--1.6.59 · 459.4KB
+    ~/Library/Caches/Homebrew/libpng_bottle_manifest--1.6.59 · 15.9KB
+    ~/Library/Caches/Homebrew/libspatialite--5.1.0_4 · 8.9MB
+    ~/Library/Caches/Homebrew/libspatialite_bottle_manifest--5.1.0_4 · 43.3KB
+    ~/Library/Caches/Homebrew/libtasn1--4.21.0 · 165.3KB
+    ~/Library/Caches/Homebrew/libtasn1_bottle_manifest--4.21.0 · 10.4KB
+    ~/Library/Caches/Homebrew/libtiff--4.7.2 · 2MB
+    ~/Library/Caches/Homebrew/libtiff_bottle_manifest--4.7.2-2 · 64.2KB
+    ~/Library/Caches/Homebrew/libtool--2.6.2 · 1.1MB
+    ~/Library/Caches/Homebrew/libtool_bottle_manifest--2.6.2 · 31.5KB
+    ~/Library/Caches/Homebrew/libunistring--1.5 · 1.9MB
+    ~/Library/Caches/Homebrew/libunistring_bottle_manifest--1.5 · 13.2KB
+    ~/Library/Caches/Homebrew/libusb--1.0.30 · 192.2KB
+    ~/Library/Caches/Homebrew/libusb_bottle_manifest--1.0.30 · 17.3KB
+    ~/Library/Caches/Homebrew/libvmaf--3.2.1 · 1.3MB
+    ~/Library/Caches/Homebrew/libvmaf_bottle_manifest--3.2.1 · 14.1KB
+    ~/Library/Caches/Homebrew/libx11--1.8.14 · 2.2MB
+    ~/Library/Caches/Homebrew/libx11_bottle_manifest--1.8.14 · 36.7KB
+    ~/Library/Caches/Homebrew/libxext--1.3.7 · 109.6KB
+    ~/Library/Caches/Homebrew/libxext_bottle_manifest--1.3.7 · 18.9KB
+    ~/Library/Caches/Homebrew/libxml2--2.15.4 · 647KB
+    ~/Library/Caches/Homebrew/libxml2_bottle_manifest--2.15.4 · 26.5KB
+    ~/Library/Caches/Homebrew/libxrender--0.9.13 · 55.1KB
+    ~/Library/Caches/Homebrew/libxrender_bottle_manifest--0.9.13 · 38.6KB
+    ~/Library/Caches/Homebrew/m4--1.4.21 · 282.7KB
+    ~/Library/Caches/Homebrew/m4_bottle_manifest--1.4.21 · 11.9KB
+    ~/Library/Caches/Homebrew/netcdf--4.10.1_1 · 1.3MB
+    ~/Library/Caches/Homebrew/netcdf_bottle_manifest--4.10.1_1 · 135.5KB
+    ~/Library/Caches/Homebrew/nettle--4.0 · 990.8KB
+    ~/Library/Caches/Homebrew/nettle_bottle_manifest--4.0 · 13.1KB
+    ~/Library/Caches/Homebrew/openblas--0.3.34 · 14.1MB
+    ~/Library/Caches/Homebrew/openblas_bottle_manifest--0.3.34 · 83.6KB
+    ~/Library/Caches/Homebrew/openjpeg--2.5.4_1 · 2.2MB
+    ~/Library/Caches/Homebrew/openjpeg_bottle_manifest--2.5.4_1 · 62.4KB
+    ~/Library/Caches/Homebrew/openssl@4--4.1.0 · 11.5MB
+    ~/Library/Caches/Homebrew/openssl@4_bottle_manifest--4.1.0 · 19.6KB
+    ~/Library/Caches/Homebrew/pcre2--10.49 · 2.5MB
+    ~/Library/Caches/Homebrew/pcre2_bottle_manifest--10.49 · 18.5KB
+    ~/Library/Caches/Homebrew/pinentry--1.3.3 · 135.1KB
+    ~/Library/Caches/Homebrew/pinentry_bottle_manifest--1.3.3 · 26.1KB
+    ~/Library/Caches/Homebrew/proj--9.9.0 · 800.3MB
+    ~/Library/Caches/Homebrew/proj_bottle_manifest--9.9.0 · 99.4KB
+    ~/Library/Caches/Homebrew/protobuf--36.2 · 3.8MB
+    ~/Library/Caches/Homebrew/protobuf_bottle_manifest--36.2 · 24.1KB
+    ~/Library/Caches/Homebrew/python@3.15--3.15.2 · 20.3MB
+    ~/Library/Caches/Homebrew/python@3.15_bottle_manifest--3.15.2 · 108.7KB
+    ~/Library/Caches/Homebrew/re2--2025-11-05_2 · 405.4KB
+    ~/Library/Caches/Homebrew/re2_bottle_manifest--2025-11-05_2 · 25.2KB
+    ~/Library/Caches/Homebrew/readline--8.3.6 · 757KB
+    ~/Library/Caches/Homebrew/readline_bottle_manifest--8.3.6 · 15.3KB
+    ~/Library/Caches/Homebrew/sfcgal--2.3.0_1 · 4.1MB
+    ~/Library/Caches/Homebrew/sfcgal_bottle_manifest--2.3.0_1 · 86.1KB
+    ~/Library/Caches/Homebrew/simdjson_bottle_manifest--5.0.7 · 13.8KB
+    ~/Library/Caches/Homebrew/snappy--1.3.1 · 49.8KB
+    ~/Library/Caches/Homebrew/snappy_bottle_manifest--1.3.1 · 13.6KB
+    ~/Library/Caches/Homebrew/sqlite--3.54.1 · 2.5MB
+    ~/Library/Caches/Homebrew/sqlite_bottle_manifest--3.54.1 · 22.6KB
+    ~/Library/Caches/Homebrew/thrift--0.25.0_1 · 2.2MB
+    ~/Library/Caches/Homebrew/thrift_bottle_manifest--0.25.0_1 · 27.2KB
+    ~/Library/Caches/Homebrew/unixodbc--2.3.14 · 593.8KB
+    ~/Library/Caches/Homebrew/unixodbc_bottle_manifest--2.3.14 · 15.1KB
+    ~/Library/Caches/Homebrew/utf8proc--2.12.0 · 109.7KB
+    ~/Library/Caches/Homebrew/utf8proc_bottle_manifest--2.12.0 · 13.1KB
+    ~/Library/Caches/Homebrew/x265--4.3 · 5.3MB
+    ~/Library/Caches/Homebrew/x265_bottle_manifest--4.3-1 · 13.9KB
+    ~/Library/Caches/Homebrew/xorgproto--2026.1 · 720.4KB
+    ~/Library/Caches/Homebrew/xorgproto_bottle_manifest--2026.1 · 17.6KB
+    ~/Library/Caches/Homebrew/xz--5.8.4 · 788.8KB
+    ~/Library/Caches/Homebrew/xz_bottle_manifest--5.8.4 · 14.6KB
+    ~/Library/Caches/Homebrew/portable-ruby-4.0.7_1.arm64_big_sur.bottle.tar.gz · 12.7MB
+    ~/Library/Caches/Homebrew/bootsnap/dcd0927aacd895c8d923d77e1bc4533c0eb435095cfae69f090564648a64c555 · 7.6MB
+    ~/Library/Logs/Homebrew/python@3.15 · 64B
+    ~/Library/Logs/Homebrew/glib · 64B
+    ~/Library/Logs/Homebrew/gcc · 64B
+    ~/Library/Logs/Homebrew/fontconfig · 64B
+    ~/Library/Logs/Homebrew/ca-certificates · 64B
+    ~/Library/Logs/Homebrew/openssl@4 · 64B
+    ~/Library/Logs/Homebrew/gnupg · 64B
+    ~/Library/Logs/Homebrew/gnutls · 64B
+    /opt/homebrew/var/homebrew/tmp/.cellar/glib · 40.1MB
+    /opt/homebrew/var/homebrew/tmp/.cellar/zstd · 2.7MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/3.4.4 · 35MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/3.4.5 · 35.4MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/3.4.7 · 35.6MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/3.4.8 · 35.6MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.1 · 34.2MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.2_1 · 34.6MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.3 · 34.6MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.5_1 · 34.6MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.7_1 · 34.6MB
+    /opt/homebrew/Library/Homebrew/vendor/portable-ruby/4.0.9 · 34.6MB
+
+➤ Apps & utilities
+  ○ Autodesk cache · 8KB dry
+  ○ Autodesk Fusion old versions · 1 dir, 12.03GB dry
+  ○ Zsh completion cache · 53KB dry
+  ○ less history · 4KB dry
+  ○ Warp log · 856KB dry
+  ○ Warp Sentry crash reports · 2 items, 4KB dry
+
+➤ Virtualization
+  ✓ Nothing to clean
+
+➤ Application Support
+  ○ Application Support logs/caches · 730.0MB dry
+
+➤ App leftovers
+  ○ Orphaned Caches: org.freedesktop.thumbnails · 25KB dry
+  ○ Would clean 3 items, about 569KB
+  ◎ Stale login item · ~/Library/LaunchAgents/com.google.GoogleUpdater.wake.plist · Missing app/helper target: ~/Library/Application Support/Google/GoogleUpdater/Current/GoogleUpdater.app/Contents/MacOS/GoogleUpdater · review before removing
+
+➤ Apple Silicon updates
+  ✓ Nothing to clean
+
+➤ Device backups & firmware
+  ✓ Nothing to clean
+
+➤ Time Machine
+  ◎ Time Machine backups · scan incomplete, skipped remaining cleanup
+
+➤ Large files
+  ⊙ Docker Desktop data · 118.82GB · ~/Library/Containers/com.docker.docker/Data
+  ⊙ Maven local repository · 1.64GB · ~/.m2/repository
+  ⊙ pnpm store · 1.91GB · v10 and v11 stores · ~/Library/pnpm/store
+  ⊙ Gradle caches · 2.14GB · ~/.gradle/caches
+  ⊙ Android emulators · 6.38GB · 2026-03-29 · ~/.android/avd
+  ⊙ Android system images · 5.45GB · ~/Library/Android/sdk/system-images
+  ⊙ Hugging Face cache · 2.31GB · ~/.cache/huggingface
+
+➤ Project artifacts
+  ⊙ Build artifacts · 16+ dirs, 658.8MB+ · mo purge (partial scan)
+
+
+======================================================================
+Dry run complete - no changes made
+Potential space: 36.39GB · 2515 items
+Detailed file list: /Users/user/.config/mole/clean-list.txt
+Skipped in this preview · Visual Studio Code
+======================================================================
+
