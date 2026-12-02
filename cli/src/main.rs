@@ -481,8 +481,31 @@ fn render_doctor(r: &DoctorReport) -> String {
 mod tests {
     use super::*;
 
+    /// Aísla el proceso de la máquina: `HOME`, `XDG_*` y `CREWDECK_*` apuntan a un directorio
+    /// vacío (sin `<datos>` ni config reales). Se ejecuta una vez, antes de cualquier `run`.
+    fn isolate() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            let home =
+                std::env::temp_dir().join(format!("crewdeck-cli-home-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&home);
+            std::fs::create_dir_all(&home).unwrap();
+            std::env::set_var("HOME", &home);
+            std::env::set_var("XDG_DATA_HOME", home.join("data"));
+            std::env::set_var("XDG_CONFIG_HOME", home.join("config"));
+            for k in [
+                "CREWDECK_MOLE",
+                "CREWDECK_GITHUB_API",
+                "CREWDECK_GITHUB_TOKEN",
+            ] {
+                std::env::remove_var(k);
+            }
+        });
+    }
+
     /// `--config` apunta a un fichero inexistente: valores por defecto, sin depender de `$HOME`.
     fn go(euid: u32, args: &[&str]) -> (i32, String, String) {
+        isolate();
         let mut argv = vec!["crewdeck", "--config", "/nonexistent/crewdeck.toml"];
         argv.extend_from_slice(args);
         let (mut out, mut err) = (Vec::new(), Vec::new());
@@ -504,6 +527,7 @@ mod tests {
     /// `--config` con un `mole_path` que no existe: sin Mole, sin depender de lo que haya
     /// instalado en la máquina que corre los tests.
     fn go_without_mole(args: &[&str]) -> (i32, String, String) {
+        isolate();
         let dir = std::env::temp_dir().join(format!("crewdeck-cli-nomole-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("config.toml");
@@ -539,18 +563,44 @@ mod tests {
         }
     }
 
+    fn envelope(out: &str, kind: &str) -> serde_json::Value {
+        let v: serde_json::Value = serde_json::from_str(out).unwrap();
+        assert_eq!(v["schema_version"], 1, "{out}");
+        assert_eq!(v["kind"], kind, "{out}");
+        v
+    }
+
     #[test]
-    fn core_status_and_doctor_are_not_implemented() {
-        for args in [
-            &["core", "status", "--json"][..],
-            &["doctor", "--json"],
-            &["core", "update", "--json"],
-            &["core", "rollback", "--json"],
-        ] {
-            let (code, out, _) = go(1000, args);
-            assert_eq!(code, 4, "{args:?}");
-            assert_eq!(error_kind(&out), "not_implemented");
-        }
+    fn core_status_json_without_packages_exits_0() {
+        let (code, out, _) = go(1000, &["core", "status", "--json", "--offline"]);
+        assert_eq!(code, 0, "{out}");
+        let v = envelope(&out, "core_status");
+        assert!(v["data"]["installed"].is_null(), "{out}");
+        assert_eq!(v["data"]["available"]["checked"], false);
+    }
+
+    #[test]
+    fn doctor_json_without_mole_reports_error_with_exit_9() {
+        let (code, out, _) = go_without_mole(&["doctor", "--json"]);
+        let v = envelope(&out, "doctor");
+        let checks = v["data"]["checks"].as_array().unwrap();
+        let status = |id: &str| checks.iter().find(|c| c["id"] == id).unwrap()["status"].clone();
+        assert_eq!(status("config"), "ok", "{out}");
+        assert_eq!(status("mole_located"), "error", "{out}");
+        assert_eq!(code, 9, "{out}");
+    }
+
+    #[test]
+    fn core_update_and_rollback_fail_with_contract_errors() {
+        let (code, out, _) = go(
+            1000,
+            &["core", "update", "--from", "/nonexistent/origin", "--json"],
+        );
+        assert_eq!(code, 7, "{out}");
+        assert_eq!(error_kind(&out), "core_source_unavailable");
+        let (code, out, _) = go(1000, &["core", "rollback", "--json"]);
+        assert_eq!(code, 7, "{out}");
+        assert_eq!(error_kind(&out), "core_no_previous");
     }
 
     #[test]
@@ -571,6 +621,7 @@ mod tests {
 
     /// Ejecuta `args --json` con un `config.toml` de `profile = "nope"` (inválido).
     fn go_with_invalid_config(tag: &str, args: &[&str]) -> (i32, String) {
+        isolate();
         let dir = std::env::temp_dir().join(format!("crewdeck-cli-{}-{tag}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("config.toml");
@@ -596,9 +647,11 @@ mod tests {
         assert_eq!(code, 9);
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v["kind"], "doctor");
-        assert_eq!(v["data"]["summary"]["error"], 1);
-        let config = &v["data"]["checks"][0];
-        assert_eq!(config["id"], "config");
+        // Además de `config`, otras comprobaciones (p. ej. `mole_located`) pueden fallar según
+        // la máquina; lo que importa es que `config` esté en error y que el código sea 9.
+        assert!(v["data"]["summary"]["error"].as_u64().unwrap() >= 1);
+        let checks = v["data"]["checks"].as_array().unwrap();
+        let config = checks.iter().find(|c| c["id"] == "config").unwrap();
         assert_eq!(config["status"], "error");
         assert!(config["detail"].as_str().unwrap().contains("profile"));
     }

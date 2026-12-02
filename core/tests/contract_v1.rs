@@ -191,29 +191,59 @@ fn root_is_refused() {
     assert_eq!(refuse_root_for(501), Ok(()));
 }
 
+/// `Env` hermético: `<datos>` y `HOME` en un directorio vacío, sin variables ni claves embebidas.
+fn empty_env(tag: &str) -> crewdeck_core::pkg::Env {
+    let home = std::env::temp_dir().join(format!("crewdeck-contract-{}-{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).unwrap();
+    crewdeck_core::pkg::Env {
+        datos: home.join("data"),
+        home: Some(home),
+        platform: Platform::current(),
+        euid: 1000,
+        github_api: None,
+        token_env: None,
+        mole_env: None,
+        pubkey: None,
+        default_source: None,
+    }
+}
+
 #[test]
-fn stubs_return_not_implemented() {
-    let cfg = Config::default();
-    let args = crewdeck_core::pkg::CoreArgs::default();
+fn core_and_doctor_are_implemented_and_hermetic() {
+    use crewdeck_core::pkg::{self, CoreArgs};
+    let env = empty_env("core");
+    let cfg = Config {
+        mole_path: Some("/nonexistent/mo".into()),
+        ..Config::default()
+    };
+    let args = CoreArgs::default();
+
+    let status = pkg::status::status(&env, &cfg, &args).unwrap();
+    assert!(status.installed.is_none() && status.previous.is_none());
+    assert!(!status.available.checked);
+
+    let from = CoreArgs {
+        from: Some("/nonexistent/origin".into()),
+        ..CoreArgs::default()
+    };
+    let err = pkg::install::update(&env, &cfg, &from).unwrap_err();
     assert_eq!(
-        crewdeck_core::pkg::status(&cfg, &args).unwrap_err().kind(),
-        "not_implemented"
+        (err.kind(), err.exit_code()),
+        ("core_source_unavailable", 7)
     );
-    assert_eq!(
-        crewdeck_core::pkg::update(&cfg, &args).unwrap_err().kind(),
-        "not_implemented"
-    );
-    assert_eq!(
-        crewdeck_core::pkg::rollback(&cfg).unwrap_err().kind(),
-        "not_implemented"
-    );
-    assert_eq!(
-        crewdeck_core::doctor::run(&cfg, false, None)
-            .unwrap_err()
-            .exit_code(),
-        4
-    );
-    assert_eq!(crewdeck_core::pkg::installed(&cfg), Ok(None));
+    let err = pkg::install::update(&env, &cfg, &args).unwrap_err();
+    assert_eq!(err.kind(), "core_source_unavailable");
+
+    let err = pkg::rollback::rollback(&env).unwrap_err();
+    assert_eq!((err.kind(), err.exit_code()), ("core_no_previous", 7));
+
+    let report = crewdeck_core::doctor::run_with(&env, &cfg, false, None).unwrap();
+    let status_of = |id: &str| report.checks.iter().find(|c| c.id == id).unwrap().status;
+    assert_eq!(status_of("config"), CheckStatus::Ok);
+    assert_eq!(status_of("mole_located"), CheckStatus::Error);
+    assert_eq!(crewdeck_core::doctor::exit_code(&report), 9);
+    assert_eq!(pkg::installed_in(&env), Ok(None));
 }
 
 fn report(mode: Mode, items: &[(ItemStatus, Option<&str>)]) -> ActionReport {
