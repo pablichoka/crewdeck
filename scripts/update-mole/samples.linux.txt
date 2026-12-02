@@ -1,0 +1,21 @@
+# Muestras de Linux que toma el ciclo (sacadas de docs/recon/mole-linux.md, seccion 2, y del emisor JSON de
+# R22, docs/recon/d05-emisor.md). Una por linea: slug|kind|argumentos de `mo`.
+#   kind: both = sin TTY (</dev/null) y con TTY (script -qec); notty = solo sin TTY;
+#         real = ejecucion REAL con MOLE_NO_SUDO=1, solo dentro del contenedor desechable.
+#   @HOME@ = $HOME del usuario de pruebas (/home/u).
+# Solo lecturas y --dry-run, salvo las `real` (clean y optimize reales sobre datos sinteticos, en Docker).
+# Las `real` van al final: borran la basura sintetica que miden las demas.
+status-json|both|status --json
+analyze-json-home|both|analyze --json @HOME@
+analyze-json|both|analyze --json
+history-json|both|history --json
+uninstall-list|both|uninstall --list
+clean-dry-run|both|clean --dry-run
+optimize-dry-run|both|optimize --dry-run
+uninstall-dry-run-syspkg|both|uninstall --dry-run xterm
+uninstall-dry-run-flatpak|both|uninstall --dry-run com.chez.GrafX2
+purge-dry-run|both|purge --dry-run
+clean-json|notty|clean --dry-run --json
+optimize-json|notty|optimize --dry-run --json
+clean-json|real|clean --json
+optimize-json|real|optimize --json

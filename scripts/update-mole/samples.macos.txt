@@ -1,0 +1,19 @@
+# Muestras de macOS que toma el ciclo (docs/recon/mole-macos.md y contracts/samples/macos/README.md).
+# Una por linea: slug|kind|argumentos de `mo`.
+#   kind: both = sin TTY y con TTY (script); notty = solo sin TTY. `notty:<s>` cambia el tope en segundos
+#         (por defecto 300; el de `clean` es de 1500 porque tarda 5-9 minutos en un Mac real).
+#   slug con `/` al final = carpeta con command.txt y notty.* (como clean-json y optimize-json vigentes);
+#   sin `/` = ficheros planos <slug>.<modo>.<flujo>.
+#   @HOME@ = $HOME del Mac.
+# Solo --dry-run, --json de lectura y --list, con MO_NO_OPLOG=1 y el `sudo` falso de P-08 delante en el PATH.
+# No se toman `clean --dry-run` en texto, `installer` ni `uninstall --dry-run <app>`: son TUI o tardan
+# 8-9 minutos sin aportar nada que no cubra `clean --dry-run --json`.
+status-json|both|status --json
+analyze-json|both|analyze --json
+analyze-json-downloads|notty|analyze --json @HOME@/Downloads
+history-json|both|history --json
+uninstall-list|notty|uninstall --list
+uninstall-list-warm|notty|uninstall --list
+optimize-dry-run|notty|optimize --dry-run
+optimize-json/|notty:600|optimize --dry-run --json
+clean-json/|notty:1500|clean --dry-run --json
