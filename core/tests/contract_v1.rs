@@ -217,11 +217,9 @@ fn stubs_return_not_implemented() {
 }
 
 fn report(mode: Mode, items: &[(ItemStatus, Option<&str>)]) -> ActionReport {
-    ActionReport {
+    ActionReport::new(
         mode,
-        needs_privileges: true,
-        total_bytes: None,
-        items: items
+        items
             .iter()
             .map(|(status, detail)| ActionItem {
                 id: "i".into(),
@@ -233,7 +231,32 @@ fn report(mode: Mode, items: &[(ItemStatus, Option<&str>)]) -> ActionReport {
                 detail: detail.map(String::from),
             })
             .collect(),
-    }
+        None,
+    )
+}
+
+#[test]
+fn report_needs_privileges_is_derived_from_items() {
+    let blocked = (ItemStatus::Skipped, Some("needs_privileges"));
+    let done = (ItemStatus::Done, None);
+    assert!(report(Mode::Applied, &[done, blocked]).needs_privileges);
+    assert!(!report(Mode::Applied, &[done]).needs_privileges);
+    assert!(!report(Mode::Preview, &[]).needs_privileges);
+
+    let item = |needs_privileges| SoftwareItem {
+        id: "app:x".into(),
+        name: "x".into(),
+        source: "apt".into(),
+        size_bytes: None,
+        last_used: None,
+        needs_privileges,
+        status: ItemStatus::Pending,
+        detail: None,
+    };
+    let sw = |items| SoftwareReport::new(Mode::Preview, items, None).needs_privileges;
+    assert!(sw(vec![item(None), item(Some(true))]));
+    assert!(!sw(vec![item(None), item(Some(false))]));
+    assert!(!sw(vec![]));
 }
 
 #[test]

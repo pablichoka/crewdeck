@@ -152,26 +152,41 @@ fn fail(e: Error, json: bool, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     e.exit_code()
 }
 
-/// Imprime el envoltorio (`--json`) o el texto humano, y devuelve `code`.
+fn write_line(out: &mut dyn Write, line: &str) -> Result<(), Error> {
+    writeln!(out, "{line}").map_err(|e| Error::Internal(e.to_string()))
+}
+
+fn to_json<T: Serialize>(env: &Envelope<T>) -> Result<String, Error> {
+    serde_json::to_string(env).map_err(|e| Error::Internal(e.to_string()))
+}
+
+/// `core` y `doctor`: envoltorio (`--json`) o texto humano; devuelve `code`.
 fn emit<T: Serialize>(
     out: &mut dyn Write,
     json: bool,
     kind: &str,
     data: T,
-    backend: Option<BackendKind>,
     human: impl FnOnce(&T) -> String,
     code: i32,
 ) -> Result<i32, Error> {
     let line = if json {
-        let mut env = Envelope::ok(kind, data);
-        if let Some(b) = backend {
-            env = env.with_backend(Os::current(), b);
-        }
-        serde_json::to_string(&env).map_err(|e| Error::Internal(e.to_string()))?
+        to_json(&Envelope::ok(kind, data))?
     } else {
         human(&data)
     };
-    writeln!(out, "{line}").map_err(|e| Error::Internal(e.to_string()))?;
+    write_line(out, &line)?;
+    Ok(code)
+}
+
+/// Comandos del backend con `--json` (sin él delegan en la TUI de Mole): llevan `os` y `backend`.
+fn emit_backend<T: Serialize>(
+    out: &mut dyn Write,
+    kind: &str,
+    data: T,
+    code: i32,
+) -> Result<i32, Error> {
+    let env = Envelope::ok(kind, data).with_backend(Os::current(), BackendKind::Mole);
+    write_line(out, &to_json(&env)?)?;
     Ok(code)
 }
 
@@ -187,9 +202,15 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
         .command
         .as_ref()
         .ok_or_else(|| Error::Usage("falta un subcomando (prueba --help)".to_string()))?;
-    let cfg = Config::load(cli.config.as_deref())?;
+    let loaded = Config::load(cli.config.as_deref());
     let json = cli.json;
-    let mole = Some(BackendKind::Mole);
+    // `doctor` es el único que informa de una config inválida en vez de abortar (v1.md §8).
+    if let Command::Doctor { online, from } = command {
+        let report = doctor::run_loaded(loaded, *online, from.as_deref())?;
+        let code = doctor::exit_code(&report);
+        return emit(out, json, "doctor", report, render_doctor, code);
+    }
+    let cfg = loaded?;
 
     match command {
         Command::Status => {
@@ -197,7 +218,7 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             if !json {
                 return b.interactive(Cmd::Status, false, None);
             }
-            emit(out, json, "status", b.status()?, mole, |_| String::new(), 0)
+            emit_backend(out, "status", b.status()?, 0)
         }
         Command::Analyze { path } => {
             let path = match path {
@@ -208,15 +229,7 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             if !json {
                 return b.interactive(Cmd::Analyze, false, Some(&path));
             }
-            emit(
-                out,
-                json,
-                "analyze",
-                b.analyze(&path)?,
-                mole,
-                |_| String::new(),
-                0,
-            )
+            emit_backend(out, "analyze", b.analyze(&path)?, 0)
         }
         Command::Clean { apply } => {
             let b = backend::current(&cfg)?;
@@ -225,7 +238,7 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             }
             let r = b.clean(*apply)?;
             let code = r.exit_code();
-            emit(out, json, "clean", r, mole, |_| String::new(), code)
+            emit_backend(out, "clean", r, code)
         }
         Command::Software { apply, ids } => {
             if *apply && ids.is_empty() {
@@ -239,7 +252,7 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             }
             let r = b.software(*apply, ids)?;
             let code = r.exit_code();
-            emit(out, json, "software", r, mole, |_| String::new(), code)
+            emit_backend(out, "software", r, code)
         }
         Command::Optimize { apply } => {
             let b = backend::current(&cfg)?;
@@ -248,7 +261,7 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             }
             let r = b.optimize(*apply)?;
             let code = r.exit_code();
-            emit(out, json, "optimize", r, mole, |_| String::new(), code)
+            emit_backend(out, "optimize", r, code)
         }
         Command::Core { command } => match command {
             CoreCommand::Status { from, offline } => {
@@ -262,7 +275,6 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
                     json,
                     "core_status",
                     pkg::status(&cfg, &args)?,
-                    None,
                     render_core_status,
                     0,
                 )
@@ -283,7 +295,6 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
                     json,
                     "core_update",
                     pkg::update(&cfg, &args)?,
-                    None,
                     render_core_update,
                     0,
                 )
@@ -293,16 +304,11 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
                 json,
                 "core_rollback",
                 pkg::rollback(&cfg)?,
-                None,
                 render_core_rollback,
                 0,
             ),
         },
-        Command::Doctor { online, from } => {
-            let report = doctor::run(&cfg, *online, from.as_deref())?;
-            let code = doctor::exit_code(&report);
-            emit(out, json, "doctor", report, None, render_doctor, code)
-        }
+        Command::Doctor { .. } => unreachable!("doctor se atiende antes"),
         Command::Filetypes {
             command: FiletypesCommand::Coverage { path },
         } => {
@@ -508,27 +514,38 @@ mod tests {
         assert_eq!(code, 2);
     }
 
-    #[test]
-    fn invalid_profile_is_usage() {
-        let dir = std::env::temp_dir().join(format!("crewdeck-cli-{}", std::process::id()));
+    /// Ejecuta `args --json` con un `config.toml` de `profile = "nope"` (inválido).
+    fn go_with_invalid_config(tag: &str, args: &[&str]) -> (i32, String) {
+        let dir = std::env::temp_dir().join(format!("crewdeck-cli-{}-{tag}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("config.toml");
         std::fs::write(&file, "profile = \"nope\"\n").unwrap();
+        let mut argv = vec!["crewdeck", "--config", file.to_str().unwrap()];
+        argv.extend_from_slice(args);
+        argv.push("--json");
         let (mut out, mut err) = (Vec::new(), Vec::new());
-        let code = run(
-            [
-                "crewdeck",
-                "--config",
-                file.to_str().unwrap(),
-                "status",
-                "--json",
-            ],
-            1000,
-            &mut out,
-            &mut err,
-        );
+        let code = run(argv, 1000, &mut out, &mut err);
+        (code, String::from_utf8(out).unwrap())
+    }
+
+    #[test]
+    fn invalid_config_is_usage_except_for_doctor() {
+        let (code, out) = go_with_invalid_config("status", &["status"]);
         assert_eq!(code, 2);
-        assert_eq!(error_kind(&String::from_utf8(out).unwrap()), "usage");
+        assert_eq!(error_kind(&out), "usage");
+    }
+
+    #[test]
+    fn doctor_reports_invalid_config_with_exit_9() {
+        let (code, out) = go_with_invalid_config("doctor", &["doctor"]);
+        assert_eq!(code, 9);
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(v["kind"], "doctor");
+        assert_eq!(v["data"]["summary"]["error"], 1);
+        let config = &v["data"]["checks"][0];
+        assert_eq!(config["id"], "config");
+        assert_eq!(config["status"], "error");
+        assert!(config["detail"].as_str().unwrap().contains("profile"));
     }
 
     #[test]

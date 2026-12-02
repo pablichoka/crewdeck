@@ -353,12 +353,32 @@ fn privileges_exit_code<'a>(
 }
 
 impl ActionReport {
+    /// `needs_privileges` sale de `items` (v1.md §5.3): algún elemento lo pide.
+    pub fn new(mode: Mode, items: Vec<ActionItem>, total_bytes: Option<u64>) -> Self {
+        ActionReport {
+            mode,
+            needs_privileges: items.iter().any(|i| i.needs_privileges),
+            items,
+            total_bytes,
+        }
+    }
+
     pub fn exit_code(&self) -> i32 {
         privileges_exit_code(self.mode, self.items.iter().map(|i| (i.status, &i.detail)))
     }
 }
 
 impl SoftwareReport {
+    /// `needs_privileges` sale de `items` (v1.md §5.4): algún elemento es `Some(true)`.
+    pub fn new(mode: Mode, items: Vec<SoftwareItem>, total_bytes: Option<u64>) -> Self {
+        SoftwareReport {
+            mode,
+            needs_privileges: items.iter().any(|i| i.needs_privileges == Some(true)),
+            items,
+            total_bytes,
+        }
+    }
+
     pub fn exit_code(&self) -> i32 {
         privileges_exit_code(self.mode, self.items.iter().map(|i| (i.status, &i.detail)))
     }
