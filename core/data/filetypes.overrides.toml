@@ -1,6 +1,8 @@
 # Correcciones manuales del clasificador: tienen la misma forma que filetypes.toml
 # y ganan siempre, clave a clave. No las toca el generador.
 # R17 las rellena tras medir la cobertura con `crewdeck filetypes coverage ~`.
+# Además de las tablas de la forma de filetypes.toml, aquí viven `[paths]` (reglas por ruta) y
+# `[coverage_exclude]` (qué excluye `coverage` por defecto), que el generador no produce.
 #
 # Reglas de R17: solo extensiones de formatos conocidos que Linguist y shared-mime-info no
 # traen y que pesan en un home real. Sin rutas ni nombres personales. `data` = binario o
@@ -74,3 +76,84 @@ fmt = "data"              # volcado de formato de TeX (Tectonic/TeX Live)
 aof = "database"          # registro de solo añadir de Redis (Append Only File)
 arb = "config"            # recurso de localización de Flutter (JSON, Application Resource Bundle)
 svd = "config"            # descripción de registros de un microcontrolador (CMSIS-SVD, XML)
+
+# --- Cachés opacas (R23) ---
+file = "data"             # caché opaca de una aplicación (contenido sin formato propio, p. ej. reproductores)
+
+# Reglas por ruta (R23). Solo clasifican ficheros que ni el nombre ni la extensión clasifican
+# (los de `first = true` ganan también a la extensión, nunca al nombre exacto). Un patrón empieza
+# por `~/` (bajo el home), `/` (absoluta) o `**/` (en cualquier sitio); `**` = componentes
+# enteros, `*` = texto dentro de un componente; distingue mayúsculas; un `**` final exige al menos
+# un componente. Sin rutas ni nombres personales: solo convenciones de las propias herramientas.
+[paths]
+# --- PostgreSQL: ficheros numéricos sin extensión (base/<oid>/<n>), WAL, etc. ---
+"**/postgres*/data/**" = "database"                # directorio de datos: postgres/data, postgresql-16/data
+"**/postgres-data/**" = "database"                 # volumen típico de Docker Compose
+"**/postgres_data/**" = "database"
+"**/pgdata/**" = "database"                        # nombre estándar de PGDATA
+"**/postgresql/*/main/**" = "database"             # clúster de Debian/Ubuntu: /var/lib/postgresql/<ver>/main
+"**/var/postgres/**" = "database"                  # Homebrew (Intel) y Postgres.app
+"**/var/postgresql/**" = "database"
+"**/var/postgresql@*/**" = "database"              # Homebrew: var/postgresql@16
+"**/Postgres/var-*/**" = "database"                # Postgres.app: Application Support/Postgres/var-16
+"**/pg_wal/**" = "database"                        # registro de escritura previa
+"**/pg_xlog/**" = "database"                       # idem, versiones antiguas
+"**/pg_xact/**" = "database"                       # estado de transacciones
+"**/pg_clog/**" = "database"                       # idem, versiones antiguas
+"**/pg_multixact/**" = "database"
+"**/pg_subtrans/**" = "database"
+"**/pg_tblspc/**" = "database"
+# --- MySQL / MariaDB ---
+"**/mysql/data/**" = "database"
+"**/mariadb/data/**" = "database"
+"**/var/mysql/**" = "database"                     # Homebrew
+"/var/lib/mysql/**" = "database"
+"/var/lib/mariadb/**" = "database"
+# --- Redis ---
+"**/redis/data/**" = "database"
+"**/var/db/redis/**" = "database"                  # Homebrew
+"/var/lib/redis/**" = "database"
+# --- MongoDB ---
+"/data/db/**" = "database"                         # dbpath por defecto de mongod
+"**/mongo/data/**" = "database"
+"**/mongodb/data/**" = "database"
+"**/var/mongodb/**" = "database"                   # Homebrew
+"/var/lib/mongodb/**" = "database"
+# --- Índices de búsqueda (segmentos de Lucene y similares) ---
+"**/elasticsearch/data/**" = "database"
+"**/opensearch/data/**" = "database"
+"**/solr/data/**" = "database"
+"**/data.ms/**" = "database"                       # datos de Meilisearch
+"**/typesense-data/**" = "database"
+"**/typesense*/state/**" = "database"               # estado raft de Typesense (log, snapshot)
+"**/typesense*/db/**" = "database"
+# --- Volúmenes de bases de datos en pilas de Docker Compose ---
+"**/supabase/volumes/db/data/**" = "database"      # PostgreSQL de Supabase
+# --- Almacenes clave-valor de aplicaciones (navegadores, Electron) ---
+"**/IndexedDB/**" = "database"                     # IndexedDB de Chromium (LevelDB + blobs)
+"**/leveldb/**" = "database"                       # LevelDB (Local Storage, Session Storage)
+# --- Cachés (temp) ---
+"/Library/Caches/**" = "temp"                      # caché de macOS del sistema
+"~/.npm/_cacache/**" = "temp"                      # caché de contenido de npm
+"~/.cache/**" = "temp"                             # caché XDG (Hugging Face, pip, uv…)
+"~/Library/**/Caches/**" = "temp"                  # ~/Library/Caches y las cachés de apps y contenedores
+"~/Library/**/Cache/**" = "temp"                   # caché de Chromium/Electron y similares
+"~/Library/**/Code Cache/**" = "temp"              # caché de código JS de Chromium
+"~/Library/**/GPUCache/**" = "temp"
+"~/Library/**/ShaderCache/**" = "temp"
+"~/Library/**/GrShaderCache/**" = "temp"
+"~/Library/**/DawnCache/**" = "temp"
+"~/Library/**/CacheStorage/**" = "temp"            # Cache Storage de los service workers
+"~/Library/**/cache2/**" = "temp"                  # caché de Firefox
+"**/graph-cache/**" = "temp"                       # caché del grafo de GraphHopper (se regenera al importar)
+# La caché persistente del reproductor de música gana a `.file` (= data) y a cualquier extensión.
+"~/Library/Application Support/Spotify/PersistentCache/Storage/**" = { category = "temp", first = true }
+
+# Qué excluye por defecto `crewdeck filetypes coverage` (el motivo se imprime siempre; con
+# `--no-default-excludes` se mide todo). Son cachés de contenido opaco (nombres = hash) que ya
+# salen como `temp` en `analyze`; no son ficheros del usuario que un clasificador deba entender.
+[coverage_exclude]
+"~/Library/Caches/**" = "caché de macOS: contenido opaco de las aplicaciones"
+"~/.npm/_cacache/**" = "caché de npm: contenido direccionado por hash"
+"~/.cache/huggingface/**" = "caché de Hugging Face: modelos y datos direccionados por hash"
+"~/Library/Application Support/Spotify/PersistentCache/**" = "caché persistente de un reproductor: ficheros .file opacos"

@@ -1,7 +1,10 @@
 //! 1b.4: test de datos de `core/data/filetypes.toml` y `filetypes.overrides.toml`.
 
-use crewdeck_core::filetype::{parse_data, Catalog, DataFile, BUILTIN_DATA, BUILTIN_OVERRIDES};
+use crewdeck_core::filetype::{
+    glob_matches, parse_data, Catalog, DataFile, BUILTIN_DATA, BUILTIN_OVERRIDES,
+};
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 const PLAN_CATEGORIES: [&str; 23] = [
     "image",
@@ -51,10 +54,16 @@ fn all_labels() -> HashMap<String, String> {
 fn every_referenced_category_exists() {
     let labels = all_labels();
     for (file, f) in files() {
+        let path_cats: HashMap<String, String> = f
+            .paths
+            .iter()
+            .map(|(k, r)| (k.clone(), r.category().to_string()))
+            .collect();
         for (table, map) in [
             ("extensions", &f.extensions),
             ("compound", &f.compound),
             ("names", &f.names),
+            ("paths", &path_cats),
         ] {
             for (key, cat) in map {
                 assert!(
@@ -164,4 +173,30 @@ fn generated_header_names_sources_and_versions() {
 #[test]
 fn builtin_catalog_loads() {
     Catalog::from_toml(BUILTIN_DATA, BUILTIN_OVERRIDES).unwrap();
+}
+
+#[test]
+fn path_rules_and_default_exclusions_are_well_formed() {
+    for (file, f) in files() {
+        for pattern in f.paths.keys().chain(f.coverage_exclude.keys()) {
+            glob_matches(pattern, Path::new("/x"), None)
+                .unwrap_or_else(|e| panic!("{file}: patrón {pattern:?} inválido: {e}"));
+        }
+        for (pattern, reason) in &f.coverage_exclude {
+            assert!(!reason.trim().is_empty(), "{file}: {pattern:?} sin motivo");
+        }
+    }
+    let ov = parse_data(BUILTIN_OVERRIDES).unwrap();
+    assert!(ov.paths.len() >= 20, "{}", ov.paths.len());
+    assert!(!ov.coverage_exclude.is_empty());
+}
+
+#[test]
+fn no_personal_paths_in_the_data() {
+    // Los datos van al repo: nada de usuarios ni proyectos concretos.
+    for text in [BUILTIN_DATA, BUILTIN_OVERRIDES] {
+        for needle in ["/Users/", "user", "AITalentum"] {
+            assert!(!text.contains(needle), "datos con {needle:?}");
+        }
+    }
 }

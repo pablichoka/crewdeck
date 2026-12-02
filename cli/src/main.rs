@@ -99,7 +99,17 @@ enum CoreCommand {
 
 #[derive(Subcommand, Debug)]
 enum FiletypesCommand {
-    Coverage { path: PathBuf },
+    /// Mide qué parte de los bytes de una ruta clasifica el clasificador de tipos.
+    Coverage {
+        path: PathBuf,
+        /// No cuenta lo que case con este patrón (`~/…`, `/…` o `**/…`; `**` y `*` como
+        /// comodines). Se puede repetir. Lo excluido se imprime con su motivo.
+        #[arg(long, value_name = "GLOB")]
+        exclude: Vec<String>,
+        /// No aplica las exclusiones por defecto (cachés conocidas de `[coverage_exclude]`).
+        #[arg(long)]
+        no_default_excludes: bool,
+    },
 }
 
 fn main() {
@@ -310,17 +320,44 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
         },
         Command::Doctor { .. } => unreachable!("doctor se atiende antes"),
         Command::Filetypes {
-            command: FiletypesCommand::Coverage { path },
+            command:
+                FiletypesCommand::Coverage {
+                    path,
+                    exclude,
+                    no_default_excludes,
+                },
         } => {
-            let c = filetype::coverage(path)?;
+            let opts = filetype::CoverageOptions::builtin(!*no_default_excludes, exclude)?;
+            let c = filetype::coverage_with(path, &opts)?;
+            let io = |e: std::io::Error| Error::Internal(e.to_string());
             writeln!(
                 out,
                 "{} de {} bytes clasificados",
                 c.classified_bytes, c.total_bytes
             )
-            .map_err(|e| Error::Internal(e.to_string()))?;
+            .map_err(io)?;
             for (ext, bytes) in &c.unclassified {
-                writeln!(out, "{bytes}\t{ext}").map_err(|e| Error::Internal(e.to_string()))?;
+                writeln!(out, "{bytes}\t{ext}").map_err(io)?;
+            }
+            // Nunca en silencio: cada exclusión que casó, con sus bytes y su motivo.
+            let (bytes, files) = c
+                .excluded
+                .iter()
+                .fold((0u64, 0u64), |(b, f), e| (b + e.bytes, f + e.files));
+            if !c.excluded.is_empty() {
+                writeln!(
+                    out,
+                    "# excluidos del total: {bytes} bytes en {files} ficheros"
+                )
+                .map_err(io)?;
+            }
+            for e in &c.excluded {
+                writeln!(
+                    out,
+                    "# excluido\t{}\t{} ficheros\t{}\t{}",
+                    e.bytes, e.files, e.pattern, e.reason
+                )
+                .map_err(io)?;
             }
             Ok(0)
         }
@@ -606,5 +643,49 @@ mod tests {
         assert!(text.contains("ERROR   nosudo_shim"));
         assert!(text.ends_with("nosudo_shim: crewdeck core update --reinstall"));
         assert_eq!(doctor::exit_code(&r), 9);
+    }
+
+    /// `filetypes coverage`: `--exclude` repetible y exclusiones por defecto siempre dichas.
+    #[test]
+    fn filetypes_coverage_reports_exclusions_with_reason() {
+        let dir = std::env::temp_dir().join(format!("crewdeck-cli-cov-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (rel, len) in [("a/x.png", 7), ("a/mystery", 3), ("skip/y.zzz9", 100)] {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, vec![0u8; len]).unwrap();
+        }
+        let d = dir.to_str().unwrap();
+        let skip = format!("{d}/skip/**");
+        let (code, out, _) = go(
+            1000,
+            &[
+                "filetypes",
+                "coverage",
+                d,
+                "--exclude",
+                &skip,
+                "--no-default-excludes",
+            ],
+        );
+        assert_eq!(code, 0, "{out}");
+        let lines: Vec<&str> = out.lines().collect();
+        assert_eq!(lines[0], "7 de 10 bytes clasificados");
+        assert_eq!(lines[1], "3\t(sin extensión)");
+        assert_eq!(lines[2], "# excluidos del total: 100 bytes en 1 ficheros");
+        assert_eq!(
+            lines[3],
+            format!("# excluido\t100\t1 ficheros\t{skip}\tindicado con --exclude")
+        );
+        // Sin flags: mismo formato de siempre y, como el directorio no es una caché conocida,
+        // ninguna exclusión.
+        let (code, out, _) = go(1000, &["filetypes", "coverage", d]);
+        assert_eq!(code, 0);
+        assert_eq!(out.lines().next(), Some("7 de 110 bytes clasificados"));
+        assert!(!out.contains("# excluid"), "{out}");
+        // Patrón inválido: uso (2).
+        let (code, _, _) = go(1000, &["filetypes", "coverage", d, "--exclude", "relativo"]);
+        assert_eq!(code, 2);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

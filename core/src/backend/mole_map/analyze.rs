@@ -1,5 +1,6 @@
 //! `mo analyze --json <ruta>` → `Analyze` (contracts/v1.md §5.2). `kind` no lo da Mole: lo
-//! calcula `filetype::classify` con el nombre y, si hace falta, los primeros bytes del fichero.
+//! calcula `filetype::classify_path` con la ruta (incluye las reglas de `[paths]`) y, si hace
+//! falta, los primeros bytes del fichero.
 
 use crate::contract::*;
 use crate::error::Error;
@@ -55,13 +56,13 @@ pub fn read_head(path: &Path) -> Option<Vec<u8>> {
     Some(buf)
 }
 
-fn kind(name: &str, path: &str, is_dir: bool, head_of: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Kind {
+fn kind(path: &str, is_dir: bool, head_of: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Kind {
     let head = if is_dir {
         None
     } else {
         head_of(Path::new(path))
     };
-    filetype::classify(name, is_dir, head.as_deref())
+    filetype::classify_path(Path::new(path), is_dir, head.as_deref())
 }
 
 pub fn map(stdout: &[u8], head_of: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Result<Analyze, Error> {
@@ -81,7 +82,7 @@ pub fn map(stdout: &[u8], head_of: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Result<
             .unwrap_or_default()
             .into_iter()
             .map(|e| Entry {
-                kind: kind(&e.name, &e.path, e.is_dir, head_of),
+                kind: kind(&e.path, e.is_dir, head_of),
                 name: e.name,
                 path: e.path,
                 size_bytes: e.size,
@@ -96,7 +97,7 @@ pub fn map(stdout: &[u8], head_of: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Result<
         large_files: raw.large_files.map(|fs| {
             fs.into_iter()
                 .map(|f| LargeFile {
-                    kind: kind(&f.name, &f.path, false, head_of),
+                    kind: kind(&f.path, false, head_of),
                     name: f.name,
                     path: f.path,
                     size_bytes: f.size,
