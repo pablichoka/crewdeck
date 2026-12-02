@@ -1,5 +1,76 @@
 # Correcciones manuales del clasificador: tienen la misma forma que filetypes.toml
 # y ganan siempre, clave a clave. No las toca el generador.
 # R17 las rellena tras medir la cobertura con `crewdeck filetypes coverage ~`.
+#
+# Reglas de R17: solo extensiones de formatos conocidos que Linguist y shared-mime-info no
+# traen y que pesan en un home real. Sin rutas ni nombres personales. `data` = binario o
+# texto estructurado de una herramienta que no es documento, imagen ni base de datos.
 
 schema_version = 1
+
+[extensions]
+# --- Bases de datos y sus ficheros auxiliares ---
+sst = "database"          # tabla ordenada de RocksDB (Sorted String Table)
+ldb = "database"          # tabla de LevelDB
+mmdb = "database"         # MaxMind DB (geolocalización por IP)
+dump = "database"         # volcado de base de datos (pg_dump formato personalizado)
+db-wal = "database"       # registro de escritura previa de SQLite
+sqlite-wal = "database"   # idem, extensión .sqlite
+sqlitedb-wal = "database" # idem, extensión .sqlitedb
+sql-wal = "database"      # idem, extensión .sql
+db-shm = "database"       # memoria compartida de SQLite
+sqlite-shm = "database"   # idem, extensión .sqlite
+
+# --- Cartografía y datos de herramientas ---
+shp = "data"              # Esri Shapefile: geometrías
+shx = "data"              # Esri Shapefile: índice de geometrías
+pack = "data"             # packfile de objetos de Git
+idx = "data"              # índice de packfile de Git
+index = "data"            # índice binario de una herramienta (p. ej. servidores de lenguaje)
+map = "data"              # source map (JSON que enlaza código generado con su fuente)
+dat = "data"              # datos binarios genéricos de una aplicación
+rkyv = "data"             # datos serializados con rkyv (Rust)
+rmeta = "data"            # metadatos de compilación de un crate de Rust
+dill = "data"             # kernel de Dart (programa compilado)
+snapshot = "data"         # instantánea de Dart/V8
+jsa = "data"              # archivo de clases compartidas de Java (CDS)
+dmp = "data"              # volcado de fallo (minidump)
+bnnsir = "data"           # grafo compilado de Apple (BNNS) en cachés de aprendizaje automático
+
+# --- Modelos de aprendizaje automático ---
+onnx = "data"             # modelo ONNX
+tflite = "data"           # modelo TensorFlow Lite
+safetensors = "data"      # pesos de modelo (Hugging Face)
+gguf = "data"             # modelo para llama.cpp
+
+# --- Código compilado ---
+rlib = "executable"       # biblioteca estática de Rust (como .a)
+metallib = "executable"   # biblioteca de sombreadores de Metal compilada
+dex = "executable"        # código Dalvik de Android
+node = "executable"       # módulo nativo de Node.js (Mach-O/ELF)
+
+# --- Contenedores y recursos ---
+mar = "archive"           # Mozilla ARchive (actualizaciones de Firefox)
+pak = "archive"           # paquete de recursos de Chromium
+asar = "archive"          # archivo de Electron
+aar = "archive"           # biblioteca de Android (zip)
+crate = "archive"         # paquete de Cargo (tar.gz)
+fd = "vm"                 # firmware UEFI de máquina virtual (QEMU/EDK2)
+
+# --- Configuración y temporales ---
+pom = "config"            # Maven POM (XML)
+pbxproj = "config"        # proyecto de Xcode
+tsbuildinfo = "temp"      # estado de compilación incremental de TypeScript
+
+# --- Índices y volcados de herramientas (segunda pasada de R17) ---
+tim = "data"              # índice de términos de Apache Lucene (segmento de búsqueda)
+pos = "data"              # posiciones de términos de Apache Lucene
+fdt = "data"              # datos de campos almacenados de Apache Lucene
+pma = "data"              # métricas de Chromium en memoria persistente (Persistent Memory Allocator)
+cshelpindex = "data"      # índice de búsqueda de Apple Help
+bcmap = "data"            # mapa de caracteres binario de pdf.js (CMap)
+flat = "data"             # recurso compilado de Android (aapt2)
+fmt = "data"              # volcado de formato de TeX (Tectonic/TeX Live)
+aof = "database"          # registro de solo añadir de Redis (Append Only File)
+arb = "config"            # recurso de localización de Flutter (JSON, Application Resource Bundle)
+svd = "config"            # descripción de registros de un microcontrolador (CMSIS-SVD, XML)
