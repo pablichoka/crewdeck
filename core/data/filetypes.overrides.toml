@@ -1,0 +1,5 @@
+# Correcciones manuales del clasificador: tienen la misma forma que filetypes.toml
+# y ganan siempre, clave a clave. No las toca el generador.
+# R17 las rellena tras medir la cobertura con `crewdeck filetypes coverage ~`.
+
+schema_version = 1

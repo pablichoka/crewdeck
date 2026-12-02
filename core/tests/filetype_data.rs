@@ -1,0 +1,167 @@
+//! 1b.4: test de datos de `core/data/filetypes.toml` y `filetypes.overrides.toml`.
+
+use crewdeck_core::filetype::{parse_data, Catalog, DataFile, BUILTIN_DATA, BUILTIN_OVERRIDES};
+use std::collections::{HashMap, HashSet};
+
+const PLAN_CATEGORIES: [&str; 23] = [
+    "image",
+    "video",
+    "audio",
+    "document",
+    "book",
+    "code",
+    "data",
+    "config",
+    "database",
+    "archive",
+    "disk_image",
+    "installer",
+    "app",
+    "executable",
+    "font",
+    "design",
+    "vm",
+    "key",
+    "mail",
+    "log",
+    "temp",
+    "backup",
+    "system",
+];
+
+fn files() -> [(&'static str, DataFile); 2] {
+    [
+        ("filetypes.toml", parse_data(BUILTIN_DATA).unwrap()),
+        (
+            "filetypes.overrides.toml",
+            parse_data(BUILTIN_OVERRIDES).unwrap(),
+        ),
+    ]
+}
+
+fn all_labels() -> HashMap<String, String> {
+    let mut labels = HashMap::new();
+    for (_, f) in files() {
+        labels.extend(f.categories.into_iter().map(|(k, v)| (k, v.label)));
+    }
+    labels
+}
+
+#[test]
+fn every_referenced_category_exists() {
+    let labels = all_labels();
+    for (file, f) in files() {
+        for (table, map) in [
+            ("extensions", &f.extensions),
+            ("compound", &f.compound),
+            ("names", &f.names),
+        ] {
+            for (key, cat) in map {
+                assert!(
+                    labels.contains_key(cat),
+                    "{file} [{table}] {key:?} usa la categoría inexistente {cat:?}"
+                );
+            }
+        }
+    }
+    assert!(!labels.contains_key("other"), "`other` no lleva etiqueta");
+}
+
+#[test]
+fn labels_are_uppercase_and_short() {
+    for (id, label) in all_labels() {
+        assert!(
+            !label.is_empty() && label.chars().count() <= 16,
+            "{id}: {label:?}"
+        );
+        assert!(
+            label.chars().all(|c| !c.is_lowercase()),
+            "{id}: la etiqueta {label:?} debe ir en mayúsculas"
+        );
+    }
+}
+
+#[test]
+fn no_duplicate_keys_across_tables() {
+    for (file, f) in files() {
+        let mut seen: HashSet<&str> = HashSet::new();
+        for key in f
+            .extensions
+            .keys()
+            .chain(f.compound.keys())
+            .chain(f.names.keys())
+        {
+            assert!(
+                seen.insert(key),
+                "{file}: clave repetida entre tablas: {key:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn key_shapes() {
+    for (file, f) in files() {
+        for k in f.extensions.keys() {
+            assert!(
+                !k.is_empty() && !k.contains('.') && *k == k.to_lowercase(),
+                "{file}: extensión {k:?} (minúsculas, sin punto)"
+            );
+        }
+        for k in f.compound.keys() {
+            assert!(
+                k.contains('.')
+                    && !k.starts_with('.')
+                    && !k.ends_with('.')
+                    && *k == k.to_lowercase(),
+                "{file}: compuesta {k:?} (minúsculas, con punto interior)"
+            );
+        }
+        for k in f.names.keys() {
+            assert!(!k.is_empty() && !k.contains('/'), "{file}: nombre {k:?}");
+        }
+    }
+}
+
+#[test]
+fn generated_file_has_all_plan_categories_and_thousands_of_extensions() {
+    let generated = parse_data(BUILTIN_DATA).unwrap();
+    for c in PLAN_CATEGORIES {
+        assert!(
+            generated.categories.contains_key(c),
+            "falta la categoría {c}"
+        );
+    }
+    assert_eq!(generated.categories.len(), PLAN_CATEGORIES.len());
+    assert!(
+        generated.extensions.len() >= 2000,
+        "{}",
+        generated.extensions.len()
+    );
+}
+
+#[test]
+fn generated_header_names_sources_and_versions() {
+    let header: String = BUILTIN_DATA
+        .lines()
+        .take_while(|l| l.starts_with('#') || l.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+    for needle in [
+        "Linguist v",
+        "shared-mime-info ",
+        "MIT",
+        "GPL-2.0-or-later",
+        "sources.lock.json",
+    ] {
+        assert!(
+            header.contains(needle),
+            "la cabecera no menciona {needle:?}"
+        );
+    }
+}
+
+#[test]
+fn builtin_catalog_loads() {
+    Catalog::from_toml(BUILTIN_DATA, BUILTIN_OVERRIDES).unwrap();
+}

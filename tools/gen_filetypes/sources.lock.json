@@ -1,0 +1,16 @@
+{
+  "linguist": {
+    "version": "v9.8.0",
+    "url": "https://raw.githubusercontent.com/github-linguist/linguist/v9.8.0/lib/linguist/languages.yml",
+    "sha256": "bd94f41e98cbba24ccd0aa4349fa785a908e0a00dafdca878b14ba3d14f2b0ef",
+    "license": "MIT",
+    "license_url": "https://github.com/github-linguist/linguist/blob/v9.8.0/LICENSE"
+  },
+  "shared_mime_info": {
+    "version": "2.4",
+    "url": "https://gitlab.freedesktop.org/xdg/shared-mime-info/-/raw/2.4/data/freedesktop.org.xml.in",
+    "sha256": "d8deef937f79334f99e3131740105fca4bb99db9ffbb43ab5068ff862f9e5431",
+    "license": "GPL-2.0-or-later",
+    "license_url": "https://gitlab.freedesktop.org/xdg/shared-mime-info/-/blob/2.4/COPYING"
+  }
+}
