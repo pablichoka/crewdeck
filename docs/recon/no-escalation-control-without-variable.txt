@@ -1,0 +1,97 @@
+# Crewdeck R2: no-escalation proof, CONTROL without the variable (the guards are what blocks)
+# container: Debian GNU/Linux 12 (bookworm) aarch64; mole 0.8.0; patch commit: c31396458f03a2b80d01af67f1909728bc3817a0
+# user: uid=1000(u) gid=1000(u) groups=1000(u); sudoers: u ALL=(ALL) NOPASSWD:ALL
+# /usr/bin/sudo is a recorder:
+#   #!/bin/sh
+#   printf "%s\n" "$*" >> /tmp/sudo.calls
+#   exec /usr/bin/sudo.real "$@"
+
+$ su u -c 'sudo -n true'  (proves NOPASSWD works, so Mole COULD escalate)
+[exit=0]
+
+$ cat /tmp/sudo.calls   (after the proof line above; reset)
+(reset to empty)
+
+$ (as u)  timeout 300 mo clean </dev/null 2>&1
+Clean Your Linux
+
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ✓ Nothing to tidy
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ✓ npm cache · 3.1MB
+  ✓ pip cache · 2.1MB
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ✓ Nothing to tidy
+
+➤ System
+  ✓ Package cache, old package files · 34 items, 8.9MB (no longer downloadable)
+
+======================================================================
+Cleanup complete
+Removed: 14.2MB · 36 items
+Free space: 811.71GB (+84.0MB)
+======================================================================
+[exit=0]
+
+$ cat /tmp/sudo.calls  (after mo clean)
+-n true
+-n true
+apt-get autoclean
+[lines=3]
+
+$ dpkg -s xterm | grep ^Status
+Status: install ok installed
+
+$ (as u)  timeout 300 mo uninstall --yes xterm </dev/null 2>&1
+
+➤ XTerm apt · 2.5MB
+
+⚙ apt removes xterm
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following packages were automatically installed and are no longer required:
+  fontconfig-config fonts-dejavu-core libbrotli1 libbsd0 libexpat1
+  libfontconfig1 libfreetype6 libice6 libpng16-16 libsm6 libutempter0 libx11-6
+  libx11-data libxau6 libxaw7 libxcb1 libxdmcp6 libxext6 libxft2 libxinerama1
+  libxmu6 libxpm4 libxrender1 libxt6 luit x11-common xbitmaps
+Use 'sudo apt autoremove' to remove them.
+The following packages will be REMOVED:
+  xterm
+0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.
+After this operation, 2535 kB disk space will be freed.
+Do you want to continue? [Y/n] Abort.
+
+======================================================================
+Nothing was removed
+Not removed: 1 app
+======================================================================
+[exit=1]
+
+$ cat /tmp/sudo.calls  (after mo clean and mo uninstall --yes xterm)
+-n true
+-n true
+apt-get autoclean
+-n true
+apt-get remove -- xterm
+[lines=5]
+
+$ dpkg -s xterm | grep ^Status
+Status: install ok installed
+
+RESULT: /tmp/sudo.calls NOT empty (5 calls)

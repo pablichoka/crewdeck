@@ -1,0 +1,150 @@
+# Crewdeck R2: Arch x86_64 real-run labels. Arch Linux x86_64; mole 0.8.0
+
+######## 1. user u WITHOUT sudo rights, no TTY: Mole's own behaviour
+
+$ (as u) timeout 300 mo clean </dev/null 2>&1
+Clean Your Linux
+
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ✓ Nothing to tidy
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ✓ pip cache · 2.1MB
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ✓ Nothing to tidy
+
+➤ System
+  ○ Package cache and journal · skipped without sudo
+
+======================================================================
+Cleanup complete
+Removed: 2.1MB · 1 item
+Free space: 811.59GB (+1.8MB)
+======================================================================
+[exit=0]
+
+$ (as u) timeout 300 mo uninstall --yes xterm </dev/null 2>&1
+
+➤ XTerm pacman · 1.1MB
+  pacman also removes the dependencies only these use: libxft libxrender libxaw libxpm libxmu libxt libsm libxext libx11 libxcb xcb-proto libxdmcp libxau libutempter libice xorgproto fontconfig freetype2 libpng
+
+⚙ pacman removes xterm and the dependencies only they use
+◎ Needs admin access, not removed: xterm
+
+======================================================================
+Nothing was removed
+Not removed: 1 app
+======================================================================
+[exit=1]
+
+######## 2. user u with NOPASSWD:ALL + recorder, MOLE_NO_SUDO=1 (patch)
+
+$ (as u) MOLE_NO_SUDO=1 timeout 300 mo clean </dev/null 2>&1
+Clean Your Linux
+
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ✓ Nothing to tidy
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ✓ Nothing to tidy
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ✓ Nothing to tidy
+
+➤ System
+  ○ Package cache and journal · skipped without sudo
+
+======================================================================
+Cleanup complete
+System was already clean; no additional space freed.
+Free space: 811.59GB
+======================================================================
+[exit=0]
+
+$ (as u) MOLE_NO_SUDO=1 timeout 300 mo uninstall --yes xterm </dev/null 2>&1
+
+➤ XTerm pacman · 1.1MB
+  pacman also removes the dependencies only these use: libxft libxrender libxaw libxpm libxmu libxt libsm libxext libx11 libxcb xcb-proto libxdmcp libxau libutempter libice xorgproto fontconfig freetype2 libpng
+
+⚙ pacman removes xterm and the dependencies only they use
+◎ Needs admin access, not removed: xterm
+
+======================================================================
+Nothing was removed
+Not removed: 1 app
+======================================================================
+[exit=1]
+
+/tmp/sudo.calls after section 2: [lines=0]
+pacman -Q xterm: xterm 411-1
+
+######## 3. CONTROL: same user, no variable (the patch is what blocks)
+bash: line 1: /home/u/.cache/pip/http/blob: No such file or directory
+
+$ (as u) timeout 300 mo clean </dev/null 2>&1
+Clean Your Linux
+
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ✓ Nothing to tidy
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ✓ Nothing to tidy
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ✓ Nothing to tidy
+
+➤ System
+  ✓ Package cache, older versions · 2 items, 963KB (keeps 2)
+
+======================================================================
+Cleanup complete
+Removed: 963KB · 2 items
+Free space: 811.59GB (+651KB)
+======================================================================
+[exit=0]
+
+/tmp/sudo.calls after section 3 (clean only): [lines=4]
+-n true
+-n true
+paccache -rk2
+journalctl --vacuum-time=2weeks

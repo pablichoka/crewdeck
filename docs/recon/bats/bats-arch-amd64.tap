@@ -1,0 +1,284 @@
+1..281
+ok 1 a rule is skipped while its owner runs, and cleaned once it stops
+ok 2 a rule is skipped when the owner probe cannot run
+ok 3 each rule sizes its eligible children with one du call after child protection and whitelist checks
+ok 4 batch sizing counts a hardlink shared by two children once
+ok 5 failed batch sizing falls back to per-path sizing and logs the failure
+ok 6 a valid total from du exit 1 keeps batch sizing
+ok 7 zero from a successful batch walk is not a measurement failure
+ok 8 malformed batch output falls back to per-path sizing
+ok 9 numeric batch output without a total label falls back to per-path sizing
+ok 10 failed removals use one batch walk for remaining hardlinks
+ok 11 a Flatpak app cache waits for flatpak to say the app is not running
+ok 12 Flatpak and Snap app caches keep Spotify's offline music and model stores
+ok 13 kubectl cleans discovery and HTTP caches but keeps credential plugin entries
+ok 14 Oh My Zsh cache keeps the completions folder an open shell autoloads from
+ok 15 only a Flatpak app's cache folder becomes a rule, never its data
+ok 16 every rule root sits under HOME and none is a model store or protected path
+ok 17 dry run lists a rule without removing anything
+ok 18 outside a terminal, clean never asks for a password and skips System
+ok 19 a sudo session the user already had survives Mole
+ok 20 MOLE_NO_SUDO=1: mole_sudo_ready refuses without calling sudo, even when sudo would work
+ok 21 MOLE_NO_SUDO=1: prompt_for_system_clean returns at once and the System step is skipped
+ok 22 MOLE_NO_SUDO=1: a real clean with a working sudo never calls it and says skipped without sudo
+ok 23 JetBrains: only each IDE's log folder is a rule, LocalHistory and index stay
+ok 24 JetBrains logs wait for an IDE that runs as java
+ok 25 Deno: remote imports and compiled output go, location_data and runtimes stay
+ok 26 uv: uv cache prune runs when uv exists, the folder is never rm'd, and without uv nothing happens
+ok 27 go: a GOFLAGS saved with go env -w cannot widen go clean -modcache
+ok 28 go: go clean -modcache runs only on Go's own <GOPATH>/pkg/mod in the home, unlinked, with nothing whitelisted inside
+ok 29 rbenv, legacy Composer and Expo caches have rules at the paths Mole CLI (macOS) cleans
+ok 30 dry run sizes only the children a real run would remove
+not ok 31 a redirected cache folder is named once and left alone
+# (in test file tests/clean.bats, line 531)
+#   `[ "$(grep -c "is redirected elsewhere" <<< "$output")" -eq 1 ]' failed
+ok 32 Bazel: only the repository cache goes, never an output base
+ok 33 browser profile caches never touch cookies, history, sessions or storage
+ok 34 new rules wait for their owners: Chromium profiles and an Electron app on system electron
+ok 35 a whitelisted rule is skipped and shown, by label or by path, and the Trash can be kept
+ok 36 a whitelisted path keeps single children: a folder under a rule, a Mac-style glob, a path inside
+ok 37 whitelist checks per rule and per child start no subshell; patterns are worked out at load
+ok 38 an unreadable whitelist stops clean before anything is removed
+ok 39 flatpak unused runtimes are removed only when flatpak and a user installation exist
+ok 40 the system Flatpak installation is only reported: nothing runs sudo flatpak, the prompt omits it
+ok 41 container storage: podman is not asked before its storage exists, docker not without a socket
+ok 42 old agent versions: the active one and the newest other stay
+ok 43 old agent versions: unreadable /proc selects nothing, a non-dumpable runner keeps its version
+ok 44 folder-style agent versions: a hidden node or cursor-agent process keeps every version
+ok 45 old agent versions are kept when the active link is missing
+ok 46 editor extensions go only when .obsolete lists them
+ok 47 unknown large cache folders are listed with their size, never removed
+ok 48 the system Flatpak line stays quiet when the system installation has no runtime
+ok 49 package cache on a snapshotted subvolume: removed, shown as held, not counted as freed
+ok 50 package cache off snapshots, or when the probe cannot tell, counts as freed
+ok 51 sccache waits for its server and goes when idle; Playwright, Cypress and Puppeteer browsers are never cleaned
+ok 52 Steam: only shadercache children go, once, never through ~/.steam/steam or out of the root
+ok 53 Steam: a Steam folder that is a link out of the home is no rule
+ok 54 WebKitGTK: only the HTTP and media caches go; CacheStorage and HSTS stay
+ok 55 Thunderbird's network cache waits for Betterbird too, which shares it
+ok 56 Thunderbird, Telegram, Heroic and GNOME Software: caches go, profiles, keys and settings stay
+ok 57 Lutris and Wine: installer caches and .msi downloads go, shaders only with --gpu-shaders, sign-in tokens stay
+ok 58 snap caches: common and revision .cache become rules, never a linked revision, another folder or a linked .cache
+ok 59 snap owner: a process in the snap's cgroup or running from /snap/<name>/ blocks; an unreadable cgroup cannot tell
+ok 60 snap caches wait for the snap and go when it is not running
+ok 61 the sudo prompt agrees in number: one item needs, two need
+ok 62 apt: autoclean's own preview gives the count and size, the real run is apt-get autoclean under sudo, never apt-get clean
+ok 63 apt: the package cache waits while apt or dpkg runs, or when Mole cannot tell
+ok 64 snap: previous revisions are reported with their size and the command, never removed
+ok 65 apt: Ubuntu's resident unattended-upgrade-shutdown is not apt running; unattended-upgrade itself is, and hidden /proc cannot tell
+ok 66 mo clean refuses a shell that may not write, and removes nothing
+ok 67 mo clean carries on when only one checked folder refuses
+ok 68 mo clean --dry-run writes no probe and is not refused
+ok 69 only an explicit refusal counts, so a full disk still cleans
+ok 70 a Flatpak app cache keeps JetBrains LocalHistory, Lutris tokens and what native rules narrow
+ok 71 a Snap app cache keeps JetBrains LocalHistory, Lutris tokens and what native rules narrow
+ok 72 a Flatpak app cache keeps GPU shader caches unless --gpu-shaders is given
+ok 73 an app cache dry run sizes exactly the children the real run removes
+ok 74 every narrowed native cache rule has an app-cache counterpart
+ok 75 a dangling whitelist link stops clean like an unreadable whitelist
+ok 76 a hostile COREPACK_HOME or CARGO_HOME never makes HOME, an XDG base or a protected path a rule root
+ok 77 flatpak ps that hangs answers unknown within its bound, and blocks the rule
+ok 78 a dry run asks flatpak ps once per run, a real run asks again before each Flatpak rule
+ok 79 the sudo gate: typed password characters go to the sudo prompt, Space skips, q cancels
+ok 80 whitelist keys: the rule label set is pinned
+ok 81 the app-cache sink check refuses a kept folder spelled with a trailing or doubled slash
+ok 82 an XDG_CACHE_HOME inside another XDG base is redirected, and a trailing slash on it changes nothing
+ok 83 a Trash move counts only when the helper says ok
+ok 84 a helper that cannot run is a failure, not a move
+ok 85 the real helper moves to the XDG Trash with a trashinfo
+ok 86 a path below a symlinked folder is refused
+ok 87 protected homes and XDG roots are refused
+ok 88 a cache child on another device (a mount point) is never removed
+ok 89 a cache child holding a bind mount from the same filesystem is never removed or counted
+ok 90 an unreadable mount table refuses every cache child
+ok 91 mount paths escape a backslash byte by byte, even in a multibyte locale # skip cannot build a GBK locale here
+ok 92 removal reads the mount table again, whatever snapshot the sizing pass held
+ok 93 a clean rule's dry run leaves a child holding a bind mount out of its count
+ok 94 a real same-filesystem bind mount inside a cache child keeps the bound folder's files # skip unprivileged user and mount namespaces are not available
+ok 95 mole_ascii_lowercase lowers ASCII only, under any locale, and runs no program
+ok 96 mole_display_path abbreviates HOME only at a path boundary and ignores empty HOME
+ok 97 rows carry a run id and always end in one detail
+ok 98 history groups rows by run, newest first, and reads old rows without run ids
+ok 99 history with no log, and bad arguments
+ok 100 a path with quotes and backslashes stays valid JSON
+ok 101 a path with control bytes is escaped in the log and valid in JSON
+ok 102 --debug keeps a session log and says where it is
+ok 103 mo --version names the install source
+ok 104 installs, links mo and mole, and upgrades in place
+ok 105 a checksum mismatch installs nothing
+ok 106 a release that reports another version installs nothing and leaves no copy
+ok 107 a failed upgrade keeps the installed version
+ok 108 another program's mo is left alone
+ok 109 a folder at the install path that is not an installed Mole is refused
+ok 110 a folder with only a mole file is refused; a Mole tree missing VERSION is replaced
+ok 111 only an exact V1.2.3-linux tag counts as a Linux release
+ok 112 a Linux release early on a full releases page is still found (#1984)
+ok 113 a launcher whose program is gone is reported, a working or hidden one is not
+ok 114 a broken autostart entry needs attention, a hidden override does not
+ok 115 a closed browser's loose database is compacted, an open one is left alone
+ok 116 a damaged browser database is never vacuumed
+ok 117 a pacman lock with no package manager running needs attention
+ok 118 failed units are listed with their status command; no systemd is unavailable, not healthy
+ok 119 two power managers enabled at once need attention; no systemd is unavailable
+ok 120 TRIM is reported only for an SSD with neither discard nor the weekly timer
+ok 121 orphan packages are listed, never removed
+ok 122 a dry run end to end uses no sudo and changes nothing
+ok 123 a Firefox WAL database and a Chromium profile with a space in its name are compacted
+ok 124 a database over 100MB, or in a symlinked profile, is never vacuumed
+ok 125 a launcher whose quoted program path holds a space is not broken
+ok 126 a browser opened mid-run keeps the rest of its databases untouched
+ok 127 Chromium's Web Data, Top Sites and Shortcuts are compacted, Cookies and Login Data never
+ok 128 Firefox, Zen and Thunderbird profiles give every top-level sqlite but cookies.sqlite, in both Firefox folders
+ok 129 Hyprland start commands that run a missing program are reported, conf and Lua alike
+ok 130 a user service whose program is gone, or a link to a gone unit, needs attention
+ok 131 root-owned files in the home folder are reported with the fix, never changed
+ok 132 a personal icon theme with an index gets its icon cache rebuilt, a dry run only says so
+ok 133 pending .pacnew, .pacsave and .pacorig files are listed and left alone
+ok 134 no pending config files reads as clean, folders only root can read are said so
+ok 135 broken links in the home folder are listed, never removed, and normal places are skipped
+ok 136 a home folder with no broken links reads as clean
+ok 137 a packages needing a rebuild: stale runtime folders of foreign packages only
+ok 138 a foreign package whose shared library is gone is reported, bundled and cached ones are not
+ok 139 a system with no foreign packages, or a pacman that cannot answer, is not reported as needing rebuilds
+ok 140 unowned files: generated content is skipped and an unowned folder is reported once
+ok 141 unowned files under /usr and /opt are found root-free and report only
+ok 142 unowned files: a package list that cannot be read is never read as everything unowned
+ok 143 the report-only checks print the same in a dry run and change nothing
+ok 144 dpkg and ucf config files waiting to merge are listed by suffix and left alone
+ok 145 apt: unneeded packages come from apt's own autoremove simulation, a failed apt is unavailable
+ok 146 apt: packages removed with their configuration left behind are listed with apt purge
+ok 147 a folder needs the project file of the tool that made it
+ok 148 a .venv without pyvenv.cfg and a bin without Debug or Release are not build output
+ok 149 authored content keeps a folder: a repository, keypairs, files git tracks
+ok 150 node_modules stays without a lockfile record or when changed after install
+ok 151 activity: one file changed this week makes the folder recent
+ok 152 a process working in the project marks it busy; Mole's own shells do not
+ok 153 a dev server in one workspace package keeps the other packages' node_modules
+ok 154 roots: config paths with ~, never / or the home itself, nested roots folded, unreadable file refused
+ok 155 roots: discovery finds project folders in home and skips media, GOPATH and dot folders
+ok 156 walk: stops at matched folders and skips dot folders that are not targets
+ok 157 a hand-named folder outside a git repository is never offered
+ok 158 the removal sink checks identity, root, links and ownership again
+ok 159 the removal sink refuses a folder holding a bind mount from the same filesystem
+ok 160 mo purge: outside a terminal it needs --yes or --dry-run
+ok 161 mo purge --dry-run lists what would go and keeps everything
+ok 162 a refusal probe that prints nothing keeps the folder
+ok 163 mo purge --yes removes old build output, keeps recent and busy projects, logs each
+ok 164 mo purge --yes: a folder that changed after the scan is kept
+ok 165 a process elsewhere holding one file of a project keeps the project busy
+ok 166 a library mapped from a project keeps the project busy after its handle closed
+ok 167 a process that vanished does not lose what the others hold
+ok 168 an unfinished holder scan fails the snapshot, so every project reads busy
+ok 169 status fields come from one read: Uid and PPid, a missing line, an unreadable file
+ok 170 no code reads a /proc status file line by line, only mole_proc_status_field
+ok 171 a process whose owner cannot be read, or a cut pid list, fails the snapshot
+ok 172 only an exited or refused process may fail a listing
+ok 173 menu search matches every word in any order
+ok 174 snapshots: a path on the btrfs subvolume snapper snapshots is held
+ok 175 snapshots: only the configs SNAPPER_CONFIGS lists count, when that file is readable
+ok 176 snapshots: a separate subvolume mount is not in the root snapshots
+ok 177 snapshots: btrfs without snapper holds nothing
+ok 178 snapshots: ext4 holds nothing even beside a snapper config naming it
+ok 179 snapshots: a later mount stacked on the same point wins
+ok 180 snapshots: an unreadable config, configs folder or mount table is unknown, never held
+ok 181 snapshots: mountinfo mount points with spaces and backslashes are unescaped
+ok 182 truncate_by_display_width counts ASCII as one column without regex errors (#1918)
+ok 183 get_display_width matches the Go width table
+ok 184 leftovers match the exact ID, never a longer name
+ok 185 an ID with a slash or a dot-dot never builds a path
+ok 186 StartupWMClass is an ID only when one launcher declares it
+ok 187 an AppImage launcher lists the AppImage and owns its launcher and icon
+ok 188 an AppImage launcher is not also listed as its own leftover
+ok 189 Flatpak data is an orphan only when no installation has the app
+ok 190 no orphan is reported when flatpak cannot list its apps
+ok 191 package names outside pacman's alphabet never reach argv
+ok 192 an orphan's removal is moving its sandbox home to the Trash
+ok 193 game libraries, virtual machines and model stores are held back like browser profiles
+ok 194 a held-back orphan waits for the data review and stays unless picked
+ok 195 a dry run counts a held-back orphan as kept, not removed
+ok 196 keeping the only selected orphan in the data review removes nothing and asks nothing
+ok 197 a kept orphan is not reported as an app that failed to go
+ok 198 an exact ID wins over a display name, and a tie is refused
+ok 199 a running Flatpak app, or one flatpak cannot answer for, blocks uninstall
+ok 200 outside a terminal, uninstall acts only with --yes
+ok 201 Exec wildcards are not expanded into some other AppImage
+ok 202 an AppImage icon outside the icon folders stays
+ok 203 an old Omarchy web app icon beside the launchers goes with it
+ok 204 a running program whose name is longer than comm holds is seen as running
+ok 205 a long name shares its first 15 bytes with another program: not taken for it
+ok 206 a package whose wrapper starts a differently named program blocks uninstall while it runs
+ok 207 an interpreter running a package's file counts as that package running
+ok 208 keys typed while Mole worked never confirm a removal
+ok 209 the app selector drains queued keys before it reads any
+ok 210 a user service is stopped and disabled before its unit files go, timers and sockets included
+ok 211 user services stay where they are when systemctl --user cannot be reached
+ok 212 a package's enabled user unit is disabled before pacman, and enabled again when pacman keeps it
+ok 213 after launchers leave, the launcher index is rebuilt and stale associations are reported
+ok 214 --with-data leaves Waterfox, Floorp and other Gecko or Chromium family profiles unselected
+ok 215 --with-data leaves Opera, Yandex, Cromite and Helium profiles unselected
+ok 216 --with-data still leaves browser profiles and offline music unselected
+ok 217 --with-data still leaves Viber chat history unselected
+ok 218 a Flatpak is removed from its own installation, system and custom ones through sudo
+ok 219 a failed sudo is asked once: pacman and system Flatpaks are skipped on one line, the user one still goes
+ok 220 MOLE_NO_SUDO=1: pacman, apt and system Flatpaks are not removed and sudo is never called, even when it works
+ok 221 a web app icon kept in its original format goes with it, a shared icon stays
+ok 222 Omarchy terminal app launchers are listed with their launcher and icon
+ok 223 a terminal app launcher leaves only its launcher and icon, never the program's own files
+ok 224 process probes read the real uid from status, match --opt=/path, and fall back to comm
+ok 225 the comm fallback covers every executable of a package, and AppImages get it too
+ok 226 leftovers reach dot folders, known aliases, Flatpak overrides and AUR build folders
+ok 227 a shared name is never a leftover, and a path another installed app uses stays
+ok 228 xdg-ninja rows are offered with their class, caches selected and data not
+ok 229 an xdg-ninja path another installed app maps to stays, and ~/.mozilla waits for the whole Mozilla family
+ok 230 xdg-ninja paths that are shared, credentials or another program's are never offered
+ok 231 the plan shows each leftover's size and the total
+ok 232 --list prints JSON when its output is piped
+ok 233 last used comes from the app's own folders, and an untouched program's atime says nothing
+ok 234 uninstall: removed packages on a snapshotted subvolume say their space returns as snapshots rotate
+ok 235 uninstall: no snapshot line off snapshots, for non-packages, or when the probe cannot tell
+ok 236 apt: manual packages with a launcher are listed with their size; automatic, protected and shared launchers are not
+ok 237 apt: dpkg's bare folders are marked like pacman's, so /usr never counts as the app's own file
+ok 238 apt: removal keeps apt's own confirmation, names dependents first, and a package left as rc counts as removed
+ok 239 apt: nothing runs while apt or dpkg is busy, or when Mole cannot tell
+ok 240 snap: launchers name the snap, size is the current revision, bases without launchers never show
+ok 241 snap: removal goes through sudo snap remove after Mole's own confirmation, and a running snap blocks it
+ok 242 apt: a held package or a removal cut short is still installed, a purged or rc one is gone, an unreadable one cannot tell
+ok 243 snap: data in ~/snap/<name> is named in the plan, and --yes never removes a snap that holds data
+ok 244 VM images, Wine bottles and local-only chat stores are held back, native and Flatpak
+ok 245 --with-data leaves native GNOME Boxes images and Signal messages unselected
+ok 246 inventory and leftover path overrides in the environment are ignored outside the tests' own assignments
+ok 247 mo update picks the newest stable linux tag among mac, windows and prerelease tags
+ok 248 mo update reads on to the next page when the first holds no linux release
+ok 249 mo update on the latest version downloads nothing; --force reinstalls it
+ok 250 mo update --force with a newer release installs it, -f is the same, other flags fail
+ok 251 a checksum mismatch installs nothing and keeps the old version
+ok 252 a missing archive or checksum file fails with the URL and keeps the old version
+ok 253 an archive that matches its checksum but will not unpack keeps the old version
+ok 254 a release whose files report another version keeps the old version
+ok 255 GitHub unreachable or rate limited reads as unreachable, never as no release
+ok 256 no linux release, or only a prerelease, says so and changes nothing
+ok 257 mo update refuses a source checkout and a copy that is not the installed one
+ok 258 help and --help name the update flags in Mac's wording
+ok 259 notice looks once a day and shows the line only when newer
+ok 260 notice looks again after a day and when the clock went backwards
+ok 261 notice stays quiet when current or older, and a failed lookup retries in an hour
+ok 262 notice drops once the installed version catches up
+ok 263 notice is off in a source checkout, and no environment variable switches it
+ok 264 notice stays quiet in a copy that is not the installed one
+ok 265 mo update --force refuses to replace a newer installed version with an older release
+ok 266 versions compare by their X.Y.Z core: a prerelease or broken VERSION is replaced, never downgraded
+ok 267 the notice offers a release over a prerelease of the same version, not over a newer core
+ok 268 the background check returns at once even when the lookup hangs
+ok 269 mo update --nightly builds the helpers with the user's go and installs that commit
+ok 270 the same nightly again downloads nothing; --force reinstalls it
+ok 271 plain mo update on a nightly switches back to the stable release
+ok 272 without a usable go, nightly downloads a checksum-checked Go into Mole's cache and reuses it
+ok 273 a cached toolchain folder without a runnable go is replaced
+ok 274 a Go checksum mismatch is never used; nightly takes the release's helpers instead
+ok 275 a go new enough that still fails downloads no other Go and names the cause
+ok 276 a nightly missing any helper installs nothing
+ok 277 nightly with GitHub unreachable, a non-Linux commit or no helpers anywhere changes nothing
+ok 278 install.sh refuses a missing value and flags that do not go with --nightly
+ok 279 the notice on a nightly offers only a newer release core
+ok 280 nightly builds use the user's GOPROXY, then go env -w, then proxy.golang.org when it answers
+ok 281 plain mo update leaves a nightly whose core is above the latest release

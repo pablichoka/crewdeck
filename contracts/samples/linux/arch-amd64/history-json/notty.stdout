@@ -1,0 +1,6 @@
+{
+  "logs": {"operations": "/home/u/.local/state/mole/operations.log"},
+  "limit": 20,
+  "sessions": [],
+  "operations": []
+}

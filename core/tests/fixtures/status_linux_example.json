@@ -1,0 +1,65 @@
+{
+  "host": "b406f696b043",
+  "platform": "debian 12.15",
+  "collected_at": "2026-12-02T09:13:42.376288459Z",
+  "uptime_seconds": 6995,
+  "procs": 8,
+  "hardware": {
+    "model": null,
+    "cpu_model": null,
+    "total_ram": "11.7 GB",
+    "disk_size": "910.7 GB",
+    "os_version": "Debian GNU/Linux 12 (bookworm), kernel 6.10.14-linuxkit",
+    "refresh_rate": null
+  },
+  "health_score": 97,
+  "health_score_msg": "Excellent",
+  "cpu": {
+    "usage_percent": 4.924351715057447,
+    "logical_cpus": 4,
+    "core_count": 4,
+    "load1": 4.8,
+    "load5": 5.29,
+    "load15": 4.66,
+    "freq_avg_mhz": null,
+    "freq_max_mhz": null
+  },
+  "gpu": [],
+  "memory": {
+    "total_bytes": 12530401280,
+    "used_bytes": 1289687040,
+    "available_bytes": 11240714240,
+    "swap_total_bytes": 1073737728,
+    "swap_used_bytes": 6864896,
+    "pressure": "normal"
+  },
+  "disks": [
+    {
+      "mount": "/etc/resolv.conf",
+      "device": "/dev/vda1",
+      "total_bytes": 977896124416,
+      "free_bytes": 858850787328,
+      "fstype": "ext4",
+      "external": false
+    }
+  ],
+  "temperature_c": null,
+  "batteries": null,
+  "top_processes": [
+    { "pid": 5767, "name": "status-go", "cpu_percent": 7.692307692301234, "memory_bytes": 7446528 }
+  ],
+  "peripherals": [],
+  "top_apps": [
+    {
+      "name": "status-go",
+      "id": null,
+      "kind": "process",
+      "pid": 5767,
+      "processes": 1,
+      "cpu_percent": 7.692307692301234,
+      "memory_bytes": 7446528
+    }
+  ],
+  "restart_reason": null,
+  "bluetooth": null
+}

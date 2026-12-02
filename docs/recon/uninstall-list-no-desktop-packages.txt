@@ -1,0 +1,7 @@
+installed explicitly: jq tree xterm. desktop files owned: xterm 
+[
+  {"name": "XTerm", "uninstall_name": "xterm", "source": "apt", "kind": "apt", "size": "2.5MB", "size_kb": 2476, "last_used": "Unknown", "last_used_epoch": 0}
+]
+--- uninstall --dry-run jq:
+☻ No installed app named "jq". Run mo uninstall --list to see the accepted names.
+[exit=1]

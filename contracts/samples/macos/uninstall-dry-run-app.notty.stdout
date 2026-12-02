@@ -1,0 +1,17 @@
+○ DRY RUN MODE, No app files or settings will be modified
+
+[2J[H◎ Matched 1 app(s):
+1. icns creator  2.6MB  |  Last: 5m ago
+
+
+Files to be removed:
+◎ icns creator · 2.6MB
+  ✓ /Applications/icns creator.app · 2.6MB
+
+Personal data kept:
+  ⊙ ~/Library/Containers/com.alptugan.icns-creator
+  ⊙ ~/Library/Application Scripts/com.alptugan.icns-creator
+  ⊙ /var/folders/gt/j80lq7l95h351mvq46xh9cd00000gn/C/com.alptugan.icns-creator
+
+
+Dry run complete; the list above is the plan and no apps were removed.

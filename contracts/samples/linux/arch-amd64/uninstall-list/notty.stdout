@@ -1,0 +1,4 @@
+[
+  {"name": "GrafX2", "uninstall_name": "com.chez.GrafX2", "source": "Flatpak", "kind": "flatpak", "size": "3.6MB", "size_kb": 3560, "last_used": "Unknown", "last_used_epoch": 0},
+  {"name": "XTerm", "uninstall_name": "xterm", "source": "pacman", "kind": "pacman", "size": "1.1MB", "size_kb": 1094, "last_used": "Unknown", "last_used_epoch": 0}
+]

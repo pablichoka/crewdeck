@@ -1,0 +1,232 @@
+{
+  "collected_at": "2026-12-02T09:25:55.792573257Z",
+  "host": "81d20f85e1ea",
+  "platform": "arch 20261129.0.632636",
+  "uptime": "2h 8m",
+  "uptime_seconds": 7728,
+  "procs": 6,
+  "hardware": {
+    "model": "",
+    "cpu_model": "VirtualApple @ 2.50GHz",
+    "total_ram": "11.7 GB",
+    "disk_size": "910.7 GB",
+    "os_version": "Arch Linux, kernel 6.10.14-linuxkit"
+  },
+  "health_score": 92,
+  "health_score_msg": "Excellent: Memory Pressure",
+  "cpu": {
+    "usage": 19.676300265243228,
+    "per_core": [
+      68.86705092835129,
+      0,
+      0,
+      9.838150132621614
+    ],
+    "per_core_estimated": false,
+    "load1": 5.44,
+    "load5": 4.94,
+    "load15": 4.71,
+    "core_count": 4,
+    "logical_cpu": 4,
+    "p_core_count": 0,
+    "e_core_count": 0,
+    "freq_avg_mhz": 0,
+    "freq_max_mhz": 0
+  },
+  "gpu": [],
+  "memory": {
+    "used": 1611059200,
+    "total": 12530401280,
+    "available": 10919342080,
+    "used_percent": 12.857203564353847,
+    "swap_used": 28745728,
+    "swap_total": 1073737728,
+    "cached": 10359644160,
+    "pressure": "warn",
+    "psi": {
+      "some_avg10": 1.26,
+      "some_avg60": 0.4,
+      "full_avg10": 1.24,
+      "full_avg60": 0.37
+    }
+  },
+  "disks": [
+    {
+      "mount": "/run.sh",
+      "device": "/run/host_mark/Users",
+      "used": 212782773436416,
+      "total": 254633621585920,
+      "used_percent": 83.56428821581112,
+      "fstype": "fakeowner",
+      "external": false,
+      "smart_status": "unknown"
+    },
+    {
+      "mount": "/etc/resolv.conf",
+      "device": "/dev/vda1",
+      "used": 117658513408,
+      "total": 977896124416,
+      "used_percent": 12.676720888350518,
+      "fstype": "ext4",
+      "external": false,
+      "smart_status": "unknown"
+    }
+  ],
+  "trash_size": 2097152,
+  "trash_approx": false,
+  "disk_io": {
+    "read_rate": 0,
+    "write_rate": 0
+  },
+  "network": [
+    {
+      "name": "gre0",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": ""
+    },
+    {
+      "name": "gretap0",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": ""
+    },
+    {
+      "name": "eth0",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": "172.17.0.3"
+    }
+  ],
+  "network_history": {
+    "rx_history": [
+      0
+    ],
+    "tx_history": [
+      0
+    ]
+  },
+  "proxy": {
+    "enabled": false,
+    "type": "",
+    "host": ""
+  },
+  "batteries": null,
+  "peripherals": [],
+  "thermal": {
+    "cpu_temp": 0,
+    "gpu_temp": 0,
+    "battery_temp": 0,
+    "fan_speed": 0,
+    "fan_count": 0,
+    "system_power": 0,
+    "adapter_power": 0,
+    "battery_power": 0
+  },
+  "sensors": null,
+  "top_processes": [
+    {
+      "pid": 2506,
+      "ppid": 2491,
+      "name": "status-go",
+      "command": "status-go",
+      "cpu": 47.61904761903937,
+      "memory": 0.09182199151406586,
+      "memory_bytes": 11505664
+    },
+    {
+      "pid": 2491,
+      "ppid": 2490,
+      "name": "bash",
+      "command": "bash",
+      "cpu": 15.686274509797208,
+      "memory": 0.06145437666302734,
+      "memory_bytes": 7700480
+    },
+    {
+      "pid": 2487,
+      "ppid": 1,
+      "name": "su",
+      "command": "su",
+      "cpu": 6.944444444441988,
+      "memory": 0.0622389006204277,
+      "memory_bytes": 7798784
+    },
+    {
+      "pid": 2489,
+      "ppid": 2487,
+      "name": "bash",
+      "command": "bash",
+      "cpu": 6.896551724138797,
+      "memory": 0.049948025287822224,
+      "memory_bytes": 6258688
+    },
+    {
+      "pid": 2490,
+      "ppid": 2489,
+      "name": "timeout",
+      "command": "timeout",
+      "cpu": 3.7037037037039533,
+      "memory": 0.03131558129956394,
+      "memory_bytes": 3923968
+    }
+  ],
+  "top_apps": [
+    {
+      "name": "status-go",
+      "kind": "process",
+      "pid": 2506,
+      "processes": 1,
+      "cpu": 47.61904761903937,
+      "memory": 0.09182199151406586,
+      "memory_bytes": 11505664
+    },
+    {
+      "name": "bash",
+      "kind": "process",
+      "pid": 2491,
+      "processes": 1,
+      "cpu": 15.686274509797208,
+      "memory": 0.06145437666302734,
+      "memory_bytes": 7700480
+    },
+    {
+      "name": "su",
+      "kind": "process",
+      "pid": 2487,
+      "processes": 1,
+      "cpu": 6.944444444441988,
+      "memory": 0.0622389006204277,
+      "memory_bytes": 7798784
+    },
+    {
+      "name": "bash",
+      "kind": "process",
+      "pid": 2489,
+      "processes": 1,
+      "cpu": 6.896551724138797,
+      "memory": 0.049948025287822224,
+      "memory_bytes": 6258688
+    },
+    {
+      "name": "timeout",
+      "kind": "process",
+      "pid": 2490,
+      "processes": 1,
+      "cpu": 3.7037037037039533,
+      "memory": 0.03131558129956394,
+      "memory_bytes": 3923968
+    }
+  ],
+  "process_collected_at": "2026-12-02T09:25:55.792573257Z",
+  "process_stale": false,
+  "zombie_count": 0,
+  "zombie_parents": [],
+  "zombie_parents_complete": true,
+  "process_watch": {
+    "enabled": true,
+    "cpu_threshold": 100,
+    "window": "5m0s"
+  },
+  "process_alerts": []
+}

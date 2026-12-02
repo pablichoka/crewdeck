@@ -1,0 +1,6 @@
+total 8152
+-rw-r--r-- 1 root root     195 Dec  2 08:30 SHA256SUMS.txt
+-rw-r--r-- 1 root root 3970568 Dec  2 08:30 mole-0.8.0-linux-aarch64.tar.gz
+-rw-r--r-- 1 root root 4366661 Dec  2 08:30 mole-0.8.0-linux-x86_64.tar.gz
+a80d9394352cf8c2d1cf2bc0db4c65826395bb8a853fde4e3a4675802ce2fd14  mole-0.8.0-linux-aarch64.tar.gz
+e0fab43f2cbd4b4c8db49c5658dcf7d02548e9e67dd6224be322d01313b81a44  mole-0.8.0-linux-x86_64.tar.gz

@@ -1,0 +1,34 @@
+Clean Your Linux
+
+Dry Run Mode, Preview only, no deletions
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ○ Thumbnails · 1.1MB dry
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ○ npm cache · 3.1MB dry
+  ○ pip cache · 2.1MB dry
+  ○ Go build cache · 1.1MB dry
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ○ Trash · 2.1MB dry
+
+➤ System
+  ✓ Nothing to tidy
+
+======================================================================
+Dry run complete - no changes made
+Potential space: 9.4MB · 5 items
+======================================================================

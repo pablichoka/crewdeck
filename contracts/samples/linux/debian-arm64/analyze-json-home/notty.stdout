@@ -1,0 +1,170 @@
+{
+  "scan_status": "complete",
+  "path": "/home/u",
+  "overview": false,
+  "entries": [
+    {
+      "scan_status": "complete",
+      "name": ".local",
+      "path": "/home/u/.local",
+      "size": 2157474099,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Projects",
+      "path": "/home/u/Projects",
+      "size": 7356475,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".cache",
+      "path": "/home/u/.cache",
+      "size": 4194306,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".npm",
+      "path": "/home/u/.npm",
+      "size": 3153920,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".bashrc",
+      "path": "/home/u/.bashrc",
+      "size": 3526,
+      "is_dir": false,
+      "last_access": "2026-05-07T20:33:03Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".profile",
+      "path": "/home/u/.profile",
+      "size": 807,
+      "is_dir": false,
+      "last_access": "2026-05-07T20:33:03Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".bash_logout",
+      "path": "/home/u/.bash_logout",
+      "size": 220,
+      "is_dir": false,
+      "last_access": "2026-05-07T20:33:03Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": "work",
+      "path": "/home/u/work",
+      "size": 0,
+      "is_dir": true
+    }
+  ],
+  "large_files": [
+    {
+      "name": "e188d12c05de8a70c7075e4d971fa1e548f80bab86bbcc6e14161dab11a20e.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/dd/e188d12c05de8a70c7075e4d971fa1e548f80bab86bbcc6e14161dab11a20e.file",
+      "size": 103157904
+    },
+    {
+      "name": "cfe98fa21f7beb59e86bae50a4b9ece567f7a256ea0944eb61ec82f7402f91.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/c6/cfe98fa21f7beb59e86bae50a4b9ece567f7a256ea0944eb61ec82f7402f91.file",
+      "size": 67116192
+    },
+    {
+      "name": "7fc5ef7b9a77c9cda5abb7de1d726607041099a747e77b7c278e4ed0582f1b.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/82/7fc5ef7b9a77c9cda5abb7de1d726607041099a747e77b7c278e4ed0582f1b.file",
+      "size": 41966240
+    },
+    {
+      "name": "e4fb831b8e405305e7ef104d8a2cd4819380ce676ea391512fb95a9e745af2.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/fc/e4fb831b8e405305e7ef104d8a2cd4819380ce676ea391512fb95a9e745af2.file",
+      "size": 41900992
+    },
+    {
+      "name": "5e9cc3b00815cd580fc6ed6aadb42ca424d680a80822a48d8cf59270517600.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/65/5e9cc3b00815cd580fc6ed6aadb42ca424d680a80822a48d8cf59270517600.file",
+      "size": 39569848
+    },
+    {
+      "name": "2b05f1226fdc8c7b55a228de8788c7352aba18dc10d5e1104f4c51a7be9ea4.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/0f/2b05f1226fdc8c7b55a228de8788c7352aba18dc10d5e1104f4c51a7be9ea4.file",
+      "size": 36136702
+    },
+    {
+      "name": "libicudata.so.78.3",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform/aarch64/26.08/728cabe40527517774806f72b492acee94c4c7df6b1cea8be5d537acd9bd699c/files/lib/aarch64-linux-gnu/libicudata.so.78.3",
+      "size": 33164072
+    },
+    {
+      "name": "bc5d9d2e56dd08b23531814e920273f2e516ee6846bcebade5a1c00ae1b9a9.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/1e/bc5d9d2e56dd08b23531814e920273f2e516ee6846bcebade5a1c00ae1b9a9.file",
+      "size": 31662751
+    },
+    {
+      "name": "e2775fac71161c9799c6f0e75a84d5873c8e1fa271c7d032b4fe5138045b7a.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/40/e2775fac71161c9799c6f0e75a84d5873c8e1fa271c7d032b4fe5138045b7a.file",
+      "size": 31662751
+    },
+    {
+      "name": "62162d68d1c63777a5bc9c81c4e5517e28908d4d9850b176c0d714edd8fb8e.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/dd/62162d68d1c63777a5bc9c81c4e5517e28908d4d9850b176c0d714edd8fb8e.file",
+      "size": 19145080
+    },
+    {
+      "name": "99e83aff453f8da7c2431f1cf4c283e133d844810eb052487bf2d33d7e35a7.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/4f/99e83aff453f8da7c2431f1cf4c283e133d844810eb052487bf2d33d7e35a7.file",
+      "size": 19145064
+    },
+    {
+      "name": "25c2a4566c1822c2c8f1cbde742927b30e8ad0dd05e03f2448494969b09eb9.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/40/25c2a4566c1822c2c8f1cbde742927b30e8ad0dd05e03f2448494969b09eb9.file",
+      "size": 18782008
+    },
+    {
+      "name": "1c088f40582cb534c19e0f84457dd416068725ee478b2d5e050066446daaee.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/a1/1c088f40582cb534c19e0f84457dd416068725ee478b2d5e050066446daaee.file",
+      "size": 18553257
+    },
+    {
+      "name": "cc2cbd5342cf8c882167f58a5b540ddfa6f8c844a9af9967a636c4051fb73f.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/2e/cc2cbd5342cf8c882167f58a5b540ddfa6f8c844a9af9967a636c4051fb73f.file",
+      "size": 18075185
+    },
+    {
+      "name": "eac977ec472eff0f740e5edb05e2192b716deb367af260f86650d569c8eef6.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/b7/eac977ec472eff0f740e5edb05e2192b716deb367af260f86650d569c8eef6.file",
+      "size": 16870296
+    },
+    {
+      "name": "5cddf169b945174fe513ed92ed4ffaf5fc2c8d5262b66b4d509c8652d23669.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/76/5cddf169b945174fe513ed92ed4ffaf5fc2c8d5262b66b4d509c8652d23669.file",
+      "size": 15599208
+    },
+    {
+      "name": "b1dacdfcbf2bcba810d3b59f28b1db996b3739adac48ce58a16586bb3c2bbf.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/5e/b1dacdfcbf2bcba810d3b59f28b1db996b3739adac48ce58a16586bb3c2bbf.file",
+      "size": 15413080
+    },
+    {
+      "name": "5621bae9234c7cb72862c4d9372b383aaa36d2b2af288d286d5a61abf03c82.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/a7/5621bae9234c7cb72862c4d9372b383aaa36d2b2af288d286d5a61abf03c82.file",
+      "size": 15193736
+    },
+    {
+      "name": "b21be6e7de47575d1e64c36e4460668e94dd5c30a9bc6898a2077bc6ac0cbc.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/06/b21be6e7de47575d1e64c36e4460668e94dd5c30a9bc6898a2077bc6ac0cbc.file",
+      "size": 15020224
+    },
+    {
+      "name": "xgettext",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform/aarch64/26.08/728cabe40527517774806f72b492acee94c4c7df6b1cea8be5d537acd9bd699c/files/bin/xgettext",
+      "size": 13838920
+    }
+  ],
+  "total_size": 2172183353,
+  "total_files": 42224
+}

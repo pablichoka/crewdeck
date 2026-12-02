@@ -1,0 +1,67 @@
+From 1f1ed804a7b794337898c2b4e385fd8b1670406b Mon Sep 17 00:00:00 2001
+From: Crewdeck <crewdeck@localhost>
+Date: Wed, 2 Dec 2026 09:33:38 +0100
+Subject: [PATCH] update: refuse mo update in a Crewdeck-managed tree
+
+Crewdeck installs Mole as a managed package and puts
+.crewdeck-manifest.json in the tree root. In such a tree `mo update`
+would overwrite the invoked directory with the unpatched upstream
+release (update_mole targets the directory of the invoked `mole`).
+
+- update_mole: if the marker exists, log "Managed by Crewdeck: use
+  crewdeck core update" and exit 1 before any network or write.
+- check_for_updates: return early in a managed tree, so the interactive
+  menu and run_mole_command make no GitHub lookups and write no cache.
+---
+ lib/manage/update.sh | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/lib/manage/update.sh b/lib/manage/update.sh
+index c2af0684..cead9469 100755
+--- a/lib/manage/update.sh
++++ b/lib/manage/update.sh
+@@ -724,6 +724,22 @@ resolve_mole_source_path() {
+     [[ -n "$mole_path" ]] && printf '%s\n' "$mole_path"
+ }
+ 
++# Crewdeck installs Mole as a managed package and drops .crewdeck-manifest.json
++# in the tree root. Such a tree changes only through `crewdeck core update`:
++# `mo update` would overwrite it with the unpatched upstream release.
++# Checks the directory of the invoked `mole` (the one update_mole rewrites)
++# and SCRIPT_DIR (where lib/ lives); both are the same in a Crewdeck tree.
++mole_is_crewdeck_managed() {
++    local entry_dir="" root
++    if [[ -n "${MOLE_ENTRY_SCRIPT:-}" ]]; then
++        entry_dir="$(cd "$(dirname "$MOLE_ENTRY_SCRIPT")" 2> /dev/null && pwd)" || entry_dir=""
++    fi
++    for root in "$entry_dir" "${SCRIPT_DIR:-}"; do
++        [[ -n "$root" && -e "$root/.crewdeck-manifest.json" ]] && return 0
++    done
++    return 1
++}
++
+ manual_install_repair_reason() {
+     local config_root="${MOLE_CONFIG_DIR:-$SCRIPT_DIR}"
+     local reason=""
+@@ -974,6 +990,7 @@ _mole_write_update_cache() {
+ # every way of starting one install shares a single lookup and notice.
+ check_for_updates() {
+     local cache_dir="$HOME/.cache/mole" channel key now saved_key="" checked=0 interval=0
++    mole_is_crewdeck_managed && return 0
+     is_nix_install && return 0
+     ensure_user_dir "$cache_dir" || return 0
+     # The receipt probes run in the foreground now, so an unreadable receipt
+@@ -1238,6 +1255,10 @@ show_help() {
+ 
+ # Update flow (Homebrew or installer).
+ update_mole() (
++    if mole_is_crewdeck_managed; then
++        log_error "Managed by Crewdeck: use crewdeck core update"
++        exit 1
++    fi
+     local force_update="${1:-false}"
+     local nightly_update="${2:-false}"
+     local sudo_keepalive_pid=""
+-- 
+2.50.1 (Apple Git-155)
+

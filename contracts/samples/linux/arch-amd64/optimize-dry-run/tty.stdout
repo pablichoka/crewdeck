@@ -1,0 +1,61 @@
+[1;35mOptimize[0m
+[0;33m○ DRY RUN MODE[0m, No files will be modified
+
+⚙ System  1/12 GB RAM | 113/911 GB Disk | Uptime 0d
+
+[1;34mPerformance diagnosis[0m
+  [0;33m◎[0m Disk was a bottleneck 48% of the last minute
+
+[1;34m➤ Font Cache Refresh[0m
+  [0;33m○[0m Font cache refreshed
+
+[1;34m➤ App Launchers[0m
+  [0;33m○[0m No personal launchers to refresh
+
+[1;34m➤ Icon Cache Refresh[0m
+  [0;33m○[0m No personal icon themes
+
+[1;34m➤ Autostart Entries[0m
+  [0;33m○[0m No personal autostart entries
+
+[1;34m➤ Failed Services[0m
+  [0;38;5;244m○ Service check skipped, systemd is not reachable[0m
+
+[1;34m➤ Orphan Packages[0m
+  [0;33m○[0m No orphan packages
+
+[1;34m➤ Package Database Lock[0m
+  [0;33m○[0m Package database not locked
+
+[1;34m➤ Pending Config Merges[0m
+  [0;33m○[0m No pending config merges in the folders Mole can read
+  [0;38;5;244m○ 9 folders in /etc can only be read by root[0m
+
+[1;34m➤ Packages To Rebuild[0m
+  [0;33m○[0m No packages from outside the repositories
+
+[1;34m➤ Unowned Files[0m
+  [0;33m○[0m Every file under /usr and /opt belongs to a package
+
+[1;34m➤ Browser Databases[0m
+  [0;33m○[0m No browser databases found
+
+[1;34m➤ Disk TRIM[0m
+  [0;33m○[0m Root is not on a local disk, TRIM does not apply
+
+[1;34m➤ Power Management[0m
+  [0;38;5;244m○ Power check skipped, systemd is not running[0m
+
+[1;34m➤ Home Folder Ownership[0m
+  [0;33m○[0m No root-owned files in your home folder
+
+[1;34m➤ Broken Links[0m
+  [0;33m○[0m No broken links in your home folder
+
+======================================================================
+[1;34mDry Run Complete, No Changes Made[0m
+Would apply [0;33m1[0m optimization
+12 unchanged | 2 unavailable
+Run without [0;33m--dry-run[0m to apply these changes
+======================================================================
+

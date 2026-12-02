@@ -1,0 +1,11 @@
+ad949843 release: prepare V0.8.0-linux
+1..1
+not ok 1 a redirected cache folder is named once and left alone
+# (in test file tests/clean.bats, line 497)
+#   `[ "$(grep -c "is redirected elsewhere" <<< "$output")" -eq 1 ]' failed
+--- same test at the crewdeck commit:
+c3139645 feat: MOLE_NO_SUDO=1 keeps Mole from ever calling sudo
+1..1
+not ok 1 a redirected cache folder is named once and left alone
+# (in test file tests/clean.bats, line 531)
+#   `[ "$(grep -c "is redirected elsewhere" <<< "$output")" -eq 1 ]' failed

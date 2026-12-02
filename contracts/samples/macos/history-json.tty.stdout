@@ -1,0 +1,10 @@
+^D{
+  "logs": {"operations": "/Users/user/Library/Logs/mole/operations.log", "deletions": "/Users/user/Library/Logs/mole/deletions.log"},
+  "limit": 20,
+  "sessions": [
+
+  ],
+  "deletions": [
+
+  ]
+}

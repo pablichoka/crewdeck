@@ -1,0 +1,10 @@
+Purge Project Build Output
+
+Dry Run Mode, Preview only, no deletions
+
+  ○ ~/Projects/rustbin                               3.2MB | target         1mo ago dry
+
+======================================================================
+Dry run complete - no changes made
+Would free: 3.2MB · 1 folder
+======================================================================

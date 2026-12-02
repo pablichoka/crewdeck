@@ -1,0 +1,66 @@
+bin/clean.sh:102	/usr/bin/sudo -u "$SUDO_USER" -- "$@"
+bin/touchid.sh:36	sudo install -m 444 -o root -g wheel "$src" "$dst" && rm -f "$src"
+bin/touchid.sh:144	echo "# sudo_local: local customizations for sudo" | sudo tee "$PAM_SUDO_LOCAL_FILE" > /dev/null
+bin/touchid.sh:145	echo "$PAM_TID_LINE" | sudo tee -a "$PAM_SUDO_LOCAL_FILE" > /dev/null
+bin/touchid.sh:146	sudo chmod 444 "$PAM_SUDO_LOCAL_FILE"
+bin/touchid.sh:147	sudo chown root:wheel "$PAM_SUDO_LOCAL_FILE"
+bin/touchid.sh:190	if ! sudo cp "$PAM_SUDO_FILE" "${PAM_SUDO_FILE}.mole-backup" 2> /dev/null; then
+bin/touchid.sh:274	if ! sudo cp "$PAM_SUDO_FILE" "${PAM_SUDO_FILE}.mole-backup" 2> /dev/null; then
+lib/clean/brew.sh:168	/usr/bin/sudo -u "$SUDO_USER" -- "$@"
+lib/clean/dev.sh:2747	size_kb=$(run_with_timeout "$MOLE_TIMEOUT_DISK_VERIFY_SEC" sudo -n du -skP "$target_path" 2> /dev/null | command awk 'NR==1 {print $1; exit}
+lib/core/app_protection.sh:2968	sudo -n true 2> /dev/null || sudo_probe_rc=$?
+lib/core/app_protection.sh:2973	sudo pkill -9 -x "$escaped_pattern" 2> /dev/null || kill_rc=$?
+lib/core/file_ops.sh:64	if declare -F sudo > /dev/null 2>&1; then
+lib/core/file_ops.sh:65	sudo "$@"
+lib/core/file_ops.sh:70	sudo_bin=$(command -v sudo 2> /dev/null || true)
+lib/core/file_ops.sh:709	direct | sudo) return 0 ;;
+lib/core/file_ops.sh:743	! command -v sudo > /dev/null 2>&1; then
+lib/core/file_ops.sh:755	records=$(run_with_timeout "$probe_timeout" sudo -n lsof -F pu -p 1 < /dev/null 2>&1) || probe_rc=$?
+lib/core/file_ops.sh:775	sudo) run_with_timeout "$probe_timeout" sudo -n lsof "$@" < /dev/null ;;
+lib/core/file_ops.sh:2017	sudo -n rm "$path" 2> /dev/null || rm_exit=$?
+lib/core/file_ops.sh:2562	sudo -n du -skP "$path" 2> /dev/null |
+lib/core/file_ops.sh:3038	sudo -n /bin/mkdir -p "$stage_root" 2> /dev/null || return 1
+lib/core/file_ops.sh:3039	sudo -n /usr/sbin/chown 0:0 "$stage_root" 2> /dev/null || return 1
+lib/core/file_ops.sh:3040	sudo -n /bin/chmod -N "$stage_root" 2> /dev/null || return 1
+lib/core/file_ops.sh:3041	sudo -n /bin/chmod 711 "$stage_root" 2> /dev/null || return 1
+lib/core/file_ops.sh:3058	stage_dir=$(sudo -n /usr/bin/mktemp -d "$stage_root/item.XXXXXX" 2> /dev/null) || return 1
+lib/core/file_ops.sh:3063	sudo -n /bin/rm -rf "$stage_dir" 2> /dev/null || true # SAFE: exact empty staging directory created by mktemp above
+lib/core/file_ops.sh:3126	sudo -n -u "#$owner_uid" mkdir -p "$trash_dir" 2> /dev/null || {
+lib/core/file_ops.sh:3148	if ! sudo -n -u "#$owner_uid" chmod 700 "$trash_dir" 2> /dev/null; then
+lib/core/file_ops.sh:3227	sudo -n /bin/rm -rf "$stage_dir" 2> /dev/null || true # SAFE: exact empty staging directory created by mktemp above
+lib/core/file_ops.sh:3243	sudo -n /bin/rm -rf "$stage_dir" 2> /dev/null || true # SAFE: exact empty root-owned stage created for this item above
+lib/core/file_ops.sh:3247	sudo -n /bin/mv "$path" "$stage_path" 2> /dev/null || stage_move_rc=$?
+lib/core/file_ops.sh:3255	sudo -n /bin/rm -rf "$stage_dir" 2> /dev/null || true # SAFE: exact root-owned directory created by mktemp above
+lib/core/file_ops.sh:3269	sudo -n /bin/chmod 700 "$stage_dir" 2> /dev/null || handoff_rc=$?
+lib/core/file_ops.sh:3272	sudo -n /usr/sbin/chown -Rhx "$owner_uid:$owner_gid" \
+lib/core/file_ops.sh:3277	sudo -n /usr/sbin/chown "$owner_uid:$owner_gid" \
+lib/core/file_ops.sh:3292	sudo -n -u "#$owner_uid" /bin/mv -n "$stage_path" "$dest" 2>&1) || move_rc=$?
+lib/core/file_ops.sh:3316	sudo -n /bin/rmdir "$stage_dir" 2> /dev/null || true
+lib/core/log.sh:500	elif sudo -n true 2> /dev/null; then
+lib/core/sudo.sh:103	sudo -k 2> /dev/null
+lib/core/sudo.sh:113	if sudo -v < "$tty_path" > /dev/null 2> "$tty_path"; then
+lib/core/sudo.sh:129	if sudo -n true 2> /dev/null; then
+lib/core/sudo.sh:147	sudo -k 2> /dev/null
+lib/core/sudo.sh:166	if printf '%s\n' "$password" | sudo -S -p "" -v > /dev/null 2>&1; then
+lib/core/sudo.sh:176	sudo -k
+lib/core/sudo.sh:212	if _mole_tty_quiet "$tty_path" sudo -v < "$tty_path" > /dev/null 2> "$tty_path" &&
+lib/core/sudo.sh:213	sudo -n true 2> /dev/null; then
+lib/core/sudo.sh:234	sudo -k 2> /dev/null
+lib/core/sudo.sh:236	if printf '%s\n' "$password" | sudo -S -p "" -v > /dev/null 2>&1; then
+lib/core/sudo.sh:273	sudo -n -v 2> /dev/null &
+lib/core/sudo.sh:308	sudo -n true 2> /dev/null
+lib/core/sudo.sh:331	sudo -n -v 2> /dev/null || adoption_rc=$?
+lib/manage/remove.sh:411	elif ! sudo rm -f "$install"; then
+lib/manage/update.sh:171	sudo -n "$@"
+lib/optimize/tasks.sh:191	sudo dscacheutil -flushcache 2> /dev/null || return 1
+lib/optimize/tasks.sh:193	{ signal_error=$(sudo /bin/launchctl kill SIGHUP "system/$service_label" 2>&1 >&3); } 3>&1 || signal_status=$?
+lib/optimize/tasks.sh:202	sudo -u _mdnsresponder /usr/bin/killall -u _mdnsresponder -HUP mDNSResponder > /dev/null 2>&1 && return 0
+lib/optimize/tasks.sh:792	if sudo route -n flush > /dev/null 2>&1; then
+lib/optimize/tasks.sh:796	if sudo arp -a -d > /dev/null 2>&1; then
+lib/optimize/tasks.sh:856	if sudo diskutil resetUserPermissions / "$user_id" > /dev/null 2>&1; then
+lib/optimize/tasks.sh:958	if sudo mdutil -E / > /dev/null 2>&1; then
+lib/optimize/tasks.sh:1348	if periodic_output=$(sudo periodic daily weekly monthly 2>&1); then
+lib/optimize/tasks.sh:1943	run_with_timeout "$probe_timeout" sudo -n true 2> /dev/null || sudo_ready_rc=$?
+lib/optimize/tasks.sh:1952	sudo -n sfltool dumpbtm 2> /dev/null) || probe_rc=$?
+lib/uninstall/batch.sh:471	run_with_timeout "$unload_timeout" sudo launchctl \
+lib/uninstall/brew.sh:568	if run_with_timeout "$timeout" sudo -u "$SUDO_USER" env \

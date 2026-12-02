@@ -1,0 +1,36 @@
+[1;35mClean Your Linux[0m
+
+[0;33mDry Run Mode[0m, Preview only, no deletions
+
+[1;35m➤ Browsers[0m
+  [0;32m✓[0m Nothing to tidy
+
+[1;35m➤ User caches[0m
+  [0;33m○[0m Thumbnails · [0;33m1.1MB[0m [0;33mdry[0m
+
+[1;35m➤ Apps[0m
+  [0;32m✓[0m Nothing to tidy
+
+[1;35m➤ Developer tools[0m
+  [0;33m○[0m npm cache · [0;33m3.1MB[0m [0;33mdry[0m
+  [0;33m○[0m pip cache · [0;33m2.1MB[0m [0;33mdry[0m
+  [0;33m○[0m Go build cache · [0;33m1.1MB[0m [0;33mdry[0m
+
+[1;35m➤ Games[0m
+  [0;32m✓[0m Nothing to tidy
+
+[1;35m➤ Package builds[0m
+  [0;32m✓[0m Nothing to tidy
+
+[1;35m➤ Trash[0m
+  [0;33m○[0m Trash · [0;33m2.1MB[0m [0;33mdry[0m
+
+[1;35m➤ System[0m
+  [0;38;5;244m○ Unused Flatpak runtimes · would run flatpak uninstall --user --unused[0m
+  [0;33m○[0m Package cache, old package files · 194 items, [0;33m71.1MB[0m [0;38;5;244m(no longer downloadable)[0m [0;33mdry[0m
+  [0;38;5;244m○ Journal logs older than 2 weeks · journal uses 8.4MB now[0m
+
+======================================================================
+[1;34mDry run complete - no changes made[0m
+Potential space: [0;33m80.6MB[0m · 199 items
+======================================================================

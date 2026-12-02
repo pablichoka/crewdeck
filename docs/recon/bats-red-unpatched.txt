@@ -1,0 +1,15 @@
+Unable to find image 'debian:bookworm' locally
+bookworm: Pulling from library/debian
+5253071eb434: Pulling fs layer
+5253071eb434: Download complete
+5253071eb434: Pull complete
+Digest: sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+Status: Downloaded newer image for debian:bookworm
+debconf: delaying package configuration, since apt-utils is not installed
+ M tests/clean.bats
+ M tests/uninstall.bats
+1..4
+not ok 1 MOLE_NO_SUDO=1: mole_sudo_ready refuses without calling sudo, even when sudo would work
+not ok 2 MOLE_NO_SUDO=1: prompt_for_system_clean returns at once and the System step is skipped
+not ok 3 MOLE_NO_SUDO=1: a real clean with a working sudo never calls it and says skipped without sudo
+not ok 4 MOLE_NO_SUDO=1: pacman, apt and system Flatpaks are not removed and sudo is never called, even when it works

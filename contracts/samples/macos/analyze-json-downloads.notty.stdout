@@ -1,0 +1,152 @@
+{
+  "scan_status": "complete",
+  "path": "/Users/user/Downloads",
+  "overview": false,
+  "entries": [
+    {
+      "scan_status": "complete",
+      "name": "carpeta-01",
+      "path": "/Users/user/Downloads/carpeta-01",
+      "size": 50690086,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "carpeta-02",
+      "path": "/Users/user/Downloads/carpeta-02",
+      "size": 30649541,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "carpeta-03",
+      "path": "/Users/user/Downloads/carpeta-03",
+      "size": 10247578,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "carpeta-04",
+      "path": "/Users/user/Downloads/carpeta-04",
+      "size": 6405356,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "carpeta-05",
+      "path": "/Users/user/Downloads/carpeta-05",
+      "size": 1850506,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "fichero-01.pdf",
+      "path": "/Users/user/Downloads/fichero-01.pdf",
+      "size": 217685,
+      "is_dir": false,
+      "last_access": "2026-12-01T16:43:28Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": "fichero-02.pdf",
+      "path": "/Users/user/Downloads/fichero-02.pdf",
+      "size": 162630,
+      "is_dir": false,
+      "last_access": "2026-12-01T11:36:32Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".DS_Store",
+      "path": "/Users/user/Downloads/.DS_Store",
+      "size": 18436,
+      "is_dir": false,
+      "last_access": "2026-11-29T19:44:58Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": "fichero-03.xlsx",
+      "path": "/Users/user/Downloads/fichero-03.xlsx",
+      "size": 15500,
+      "is_dir": false,
+      "last_access": "2026-12-01T16:45:46Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": "fichero-04.xlsx",
+      "path": "/Users/user/Downloads/fichero-04.xlsx",
+      "size": 165,
+      "is_dir": false,
+      "last_access": "2026-12-01T16:46:16Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".htaccess",
+      "path": "/Users/user/Downloads/.htaccess",
+      "size": 142,
+      "is_dir": false,
+      "last_access": "2026-05-06T11:44:13Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".localized",
+      "path": "/Users/user/Downloads/.localized",
+      "size": 0,
+      "is_dir": false,
+      "last_access": "2025-07-15T09:56:32Z"
+    }
+  ],
+  "large_files": [
+    {
+      "name": "fichero-05.csv",
+      "path": "/Users/user/Downloads/carpeta-01/output/tablas_csv/fichero-05.csv",
+      "size": 10594249
+    },
+    {
+      "name": "fichero-06.jpg",
+      "path": "/Users/user/Downloads/carpeta-04/fichero-06.jpg",
+      "size": 3289508
+    },
+    {
+      "name": "fichero-07.jpg",
+      "path": "/Users/user/Downloads/carpeta-04/fichero-07.jpg",
+      "size": 2399532
+    },
+    {
+      "name": "fichero-08.csv",
+      "path": "/Users/user/Downloads/carpeta-01/output/tablas_csv/fichero-08.csv",
+      "size": 1872350
+    },
+    {
+      "name": "fichero-09.pdf",
+      "path": "/Users/user/Downloads/carpeta-03/fichero-09.pdf",
+      "size": 1543244
+    },
+    {
+      "name": "fichero-10.pdf",
+      "path": "/Users/user/Downloads/carpeta-03/fichero-10.pdf",
+      "size": 1331869
+    },
+    {
+      "name": "fichero-11.pdf",
+      "path": "/Users/user/Downloads/carpeta-03/fichero-11.pdf",
+      "size": 1194171
+    },
+    {
+      "name": "fichero-12.pdf",
+      "path": "/Users/user/Downloads/carpeta-03/fichero-12.pdf",
+      "size": 1162978
+    },
+    {
+      "name": "fichero-13.pdf",
+      "path": "/Users/user/Downloads/carpeta-03/fichero-13.pdf",
+      "size": 1122707
+    },
+    {
+      "name": "fichero-14.xlsx",
+      "path": "/Users/user/Downloads/carpeta-01/output/fichero-14.xlsx",
+      "size": 1086408
+    }
+  ],
+  "total_size": 100257625,
+  "total_files": 87
+}

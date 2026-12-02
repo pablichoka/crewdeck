@@ -1,0 +1,20 @@
+Crewdeck
+========
+
+Crewdeck es un CLI en Rust que ejecuta Mole y traduce su salida a un contrato
+JSON propio y versionado (contracts/v1.md). No es un producto del proyecto Mole
+ni está respaldado por él.
+
+Mole
+----
+Crewdeck distribuye y ejecuta Mole, de Tw93: https://github.com/tw93/Mole
+Licencia: GNU General Public License v3.0 (GPL-3.0).
+
+Versiones fijadas en vendor/mole.lock:
+  - macOS: tag V1.75.0       (commit 9c8d45cfa256df5fdce8c804e28b6b486bd6efaf, rama main)
+  - Linux: tag V0.8.0-linux  (commit ad94984393f328100a1f9ba7dcb0d1dcdcd44782, rama linux)
+
+Las diferencias respecto a upstream son parches pequeños en vendor/patches/<so>/
+aplicados sobre esos commits. El código fuente corresponde a los commits indicados
+más esos parches. Se respeta TRADEMARK.md de Mole: nombre propio, sin logo de Mole,
+sin insinuar respaldo del proyecto original.

@@ -1,0 +1,1 @@
+mo uninstall --dry-run xterm

@@ -1,0 +1,61 @@
+Optimize
+○ DRY RUN MODE, No files will be modified
+
+⚙ System  1/12 GB RAM | 109/911 GB Disk | Uptime 0d
+
+Performance diagnosis
+  ◎ Disk was a bottleneck 41% of the last minute
+
+➤ Font Cache Refresh
+  ○ Font cache skipped, fontconfig is not installed
+
+➤ App Launchers
+  ○ No personal launchers to refresh
+
+➤ Icon Cache Refresh
+  ○ No personal icon themes
+
+➤ Autostart Entries
+  ○ No personal autostart entries
+
+➤ Failed Services
+  ○ Service check skipped, systemd is not reachable
+
+➤ Orphan Packages
+  ○ No orphan packages
+
+➤ Package Database Lock
+  ○ Package database not locked
+
+➤ Pending Config Merges
+  ○ No pending config merges in the folders Mole can read
+  ○ 6 folders in /etc can only be read by root
+
+➤ Packages To Rebuild
+  ○ No packages from outside the repositories
+
+➤ Unowned Files
+  ○ Every file under /usr and /opt belongs to a package
+
+➤ Browser Databases
+  ○ No browser databases found
+
+➤ Disk TRIM
+  ○ Root is not on a local disk, TRIM does not apply
+
+➤ Power Management
+  ○ Power check skipped, systemd is not running
+
+➤ Home Folder Ownership
+  ○ No root-owned files in your home folder
+
+➤ Broken Links
+  ○ No broken links in your home folder
+
+======================================================================
+Dry Run Complete, No Changes Made
+Would apply 0 optimizations
+12 unchanged | 3 unavailable
+Run without --dry-run to apply these changes
+======================================================================
+

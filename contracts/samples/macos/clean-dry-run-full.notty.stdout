@@ -1,0 +1,128 @@
+
+Clean Your Mac
+
+Dry Run Mode, Preview only, no deletions
+
+◎ System caches need sudo, run sudo -v && mo clean --dry-run for full preview
+
+⚙ Apple Silicon | Free space: 166.85GB
+⚙ Whitelist: 25 core patterns active
+
+➤ User essentials
+  ○ User app cache · 74 items, 4.49GB dry
+  ○ User app logs · 72 items, 40.6MB dry
+  ◎ Trash · skipped, grant Full Disk Access to your terminal
+
+➤ App caches
+  ○ Crash reporter data · 33 items, 135KB dry
+  ○ Wallpaper aerials temp files · 13 items, 1.78GB dry
+  ○ Geod temp files · 723 items, 111.3MB dry
+  ○ macOS Help system cache · 8 items, 46.6MB dry
+  ○ Maps geo tile cache · 9 items, 73.7MB dry
+  ○ Apple Media Services temp files · 7 items, 9.6MB dry
+  ○ Apple Media Services cache · 7 items, 5.4MB dry
+  ○ Parsecd cache · 14 items, 17.4MB dry
+  ○ Apple Python cache · 5 items, 148.1MB dry
+  ○ Group Containers logs/caches · 35.0MB dry
+
+➤ Browsers
+  ○ Arc cache · 4 items, 33KB dry
+  ○ Arc GR shader cache · 216 items, 7.1MB dry
+  ○ Arc Graphite Dawn cache · 75 items, 13.6MB dry
+  ○ Arc GPU cache · 11 items, 2.2MB dry
+  ○ Arc shader cache · 5 items, 561KB dry
+  ○ Arc GR shader cache · 216 items, 7.1MB dry
+  ○ Arc Dawn cache · 75 items, 13.6MB dry
+  ○ Arc component CRX cache · 19 items, 58.2MB dry
+  ○ Arc extensions CRX cache · 4 items, 6.6MB dry
+  ○ Arc Service Worker, would clean 1.96GB, 0 protected
+  ○ Dia cache · 4 items, 145.3MB dry
+  ◎ Dia Application Support cache · skipped (Dia running)
+
+➤ Cloud & Office
+  ○ Microsoft Word temp files · 15 items, 1.9MB dry
+  ○ Microsoft Excel temp files · 4 items, 1.1MB dry
+
+➤ Developer tools
+  ○ npm cache · would clean
+  ○ npm cache directory · 4 items, 11.7MB dry
+  ○ npm logs · 14 items, 123KB dry
+  ○ npm prebuilds · 2 items, 7.7MB dry
+  ○ pnpm cache · would clean
+  ○ Corepack cache · would clean
+  ○ uv cache · would clean
+  ○ Pytest cache · 3 items, 16KB dry
+  ◎ Project caches · skipped 4 slow/incomplete root scans
+  ⊙ Android NDK versions · 2 · 26.3.11579264 besides 27.0.12077973 · ~/Library/Android/sdk/ndk
+  ○ Android Studio cache · 18 items, 232.1MB dry
+  ○ Android SDK cache · 42 items, 3.3MB dry
+  ○ Dart analysis cache · 259 items, 284.0MB dry
+  ○ Clang module cache · 54.5MB dry
+  ○ Sentry crash reports · 5 items, 20KB dry
+  ○ Crashlytics data · 782KB dry
+  ○ Antigravity cache · 19 items, 112.5MB dry
+  ○ Antigravity browser cache · 2 items, 16.6MB dry
+  ○ Antigravity code cache · 2 items, 639KB dry
+  ○ Antigravity GPU cache · 5 items, 561KB dry
+  ○ Antigravity Dawn cache · 5 items, 561KB dry
+  ○ Antigravity WebGPU cache · 5 items, 561KB dry
+  ○ Antigravity Graphite cache · 8 items, 5.9MB dry
+  ○ Antigravity component cache · 4KB dry
+  ○ Antigravity extension cache · 2 items, 156KB dry
+  ○ Prisma cache · 37.1MB dry
+  ○ OpenCode cache · 2 items, 5.9MB dry
+  ○ VS Code cache · 72 items, 2.99GB dry
+  ○ Obsolete VS Code extension · 21.0MB dry
+  ○ Obsolete VS Code extension · 21.0MB dry
+  ○ Obsolete VS Code extension · 1.05GB dry
+  ○ Obsolete VS Code extension · 1.05GB dry
+  ○ Obsolete VS Code extension · 1.06GB dry
+  ○ Obsolete VS Code extension · 4.9MB dry
+  ○ Obsolete VS Code extension · 4.9MB dry
+  ○ Obsolete VS Code extension · 4.9MB dry
+  ○ Cursor cache · 2 items, 8KB dry
+  ○ Homebrew cache · 326 items, 2.43GB dry
+  ◎ Homebrew cleanup preview timed out · run brew cleanup --dry-run manually
+
+➤ Apps & utilities
+  ○ Zsh completion cache · 53KB dry
+  ○ less history · 4KB dry
+  ○ Warp log · 528KB dry
+  ○ Warp Sentry crash reports · 2 items, 4KB dry
+
+➤ Virtualization
+  ✓ Nothing to clean
+
+➤ Application Support
+  ○ Application Support logs/caches · 724.5MB dry
+
+➤ App leftovers
+  ○ Would clean 2 items, about 545KB
+  ◎ Stale login item · ~/Library/LaunchAgents/com.google.GoogleUpdater.wake.plist · Missing app/helper target: ~/Library/Application Support/Google/GoogleUpdater/Current/GoogleUpdater.app/Contents/MacOS/GoogleUpdater · review before removing
+
+➤ Apple Silicon updates
+  ✓ Nothing to clean
+
+➤ Device backups & firmware
+  ✓ Nothing to clean
+
+➤ Time Machine
+  ◎ Time Machine backups · scan incomplete, skipped remaining cleanup
+
+➤ Large files
+  ⊙ Docker Desktop data · 119.08GB · ~/Library/Containers/com.docker.docker/Data
+  ⊙ Android emulators · 6.38GB · 2026-03-29 · ~/.android/avd
+  ⊙ Android system images · 5.45GB · ~/Library/Android/sdk/system-images
+  ⊙ Hugging Face cache · 2.31GB · ~/.cache/huggingface
+
+➤ Project artifacts
+  ⊙ Build artifacts · 15+ dirs, 182.6MB+ · mo purge (partial scan)
+
+
+======================================================================
+Dry run complete - no changes made
+Potential space: 18.70GB · 2527 items
+Detailed file list: /Users/user/.config/mole/clean-list.txt
+Skipped in this preview · Gradle, Autodesk, Autodesk Fusion
+======================================================================
+

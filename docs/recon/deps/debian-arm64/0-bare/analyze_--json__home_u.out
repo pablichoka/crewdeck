@@ -1,0 +1,100 @@
+{
+  "scan_status": "complete",
+  "path": "/home/u",
+  "overview": false,
+  "entries": [
+    {
+      "scan_status": "complete",
+      "name": ".local",
+      "path": "/home/u/.local",
+      "size": 12482444,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Projects",
+      "path": "/home/u/Projects",
+      "size": 4202499,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".cache",
+      "path": "/home/u/.cache",
+      "size": 4194304,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".npm",
+      "path": "/home/u/.npm",
+      "size": 3153920,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".bashrc",
+      "path": "/home/u/.bashrc",
+      "size": 3526,
+      "is_dir": false,
+      "last_access": "2026-05-07T20:33:03Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".profile",
+      "path": "/home/u/.profile",
+      "size": 807,
+      "is_dir": false,
+      "last_access": "2026-05-07T20:33:03Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".bash_logout",
+      "path": "/home/u/.bash_logout",
+      "size": 220,
+      "is_dir": false,
+      "last_access": "2026-05-07T20:33:03Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": "work",
+      "path": "/home/u/work",
+      "size": 0,
+      "is_dir": true
+    }
+  ],
+  "large_files": [
+    {
+      "name": "analyze-go",
+      "path": "/home/u/.local/share/mole/bin/analyze-go",
+      "size": 4128930
+    },
+    {
+      "name": "status-go",
+      "path": "/home/u/.local/share/mole/bin/status-go",
+      "size": 3997858
+    },
+    {
+      "name": "blob",
+      "path": "/home/u/.cache/pip/http/blob",
+      "size": 2097152
+    },
+    {
+      "name": "trash-go",
+      "path": "/home/u/.local/share/mole/bin/trash-go",
+      "size": 1769634
+    },
+    {
+      "name": "obj",
+      "path": "/home/u/.cache/go-build/00/obj",
+      "size": 1048576
+    },
+    {
+      "name": "t.png",
+      "path": "/home/u/.cache/thumbnails/normal/t.png",
+      "size": 1048576
+    }
+  ],
+  "total_size": 24037720,
+  "total_files": 38
+}

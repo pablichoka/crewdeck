@@ -1,0 +1,30 @@
+== date: 2026-12-02T09:11:15Z
+== uname: Linux 6520a3a6f3c0 6.10.14-linuxkit #1 SMP Wed Sep 10 06:47:45 UTC 2025 x86_64 GNU/Linux
+== id u: uid=1000(u) gid=1000(u) groups=1000(u),981(systemd-journal)
+NAME="Arch Linux"
+PRETTY_NAME="Arch Linux"
+ID=arch
+BUILD_ID=rolling
+VERSION_ID=20261129.0.632636
+ANSI_COLOR="38;2;23;147;209"
+HOME_URL="https://archlinux.org/"
+DOCUMENTATION_URL="https://wiki.archlinux.org/"
+SUPPORT_URL="https://bbs.archlinux.org/"
+BUG_REPORT_URL="https://gitlab.archlinux.org/groups/archlinux/-/issues"
+PRIVACY_POLICY_URL="https://terms.archlinux.org/docs/privacy-policy/"
+LOGO=archlinux-logo
+== mole VERSION: 0.8.0
+== bash: GNU bash, version 5.3.20(1)-release (x86_64-pc-linux-gnu)
+bash 5.3.20-1
+coreutils 9.12-3
+findutils 4.11.0-1
+grep 3.12-2
+sed 4.10-2
+gawk 5.4.1-1
+util-linux 2.42.4-1
+procps-ng 4.0.7-1
+flatpak 1:1.18.6-1
+xterm 411-1
+sudo 1.9.17.p2-7
+systemd 262.2-1
+pacman-contrib 1.13.1-1

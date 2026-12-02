@@ -1,0 +1,9 @@
+
+➤ XTerm pacman · 1.1MB
+  pacman also removes the dependencies only these use: libxaw libxpm libxmu libxt libsm libutempter libice
+
+
+======================================================================
+Dry run complete - no changes made
+Would remove: 1 app
+======================================================================

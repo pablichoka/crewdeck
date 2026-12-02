@@ -1,0 +1,225 @@
+^D]11;?\[6n{
+  "collected_at": "2026-12-02T09:24:59.199166+01:00",
+  "host": "host.example",
+  "platform": "darwin 26.6.2",
+  "uptime": "9d 21h",
+  "uptime_seconds": 853688,
+  "procs": 592,
+  "hardware": {
+    "model": "MacBook Pro",
+    "cpu_model": "Apple M4",
+    "total_ram": "24.0 GB",
+    "disk_size": "926.4 GB",
+    "os_version": "macOS 26.6.2",
+    "refresh_rate": "120Hz"
+  },
+  "health_score": 78,
+  "health_score_msg": "Good: Memory Pressure",
+  "cpu": {
+    "usage": 69.37372452699712,
+    "per_core": [
+      59.33402480195837,
+      49.44502067069705,
+      54.54545455026509,
+      49.44502068508744,
+      39.556016546630914,
+      39.556016546630914,
+      98.89004135578449,
+      100,
+      100,
+      98.89004136297969
+    ],
+    "per_core_estimated": false,
+    "load1": 9.8876953125,
+    "load5": 6.74169921875,
+    "load15": 5.3369140625,
+    "core_count": 10,
+    "logical_cpu": 10,
+    "p_core_count": 4,
+    "e_core_count": 6
+  },
+  "gpu": [
+    {
+      "name": "Apple M4",
+      "usage": -1,
+      "memory_used": 0,
+      "memory_total": 0,
+      "core_count": 10,
+      "note": "sppci_vendor_Apple"
+    }
+  ],
+  "memory": {
+    "used": 20540243968,
+    "total": 25769803776,
+    "available": 5229559808,
+    "used_percent": 79.70663706461589,
+    "swap_used": 6605307904,
+    "swap_total": 7516192768,
+    "cached": 3341828096,
+    "pressure": "warn"
+  },
+  "disks": [
+    {
+      "mount": "/",
+      "device": "/dev/disk3s1s1",
+      "used": 759942885048,
+      "total": 994662584320,
+      "used_percent": 76.40207815472763,
+      "fstype": "apfs",
+      "external": false,
+      "smart_status": "verified",
+      "purgeable": 50150146376
+    }
+  ],
+  "trash_size": 0,
+  "trash_approx": false,
+  "disk_io": {
+    "read_rate": 0,
+    "write_rate": 0
+  },
+  "network": [
+    {
+      "name": "en0",
+      "rx_rate_mbs": 0.0691986083984375,
+      "tx_rate_mbs": 0.0266265869140625,
+      "ip": "192.168.68.53"
+    },
+    {
+      "name": "en4",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": ""
+    },
+    {
+      "name": "en5",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": ""
+    }
+  ],
+  "network_history": {
+    "rx_history": [
+      0.0691986083984375
+    ],
+    "tx_history": [
+      0.0266265869140625
+    ]
+  },
+  "proxy": {
+    "enabled": true,
+    "type": "TUN",
+    "host": "utun0+"
+  },
+  "batteries": [
+    {
+      "percent": 100,
+      "status": "charged",
+      "time_left": "0:00",
+      "health": "Good",
+      "cycle_count": 102,
+      "capacity": 94
+    }
+  ],
+  "thermal": {
+    "cpu_temp": 0,
+    "gpu_temp": 0,
+    "battery_temp": 30.23,
+    "fan_speed": 0,
+    "fan_count": 0,
+    "system_power": 35.948,
+    "adapter_power": 80,
+    "battery_power": 0
+  },
+  "sensors": null,
+  "bluetooth": [
+    {
+      "name": "MX Master 3S",
+      "connected": true,
+      "battery": ""
+    },
+    {
+      "name": "Keychron K3",
+      "connected": false,
+      "battery": ""
+    },
+    {
+      "name": "Pixel 9 de Pablo",
+      "connected": false,
+      "battery": ""
+    },
+    {
+      "name": "WH-1000XM4",
+      "connected": false,
+      "battery": ""
+    }
+  ],
+  "top_processes": [
+    {
+      "pid": 1571,
+      "ppid": 1,
+      "name": "com.apple.Virtualization.VirtualMachine",
+      "command": "com.apple.Virtualization.VirtualMachine",
+      "cpu": 220,
+      "memory": 27.6,
+      "memory_bytes": 7101726720
+    },
+    {
+      "pid": 25786,
+      "ppid": 25771,
+      "name": "Spotify Helper (Renderer)",
+      "command": "Spotify Helper (Renderer)",
+      "cpu": 117.1,
+      "memory": 1.4,
+      "memory_bytes": 358989824
+    },
+    {
+      "pid": 47311,
+      "ppid": 47286,
+      "name": "python3",
+      "command": "python3",
+      "cpu": 105.1,
+      "memory": 1.4,
+      "memory_bytes": 355713024
+    },
+    {
+      "pid": 48350,
+      "ppid": 48328,
+      "name": "Hermes Helper (Renderer)",
+      "command": "Hermes Helper (Renderer)",
+      "cpu": 44,
+      "memory": 2.4,
+      "memory_bytes": 607305728
+    },
+    {
+      "pid": 420,
+      "ppid": 1,
+      "name": "WindowServer",
+      "command": "WindowServer",
+      "cpu": 27.9,
+      "memory": 0.2,
+      "memory_bytes": 61341696
+    }
+  ],
+  "process_collected_at": "2026-12-02T09:24:59.199166+01:00",
+  "process_stale": false,
+  "zombie_count": 2,
+  "zombie_parents": [
+    {
+      "pid": 6215,
+      "name": "logioptionsplus_updater",
+      "count": 1
+    },
+    {
+      "pid": 16601,
+      "name": "tabularis",
+      "count": 1
+    }
+  ],
+  "zombie_parents_complete": true,
+  "process_watch": {
+    "enabled": true,
+    "cpu_threshold": 100,
+    "window": "5m0s"
+  },
+  "process_alerts": []
+}

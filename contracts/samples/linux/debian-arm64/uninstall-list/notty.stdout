@@ -1,0 +1,4 @@
+[
+  {"name": "GrafX2", "uninstall_name": "com.chez.GrafX2", "source": "Flatpak", "kind": "flatpak", "size": "3.7MB", "size_kb": 3580, "last_used": "Unknown", "last_used_epoch": 0},
+  {"name": "XTerm", "uninstall_name": "xterm", "source": "apt", "kind": "apt", "size": "2.5MB", "size_kb": 2476, "last_used": "Unknown", "last_used_epoch": 0}
+]

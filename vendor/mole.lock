@@ -1,0 +1,13 @@
+# Commits de Mole fijados (P-01). Solo cambian con scripts/update-mole.sh accept (P-13).
+# Los parches de vendor/patches/<so>/ se aplican con `git am` sobre `commit`.
+upstream = "https://github.com/tw93/Mole"
+
+[macos]
+branch = "main"
+ref = "V1.75.0"
+commit = "9c8d45cfa256df5fdce8c804e28b6b486bd6efaf"
+
+[linux]
+branch = "linux"
+ref = "V0.8.0-linux"
+commit = "ad94984393f328100a1f9ba7dcb0d1dcdcd44782"

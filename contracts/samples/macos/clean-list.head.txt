@@ -1,0 +1,55 @@
+# Mole Cleanup Preview - 2026-12-02 10:23:19
+#
+# How to protect files:
+# 1. Run mo clean --whitelist and press Enter to save your selections
+# 2. Append paths below to ~/.config/mole/whitelist, one per line
+# A saved file replaces optional defaults; built-in safety protections still apply.
+#
+# Example:
+#   /Users/*/Library/Caches/com.example.app
+#
+
+
+=== User essentials ===
+/Users/user/Library/Caches/AAProfilePicture_D84058E3-1271-4FED-939E-247A9CFAE1F0.png  # 1.2MB
+/Users/user/Library/Caches/ADPWebView  # 0B
+/Users/user/Library/Caches/ARFileCache  # 0B
+/Users/user/Library/Caches/Animoji  # 446KB
+/Users/user/Library/Caches/Antigravity  # 53.0MB
+/Users/user/Library/Caches/Arc  # 0B
+/Users/user/Library/Caches/Cisco Packet Tracer  # 0B
+/Users/user/Library/Caches/EnergyKit  # 0B
+/Users/user/Library/Caches/Fusion  # 1.3MB
+/Users/user/Library/Caches/GameKit  # 94KB
+/Users/user/Library/Caches/GeoServices  # 73.7MB
+/Users/user/Library/Caches/INSTALLATION  # 4KB
+/Users/user/Library/Caches/JNA  # 0B
+/Users/user/Library/Caches/JetPackCache  # 393KB
+/Users/user/Library/Caches/LSMImageCache  # 0B
+/Users/user/Library/Caches/Mozilla  # 705.0MB
+/Users/user/Library/Caches/PassKit  # 4.0MB
+/Users/user/Library/Caches/QGIS  # 102.1MB
+/Users/user/Library/Caches/SentryCrash  # 20KB
+/Users/user/Library/Caches/SharedImageCache  # 6.6MB
+/Users/user/Library/Caches/SiriTTS  # 0B
+/Users/user/Library/Caches/TectonicProject.Tectonic  # 50.2MB
+/Users/user/Library/Caches/TemporaryItems  # 0B
+/Users/user/Library/Caches/TrickPlay  # 0B
+/Users/user/Library/Caches/archify-skill  # 29KB
+/Users/user/Library/Caches/arduino  # 268.4MB
+/Users/user/Library/Caches/askpermissiond  # 2.4MB
+/Users/user/Library/Caches/bruno-updater  # 350.7MB
+/Users/user/Library/Caches/c2b253dde4cc892911674e7139928c6a87030d9e9415de8fc3591931c10987b1  # 3.6MB
+/Users/user/Library/Caches/cc.arduino.IDE2.ShipIt  # 8KB
+/Users/user/Library/Caches/checkpoint-nodejs  # 20KB
+/Users/user/Library/Caches/chrome_crashpad_handler  # 82KB
+...
+# [muestra recortada: 45 primeras líneas de 2582 ; secciones:]
+# === User essentials ===
+# === App caches ===
+# === Browsers ===
+# === Cloud & Office ===
+# === Developer tools ===
+# === Apps & utilities ===
+# === Virtualization ===
+# === Application Support ===

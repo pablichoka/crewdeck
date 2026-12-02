@@ -1,0 +1,80 @@
+# Crewdeck R2: mo update / mo remove from a Crewdeck-style tree (/home/u/.local/share/crewdeck/current), container --network none
+# Debian GNU/Linux 12 (bookworm) aarch64, user uid=1000(u) gid=1000(u) groups=1000(u), mole 0.8.0
+
+################ A. Crewdeck-only machine: the official ~/.local/share/mole does not exist
+
+### update
+$ /home/u/.local/share/crewdeck/current/mo update
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy, so mo update would install a second one. Update it yourself, or install with install.sh.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### update --force
+$ /home/u/.local/share/crewdeck/current/mo update --force
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy, so mo update would install a second one. Update it yourself, or install with install.sh.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### update --nightly
+$ /home/u/.local/share/crewdeck/current/mo update --nightly
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy, so mo update would install a second one. Update it yourself, or install with install.sh.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### remove --dry-run
+$ /home/u/.local/share/crewdeck/current/mo remove --dry-run
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy; delete that folder yourself if you no longer need it.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### remove --yes
+$ /home/u/.local/share/crewdeck/current/mo remove --yes
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy; delete that folder yourself if you no longer need it.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### A. diff of the whole home (before vs after; empty = nothing changed anywhere, including /home/u/.local/share/crewdeck)
+(no differences)
+### A. Crewdeck tree still intact: 8 entries, VERSION 0.8.0
+
+################ B. A separate official Mole is installed in ~/.local/share/mole: Crewdeck's mo must not touch it
+
+### update
+$ /home/u/.local/share/crewdeck/current/mo update
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy, so mo update would install a second one. Update it yourself, or install with install.sh.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### update --nightly
+$ /home/u/.local/share/crewdeck/current/mo update --nightly
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy, so mo update would install a second one. Update it yourself, or install with install.sh.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### remove --yes
+$ /home/u/.local/share/crewdeck/current/mo remove --yes
+☻ This Mole runs from /home/u/.local/share/crewdeck/mole-0.8.0, not an installed copy; delete that folder yourself if you no longer need it.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 0 
+
+### B. diff of the whole home (before vs after)
+(no differences)
+
+################ C. CONTROL: the same commands from the official installed tree DO act (remove --dry-run lists what it would delete; update reaches for the network)
+
+### remove --dry-run (installed tree)
+$ /home/u/.local/share/mole/mo remove --dry-run
+Remove Mole
+  • ~/.local/bin/mo
+  • ~/.local/bin/mole
+  • ~/.local/share/mole
+
+Dry run, nothing removed.
+[exit=0]
+attempts (curl/wget/git/go/sudo): 0 
+
+### update (installed tree, no network)
+$ /home/u/.local/share/mole/mo update
+☻ Could not reach GitHub to check for updates. Try again later.
+[exit=1]
+attempts (curl/wget/git/go/sudo): 1 curl -fsSL --retry 2 --connect-timeout 10 --max-time 300 -H Accept: application/vnd.github+json https://api.github.com/repos/tw93/Mole/releases?per_page=100&page=1;

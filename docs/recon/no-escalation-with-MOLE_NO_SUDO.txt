@@ -1,0 +1,76 @@
+# Crewdeck R2: no-escalation proof, WITH MOLE_NO_SUDO=1
+# container: Debian GNU/Linux 12 (bookworm) aarch64; mole 0.8.0; patch commit: c31396458f03a2b80d01af67f1909728bc3817a0
+# user: uid=1000(u) gid=1000(u) groups=1000(u); sudoers: u ALL=(ALL) NOPASSWD:ALL
+# /usr/bin/sudo is a recorder:
+#   #!/bin/sh
+#   printf "%s\n" "$*" >> /tmp/sudo.calls
+#   exec /usr/bin/sudo.real "$@"
+
+$ su u -c 'sudo -n true'  (proves NOPASSWD works, so Mole COULD escalate)
+[exit=0]
+
+$ cat /tmp/sudo.calls   (after the proof line above; reset)
+(reset to empty)
+
+$ (as u) MOLE_NO_SUDO=1 timeout 300 mo clean </dev/null 2>&1
+Clean Your Linux
+
+
+➤ Browsers
+  ✓ Nothing to tidy
+
+➤ User caches
+  ✓ Nothing to tidy
+
+➤ Apps
+  ✓ Nothing to tidy
+
+➤ Developer tools
+  ✓ npm cache · 3.1MB
+  ✓ pip cache · 2.1MB
+
+➤ Games
+  ✓ Nothing to tidy
+
+➤ Package builds
+  ✓ Nothing to tidy
+
+➤ Trash
+  ✓ Nothing to tidy
+
+➤ System
+  ○ Package cache · skipped without sudo
+
+======================================================================
+Cleanup complete
+Removed: 5.2MB · 2 items
+Free space: 811.64GB (+5.2MB)
+======================================================================
+[exit=0]
+
+$ cat /tmp/sudo.calls  (after mo clean)
+[lines=0]
+
+$ dpkg -s xterm | grep ^Status
+Status: install ok installed
+
+$ (as u) MOLE_NO_SUDO=1 timeout 300 mo uninstall --yes xterm </dev/null 2>&1
+
+➤ XTerm apt · 2.5MB
+
+⚙ apt removes xterm
+◎ Needs admin access, not removed: xterm
+
+======================================================================
+Nothing was removed
+Not removed: 1 app
+======================================================================
+[exit=1]
+
+$ cat /tmp/sudo.calls  (after mo clean and mo uninstall --yes xterm)
+[lines=0]
+
+$ dpkg -s xterm | grep ^Status
+Status: install ok installed
+
+RESULT: OK, /tmp/sudo.calls empty: no sudo call

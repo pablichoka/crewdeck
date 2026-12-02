@@ -1,0 +1,73 @@
+=== A. update_mole | árbol=/src | con marcador | update_mole
+  | ☻ Managed by Crewdeck: use crewdeck core update
+  |   rc=1
+  registrador curl : 0 llamadas
+  registrador wget : 0 llamadas
+  registrador git  : 0 llamadas
+  registrador sudo : 0 llamadas
+  ~/.cache/mole/version_check: no existe
+=== B. update_mole | árbol=/src | sin marcador | update_mole
+  | Checking for updates
+  | ☻ Unable to check for updates. Check network connection.
+  | ⊙ Check if you can access GitHub, https://github.com
+  | ⊙ Try again with: mo update
+  |   rc=1
+  registrador curl : 6 llamadas
+  registrador wget : 0 llamadas
+  registrador git  : 3 llamadas
+  registrador sudo : 0 llamadas
+  ~/.cache/mole/version_check: no existe
+=== C. check_for_updates | árbol=/src | con marcador | check_for_updates
+  |   rc=0
+  registrador curl : 0 llamadas
+  registrador wget : 0 llamadas
+  registrador git  : 0 llamadas
+  registrador sudo : 0 llamadas
+  ~/.cache/mole/version_check: no existe
+=== D. check_for_updates | árbol=/src | sin marcador | check_for_updates
+  |   rc=0
+  registrador curl : 2 llamadas
+  registrador wget : 0 llamadas
+  registrador git  : 0 llamadas
+  registrador sudo : 0 llamadas
+  ~/.cache/mole/version_check: creado
+=== E. CONTROL V1.75.0 sin parche, con fichero marcador: update_mole | árbol=/orig | con marcador | update_mole
+  | Checking for updates
+  | ☻ Unable to check for updates. Check network connection.
+  | ⊙ Check if you can access GitHub, https://github.com
+  | ⊙ Try again with: mo update
+  |   rc=1
+  registrador curl : 6 llamadas
+  registrador wget : 0 llamadas
+  registrador git  : 3 llamadas
+  registrador sudo : 0 llamadas
+  ~/.cache/mole/version_check: no existe
+=== F. CONTROL V1.75.0 sin parche, con fichero marcador: check_for_updates | árbol=/orig | con marcador | check_for_updates
+  |   rc=0
+  registrador curl : 2 llamadas
+  registrador wget : 0 llamadas
+  registrador git  : 0 llamadas
+  registrador sudo : 0 llamadas
+  ~/.cache/mole/version_check: creado
+=== G. entrypoint: mole update | árbol=/src | con marcador
+  | ☻ Managed by Crewdeck: use crewdeck core update
+  rc=1
+  registrador curl: 0 llamadas, sudo: 0 llamadas
+=== G. entrypoint: mole update | árbol=/src | sin marcador
+  | Checking for updates
+  | ☻ Unable to check for updates. Check network connection.
+  | ⊙ Check if you can access GitHub, https://github.com
+  | ⊙ Try again with: mo update
+  rc=1
+  registrador curl: 6 llamadas, sudo: 0 llamadas
+=== G. entrypoint: mole update | árbol=/orig | con marcador
+  | Checking for updates
+  | ☻ Unable to check for updates. Check network connection.
+  | ⊙ Check if you can access GitHub, https://github.com
+  | ⊙ Try again with: mo update
+  rc=1
+  registrador curl: 6 llamadas, sudo: 0 llamadas
+=== H. mole --version con marcador (no debe romperse)
+  | 
+  | Mole version 1.75.0
+  | macOS: Unknown

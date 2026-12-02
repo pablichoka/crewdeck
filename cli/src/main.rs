@@ -1,0 +1,575 @@
+//! CLI de Crewdeck. Salida: `--json` imprime un envoltorio por stdout (contracts/v1.md); sin él,
+//! los comandos del backend delegan en la TUI de Mole (T-04) y `core`/`doctor` imprimen texto.
+
+use clap::{Parser, Subcommand};
+use crewdeck_core::backend::{self, Cmd};
+use crewdeck_core::config::Config;
+use crewdeck_core::contract::*;
+use crewdeck_core::error::{current_euid, refuse_root_for, Error};
+use crewdeck_core::pkg::{self, CoreArgs};
+use crewdeck_core::{doctor, filetype};
+use serde::Serialize;
+use std::ffi::OsString;
+use std::io::Write;
+use std::path::PathBuf;
+
+#[derive(Parser, Debug)]
+#[command(
+    name = "crewdeck",
+    about = "Mantenimiento del sistema sobre Mole",
+    disable_version_flag = true
+)]
+struct Cli {
+    /// Salida JSON del contrato v1.
+    #[arg(long, global = true)]
+    json: bool,
+    /// Ruta de config.toml (por defecto ~/.config/crewdeck/config.toml).
+    #[arg(long, global = true, value_name = "PATH")]
+    config: Option<PathBuf>,
+    /// Versión de crewdeck y del Mole instalado.
+    #[arg(short = 'V', long)]
+    version: bool,
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand, Debug)]
+enum Command {
+    /// Estado del sistema.
+    Status,
+    /// Uso de disco de una ruta (por defecto $HOME).
+    Analyze { path: Option<PathBuf> },
+    /// Limpieza: vista previa; con --apply la ejecuta.
+    Clean {
+        #[arg(long)]
+        apply: bool,
+    },
+    /// Apps instaladas: vista previa; con --apply desinstala los ids indicados (app:<nombre>).
+    Software {
+        #[arg(long)]
+        apply: bool,
+        #[arg(requires = "apply")]
+        ids: Vec<String>,
+    },
+    /// Optimización: vista previa; con --apply la ejecuta.
+    Optimize {
+        #[arg(long)]
+        apply: bool,
+    },
+    /// Paquete de Mole instalado.
+    Core {
+        #[command(subcommand)]
+        command: CoreCommand,
+    },
+    /// Diagnóstico de solo lectura.
+    Doctor {
+        #[arg(long)]
+        online: bool,
+        #[arg(long, value_name = "ORIGEN")]
+        from: Option<String>,
+    },
+    #[command(hide = true)]
+    Filetypes {
+        #[command(subcommand)]
+        command: FiletypesCommand,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum CoreCommand {
+    /// Versión instalada, anterior y disponible.
+    Status {
+        #[arg(long, value_name = "ORIGEN")]
+        from: Option<String>,
+        #[arg(long)]
+        offline: bool,
+    },
+    /// Instala un paquete de Mole ya compilado.
+    Update {
+        #[arg(long, value_name = "ORIGEN")]
+        from: Option<String>,
+        #[arg(long, value_name = "VERSION")]
+        version: Option<String>,
+        #[arg(long)]
+        reinstall: bool,
+    },
+    /// Vuelve a la versión anterior.
+    Rollback,
+}
+
+#[derive(Subcommand, Debug)]
+enum FiletypesCommand {
+    Coverage { path: PathBuf },
+}
+
+fn main() {
+    let code = run(
+        std::env::args_os(),
+        current_euid(),
+        &mut std::io::stdout(),
+        &mut std::io::stderr(),
+    );
+    std::process::exit(code);
+}
+
+fn run<I, T>(args: I, euid: u32, out: &mut dyn Write, err: &mut dyn Write) -> i32
+where
+    I: IntoIterator<Item = T>,
+    T: Into<OsString> + Clone,
+{
+    let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    let wants_json = args.iter().any(|a| a == "--json");
+    let cli = match Cli::try_parse_from(&args) {
+        Ok(cli) => cli,
+        Err(e) => {
+            if e.use_stderr() && wants_json {
+                return fail(Error::Usage(e.to_string()), true, out, err);
+            }
+            let _ = if e.use_stderr() {
+                write!(err, "{e}")
+            } else {
+                write!(out, "{e}")
+            };
+            return e.exit_code();
+        }
+    };
+    match dispatch(&cli, euid, out) {
+        Ok(code) => code,
+        Err(e) => fail(e, cli.json, out, err),
+    }
+}
+
+fn fail(e: Error, json: bool, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    if json {
+        let _ = writeln!(
+            out,
+            "{}",
+            serde_json::to_string(&Envelope::failure(e.body())).unwrap()
+        );
+    } else {
+        let _ = writeln!(err, "crewdeck: {e}");
+    }
+    e.exit_code()
+}
+
+/// Imprime el envoltorio (`--json`) o el texto humano, y devuelve `code`.
+fn emit<T: Serialize>(
+    out: &mut dyn Write,
+    json: bool,
+    kind: &str,
+    data: T,
+    backend: Option<BackendKind>,
+    human: impl FnOnce(&T) -> String,
+    code: i32,
+) -> Result<i32, Error> {
+    let line = if json {
+        let mut env = Envelope::ok(kind, data);
+        if let Some(b) = backend {
+            env = env.with_backend(Os::current(), b);
+        }
+        serde_json::to_string(&env).map_err(|e| Error::Internal(e.to_string()))?
+    } else {
+        human(&data)
+    };
+    writeln!(out, "{line}").map_err(|e| Error::Internal(e.to_string()))?;
+    Ok(code)
+}
+
+fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
+    if cli.version {
+        let cfg = Config::load(cli.config.as_deref()).unwrap_or_default();
+        writeln!(out, "{}", version_text(&cfg)).map_err(|e| Error::Internal(e.to_string()))?;
+        return Ok(0);
+    }
+    // P-10: antes de cualquier subcomando.
+    refuse_root_for(euid)?;
+    let command = cli
+        .command
+        .as_ref()
+        .ok_or_else(|| Error::Usage("falta un subcomando (prueba --help)".to_string()))?;
+    let cfg = Config::load(cli.config.as_deref())?;
+    let json = cli.json;
+    let mole = Some(BackendKind::Mole);
+
+    match command {
+        Command::Status => {
+            let b = backend::current(&cfg)?;
+            if !json {
+                return b.interactive(Cmd::Status, false, None);
+            }
+            emit(out, json, "status", b.status()?, mole, |_| String::new(), 0)
+        }
+        Command::Analyze { path } => {
+            let path = match path {
+                Some(p) => p.clone(),
+                None => home_dir()?,
+            };
+            let b = backend::current(&cfg)?;
+            if !json {
+                return b.interactive(Cmd::Analyze, false, Some(&path));
+            }
+            emit(
+                out,
+                json,
+                "analyze",
+                b.analyze(&path)?,
+                mole,
+                |_| String::new(),
+                0,
+            )
+        }
+        Command::Clean { apply } => {
+            let b = backend::current(&cfg)?;
+            if !json {
+                return b.interactive(Cmd::Clean, *apply, None);
+            }
+            let r = b.clean(*apply)?;
+            let code = r.exit_code();
+            emit(out, json, "clean", r, mole, |_| String::new(), code)
+        }
+        Command::Software { apply, ids } => {
+            if *apply && ids.is_empty() {
+                return Err(Error::Usage(
+                    "software --apply necesita al menos un id (app:<nombre>)".to_string(),
+                ));
+            }
+            let b = backend::current(&cfg)?;
+            if !json {
+                return b.interactive(Cmd::Software, *apply, None);
+            }
+            let r = b.software(*apply, ids)?;
+            let code = r.exit_code();
+            emit(out, json, "software", r, mole, |_| String::new(), code)
+        }
+        Command::Optimize { apply } => {
+            let b = backend::current(&cfg)?;
+            if !json {
+                return b.interactive(Cmd::Optimize, *apply, None);
+            }
+            let r = b.optimize(*apply)?;
+            let code = r.exit_code();
+            emit(out, json, "optimize", r, mole, |_| String::new(), code)
+        }
+        Command::Core { command } => match command {
+            CoreCommand::Status { from, offline } => {
+                let args = CoreArgs {
+                    from: from.clone(),
+                    offline: *offline,
+                    ..CoreArgs::default()
+                };
+                emit(
+                    out,
+                    json,
+                    "core_status",
+                    pkg::status(&cfg, &args)?,
+                    None,
+                    render_core_status,
+                    0,
+                )
+            }
+            CoreCommand::Update {
+                from,
+                version,
+                reinstall,
+            } => {
+                let args = CoreArgs {
+                    from: from.clone(),
+                    version: version.clone(),
+                    reinstall: *reinstall,
+                    offline: false,
+                };
+                emit(
+                    out,
+                    json,
+                    "core_update",
+                    pkg::update(&cfg, &args)?,
+                    None,
+                    render_core_update,
+                    0,
+                )
+            }
+            CoreCommand::Rollback => emit(
+                out,
+                json,
+                "core_rollback",
+                pkg::rollback(&cfg)?,
+                None,
+                render_core_rollback,
+                0,
+            ),
+        },
+        Command::Doctor { online, from } => {
+            let report = doctor::run(&cfg, *online, from.as_deref())?;
+            let code = doctor::exit_code(&report);
+            emit(out, json, "doctor", report, None, render_doctor, code)
+        }
+        Command::Filetypes {
+            command: FiletypesCommand::Coverage { path },
+        } => {
+            let c = filetype::coverage(path)?;
+            writeln!(
+                out,
+                "{} de {} bytes clasificados",
+                c.classified_bytes, c.total_bytes
+            )
+            .map_err(|e| Error::Internal(e.to_string()))?;
+            for (ext, bytes) in &c.unclassified {
+                writeln!(out, "{bytes}\t{ext}").map_err(|e| Error::Internal(e.to_string()))?;
+            }
+            Ok(0)
+        }
+    }
+}
+
+/// P-03: `analyze` sin ruta analiza `$HOME`.
+fn home_dir() -> Result<PathBuf, Error> {
+    std::env::var_os("HOME")
+        .filter(|h| !h.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| Error::Usage("HOME no está definido: indica una ruta".to_string()))
+}
+
+/// C-19.
+fn version_text(cfg: &Config) -> String {
+    let head = format!(
+        "crewdeck {} (schema {})",
+        env!("CARGO_PKG_VERSION"),
+        SCHEMA_VERSION
+    );
+    let mole = match pkg::installed(cfg) {
+        Ok(Some(i)) => {
+            let p = Platform::current();
+            format!(
+                "Mole {} ({}), paquete {}, {}-{}",
+                i.mole_version,
+                i.mole_commit.chars().take(7).collect::<String>(),
+                i.version,
+                p.os,
+                p.arch
+            )
+        }
+        Ok(None) => "Mole: no instalado (crewdeck core update)".to_string(),
+        Err(e) => format!("Mole: no se pudo leer la instalación ({})", e.kind()),
+    };
+    format!("{head}\n{mole}")
+}
+
+fn render_installed(label: &str, i: &Option<Installed>) -> String {
+    match i {
+        Some(i) => format!(
+            "{label}: {} (Mole {}, {}, {}), firma {}, en {}",
+            i.version,
+            i.mole_version,
+            i.mole_ref,
+            i.mole_commit.chars().take(7).collect::<String>(),
+            i.signature,
+            i.path
+        ),
+        None => format!("{label}: ninguna"),
+    }
+}
+
+fn render_core_status(s: &CoreStatus) -> String {
+    let mut l = vec![format!("Plataforma: {}-{}", s.platform.os, s.platform.arch)];
+    l.push(render_installed("Instalada", &s.installed));
+    l.push(render_installed("Anterior", &s.previous));
+    l.push(match &s.source {
+        Some(o) => format!("Origen: {} ({})", o.location, o.from),
+        None => "Origen: ninguno (usa --from o core_source)".to_string(),
+    });
+    l.push(match (&s.available.version, s.available.checked) {
+        (Some(v), true) => format!(
+            "Disponible: {v}{}",
+            if s.available.newer == Some(true) {
+                " (más nueva)"
+            } else {
+                ""
+            }
+        ),
+        (_, true) => "Disponible: no se pudo consultar".to_string(),
+        _ => "Disponible: sin consultar".to_string(),
+    });
+    if let Some(e) = &s.available.error {
+        l.push(format!("Error del origen: {e}"));
+    }
+    l.join("\n")
+}
+
+fn render_core_update(u: &CoreUpdate) -> String {
+    let what = match u.result {
+        UpdateResult::Updated => "actualizado",
+        UpdateResult::AlreadyCurrent => "ya estaba al día",
+        UpdateResult::Reinstalled => "reinstalado",
+    };
+    format!("Mole {what}: {} (firma {})", u.to.version, u.signature)
+}
+
+fn render_core_rollback(r: &CoreRollback) -> String {
+    format!("Mole revertido: {} -> {}", r.from.version, r.to.version)
+}
+
+fn render_doctor(r: &DoctorReport) -> String {
+    let mut l = Vec::new();
+    let mut hints = Vec::new();
+    for c in &r.checks {
+        let tag = match c.status {
+            CheckStatus::Ok => "OK",
+            CheckStatus::Warn => "AVISO",
+            CheckStatus::Error => "ERROR",
+            CheckStatus::Skipped => "OMITIDA",
+        };
+        l.push(format!(
+            "{tag:<8}{:<22}{}",
+            c.id,
+            c.detail.as_deref().unwrap_or("")
+        ));
+        if let Some(h) = &c.hint {
+            hints.push(format!("  {}: {h}", c.id));
+        }
+    }
+    if !hints.is_empty() {
+        l.push("Pistas:".to_string());
+        l.extend(hints);
+    }
+    l.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `--config` apunta a un fichero inexistente: valores por defecto, sin depender de `$HOME`.
+    fn go(euid: u32, args: &[&str]) -> (i32, String, String) {
+        let mut argv = vec!["crewdeck", "--config", "/nonexistent/crewdeck.toml"];
+        argv.extend_from_slice(args);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = run(argv, euid, &mut out, &mut err);
+        (
+            code,
+            String::from_utf8(out).unwrap(),
+            String::from_utf8(err).unwrap(),
+        )
+    }
+
+    fn error_kind(out: &str) -> String {
+        let v: serde_json::Value = serde_json::from_str(out).unwrap();
+        assert_eq!(v["schema_version"], 1);
+        assert_eq!(v["kind"], "error");
+        v["error"]["kind"].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn status_json_is_unsupported_on_platform() {
+        let (code, out, _) = go(1000, &["status", "--json"]);
+        assert_eq!(code, 4);
+        assert_eq!(error_kind(&out), "unsupported_on_platform");
+    }
+
+    #[test]
+    fn root_is_refused_before_any_subcommand() {
+        for args in [
+            &["status", "--json"][..],
+            &["core", "update", "--json"],
+            &["doctor", "--json"],
+        ] {
+            let (code, out, _) = go(0, args);
+            assert_eq!(code, 2);
+            assert_eq!(error_kind(&out), "run_as_root");
+        }
+    }
+
+    #[test]
+    fn core_status_and_doctor_are_not_implemented() {
+        for args in [
+            &["core", "status", "--json"][..],
+            &["doctor", "--json"],
+            &["core", "update", "--json"],
+            &["core", "rollback", "--json"],
+        ] {
+            let (code, out, _) = go(1000, args);
+            assert_eq!(code, 4, "{args:?}");
+            assert_eq!(error_kind(&out), "not_implemented");
+        }
+    }
+
+    #[test]
+    fn human_mode_error_goes_to_stderr() {
+        let (code, out, err) = go(1000, &["status"]);
+        assert_eq!((code, out.as_str()), (4, ""));
+        assert!(err.starts_with("crewdeck: "));
+    }
+
+    #[test]
+    fn software_apply_needs_an_id() {
+        let (code, out, _) = go(1000, &["software", "--apply", "--json"]);
+        assert_eq!(code, 2);
+        assert_eq!(error_kind(&out), "usage");
+        let (code, _, _) = go(1000, &["software", "app:x"]);
+        assert_eq!(code, 2);
+    }
+
+    #[test]
+    fn invalid_profile_is_usage() {
+        let dir = std::env::temp_dir().join(format!("crewdeck-cli-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("config.toml");
+        std::fs::write(&file, "profile = \"nope\"\n").unwrap();
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = run(
+            [
+                "crewdeck",
+                "--config",
+                file.to_str().unwrap(),
+                "status",
+                "--json",
+            ],
+            1000,
+            &mut out,
+            &mut err,
+        );
+        assert_eq!(code, 2);
+        assert_eq!(error_kind(&String::from_utf8(out).unwrap()), "usage");
+    }
+
+    #[test]
+    fn version_follows_c19() {
+        let (code, out, _) = go(1000, &["--version"]);
+        assert_eq!(code, 0);
+        assert_eq!(
+            out,
+            format!(
+                "crewdeck {} (schema 1)\nMole: no instalado (crewdeck core update)\n",
+                env!("CARGO_PKG_VERSION")
+            )
+        );
+    }
+
+    #[test]
+    fn missing_subcommand_and_unknown_flag_are_usage() {
+        assert_eq!(go(1000, &[]).0, 2);
+        assert_eq!(go(1000, &["status", "--nope"]).0, 2);
+    }
+
+    #[test]
+    fn doctor_human_render_has_one_line_per_check_and_hints() {
+        let r = DoctorReport::from_checks(vec![
+            Check {
+                id: "config".into(),
+                status: CheckStatus::Ok,
+                detail: Some("válido".into()),
+                hint: None,
+            },
+            Check {
+                id: "nosudo_shim".into(),
+                status: CheckStatus::Error,
+                detail: None,
+                hint: Some("crewdeck core update --reinstall".into()),
+            },
+        ]);
+        let text = render_doctor(&r);
+        assert!(text.contains("OK      config"));
+        assert!(text.contains("ERROR   nosudo_shim"));
+        assert!(text.ends_with("nosudo_shim: crewdeck core update --reinstall"));
+        assert_eq!(doctor::exit_code(&r), 9);
+    }
+}

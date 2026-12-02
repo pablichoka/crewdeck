@@ -1,0 +1,107 @@
+{
+  "scan_status": "partial",
+  "path": "/",
+  "overview": true,
+  "entries": [
+    {
+      "scan_status": "complete",
+      "name": "Home",
+      "path": "/home/u",
+      "size": 2211028992,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Flatpak (user)",
+      "path": "/home/u/.local/share/flatpak",
+      "size": 2187567104,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "System (/usr)",
+      "path": "/usr",
+      "size": 1011482624,
+      "is_dir": true
+    },
+    {
+      "scan_status": "partial",
+      "name": "Variable Data (/var)",
+      "path": "/var",
+      "size": 171917312,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Pacman Package Cache",
+      "path": "/var/cache/pacman/pkg",
+      "size": 154681344,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "User Cache",
+      "path": "/home/u/.cache",
+      "size": 4288512,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "npm Cache",
+      "path": "/home/u/.npm/_cacache",
+      "size": 3149824,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Trash",
+      "path": "/home/u/.local/share/Trash",
+      "size": 2113536,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "pip Cache",
+      "path": "/home/u/.cache/pip",
+      "size": 2105344,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Go Build Cache",
+      "path": "/home/u/.cache/go-build",
+      "size": 1056768,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "systemd Journal",
+      "path": "/var/log/journal",
+      "size": 8192,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Optional (/opt)",
+      "path": "/opt",
+      "size": 4096,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Core Dumps",
+      "path": "/var/lib/systemd/coredump",
+      "size": 4096,
+      "is_dir": true,
+      "insight": true
+    }
+  ],
+  "total_size": 5749407744
+}

@@ -1,0 +1,101 @@
+{
+  "scan_status": "partial",
+  "path": "/",
+  "overview": true,
+  "entries": [
+    {
+      "scan_status": "complete",
+      "name": "Docker Data",
+      "path": "/Users/user/Library/Containers/com.docker.docker/Data",
+      "size": 98643968000,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Spotify Cache",
+      "path": "/Users/user/Library/Application Support/Spotify/PersistentCache",
+      "size": 27725832192,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Homebrew Cache",
+      "path": "/Users/user/Library/Caches/Homebrew",
+      "size": 2555408384,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Gradle Cache",
+      "path": "/Users/user/.gradle/caches",
+      "size": 2142101504,
+      "is_dir": true,
+      "insight": true,
+      "cleanable": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "pip Cache",
+      "path": "/Users/user/Library/Caches/pip",
+      "size": 1084272640,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "System Logs",
+      "path": "/Users/user/Library/Logs",
+      "size": 40738816,
+      "is_dir": true,
+      "insight": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "NO NAME",
+      "path": "/Volumes/NO NAME",
+      "size": 18432,
+      "is_dir": true
+    },
+    {
+      "scan_status": "unavailable",
+      "name": "Applications",
+      "path": "/Applications",
+      "size": 0,
+      "is_dir": true
+    },
+    {
+      "scan_status": "unavailable",
+      "name": "System Library",
+      "path": "/Library",
+      "size": 0,
+      "is_dir": true
+    },
+    {
+      "scan_status": "unavailable",
+      "name": "Home",
+      "path": "/Users/user",
+      "size": 0,
+      "is_dir": true
+    },
+    {
+      "scan_status": "unavailable",
+      "name": "uv Cache",
+      "path": "/Users/user/.cache/uv",
+      "size": 0,
+      "is_dir": true,
+      "insight": true,
+      "cleanable": true
+    },
+    {
+      "scan_status": "unavailable",
+      "name": "User Library",
+      "path": "/Users/user/Library",
+      "size": 0,
+      "is_dir": true
+    }
+  ],
+  "total_size": 132192339968
+}

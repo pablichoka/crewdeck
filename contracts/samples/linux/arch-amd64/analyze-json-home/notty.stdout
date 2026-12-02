@@ -1,0 +1,170 @@
+{
+  "scan_status": "complete",
+  "path": "/home/u",
+  "overview": false,
+  "entries": [
+    {
+      "scan_status": "complete",
+      "name": ".local",
+      "path": "/home/u/.local",
+      "size": 2167088025,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": "Projects",
+      "path": "/home/u/Projects",
+      "size": 7356475,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".cache",
+      "path": "/home/u/.cache",
+      "size": 4194304,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".npm",
+      "path": "/home/u/.npm",
+      "size": 3153920,
+      "is_dir": true
+    },
+    {
+      "scan_status": "complete",
+      "name": ".bashrc",
+      "path": "/home/u/.bashrc",
+      "size": 172,
+      "is_dir": false,
+      "last_access": "2026-09-15T19:47:19Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".bash_profile",
+      "path": "/home/u/.bash_profile",
+      "size": 57,
+      "is_dir": false,
+      "last_access": "2026-09-15T19:47:19Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": ".bash_logout",
+      "path": "/home/u/.bash_logout",
+      "size": 21,
+      "is_dir": false,
+      "last_access": "2026-09-15T19:47:19Z"
+    },
+    {
+      "scan_status": "complete",
+      "name": "work",
+      "path": "/home/u/work",
+      "size": 0,
+      "is_dir": true
+    }
+  ],
+  "large_files": [
+    {
+      "name": "libLLVM.so.22.1",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libLLVM.so.22.1",
+      "size": 114990248
+    },
+    {
+      "name": "libclang-cpp.so.22.1",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libclang-cpp.so.22.1",
+      "size": 72228544
+    },
+    {
+      "name": "e5edadaabb4a0399fb7ccd4162064c5c44f090257f4cb93e500cfb33347a64.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/25/e5edadaabb4a0399fb7ccd4162064c5c44f090257f4cb93e500cfb33347a64.file",
+      "size": 47053648
+    },
+    {
+      "name": "libgallium-26.2.8.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libgallium-26.2.8.so",
+      "size": 46997296
+    },
+    {
+      "name": "libRusticlOpenCL.so.1.0.0",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libRusticlOpenCL.so.1.0.0",
+      "size": 45509312
+    },
+    {
+      "name": "2b05f1226fdc8c7b55a228de8788c7352aba18dc10d5e1104f4c51a7be9ea4.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/0f/2b05f1226fdc8c7b55a228de8788c7352aba18dc10d5e1104f4c51a7be9ea4.file",
+      "size": 36136702
+    },
+    {
+      "name": "1f16c3ab3ce25fe7e572c2b8367d8784abc3377ab4eeb368c937b3ac6444de.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/4a/1f16c3ab3ce25fe7e572c2b8367d8784abc3377ab4eeb368c937b3ac6444de.file",
+      "size": 33123832
+    },
+    {
+      "name": "bc5d9d2e56dd08b23531814e920273f2e516ee6846bcebade5a1c00ae1b9a9.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/1e/bc5d9d2e56dd08b23531814e920273f2e516ee6846bcebade5a1c00ae1b9a9.file",
+      "size": 31662751
+    },
+    {
+      "name": "e2775fac71161c9799c6f0e75a84d5873c8e1fa271c7d032b4fe5138045b7a.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/40/e2775fac71161c9799c6f0e75a84d5873c8e1fa271c7d032b4fe5138045b7a.file",
+      "size": 31662751
+    },
+    {
+      "name": "libvulkan_intel.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libvulkan_intel.so",
+      "size": 26891272
+    },
+    {
+      "name": "libvulkan_intel.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra/b813cff50f1cc8448b19c549fa34becf9431d048c1d399953a668dac03df577f/files/lib/libvulkan_intel.so",
+      "size": 26890648
+    },
+    {
+      "name": "libvulkan_intel_hasvk.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libvulkan_intel_hasvk.so",
+      "size": 20332984
+    },
+    {
+      "name": "libvulkan_radeon.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libvulkan_radeon.so",
+      "size": 20060992
+    },
+    {
+      "name": "libvulkan_radeon.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08-extra/b813cff50f1cc8448b19c549fa34becf9431d048c1d399953a668dac03df577f/files/lib/libvulkan_radeon.so",
+      "size": 20060968
+    },
+    {
+      "name": "libvulkan_nouveau.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libvulkan_nouveau.so",
+      "size": 19281096
+    },
+    {
+      "name": "1c088f40582cb534c19e0f84457dd416068725ee478b2d5e050066446daaee.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/a1/1c088f40582cb534c19e0f84457dd416068725ee478b2d5e050066446daaee.file",
+      "size": 18553257
+    },
+    {
+      "name": "cc2cbd5342cf8c882167f58a5b540ddfa6f8c844a9af9967a636c4051fb73f.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/2e/cc2cbd5342cf8c882167f58a5b540ddfa6f8c844a9af9967a636c4051fb73f.file",
+      "size": 18075185
+    },
+    {
+      "name": "1a2c8972f4f5b67df6e11aadfa75e7e447da3a719807731a6e1518830c14e1.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/6a/1a2c8972f4f5b67df6e11aadfa75e7e447da3a719807731a6e1518830c14e1.file",
+      "size": 17594032
+    },
+    {
+      "name": "libvulkan_lvp.so",
+      "path": "/home/u/.local/share/flatpak/runtime/org.freedesktop.Platform.GL.default/x86_64/26.08/90422795ed849d8394a800374f1be87e36b4f8c52819a552479b8ba006302463/files/lib/libvulkan_lvp.so",
+      "size": 15715328
+    },
+    {
+      "name": "5621bae9234c7cb72862c4d9372b383aaa36d2b2af288d286d5a61abf03c82.file",
+      "path": "/home/u/.local/share/flatpak/repo/objects/a7/5621bae9234c7cb72862c4d9372b383aaa36d2b2af288d286d5a61abf03c82.file",
+      "size": 15193736
+    }
+  ],
+  "total_size": 2181792974,
+  "total_files": 42194
+}

@@ -1,0 +1,123 @@
+From c31396458f03a2b80d01af67f1909728bc3817a0 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Pablo=20Ruiz=20Abell=C3=A1n?= <pablikoruab98@gmail.com>
+Date: Wed, 2 Dec 2026 09:29:26 +0100
+Subject: [PATCH] feat: MOLE_NO_SUDO=1 keeps Mole from ever calling sudo
+
+mole_sudo_ready refuses at once (and marks the run as failed, so every later
+call refuses too) and prompt_for_system_clean no longer probes or asks. The
+sudo steps then take their existing skipped path: "skipped without sudo" in
+clean, "Needs admin access, not removed" in uninstall. Without the variable
+nothing changes. Tests cover the gate, the prompt, a real clean and
+remove_packages with a sudo that would succeed.
+---
+ bin/clean.sh         |  1 +
+ lib/core/common.sh   |  1 +
+ tests/clean.bats     | 34 ++++++++++++++++++++++++++++++++++
+ tests/uninstall.bats | 22 ++++++++++++++++++++++
+ 4 files changed, 58 insertions(+)
+
+diff --git a/bin/clean.sh b/bin/clean.sh
+index 0d82f849..3f243d63 100755
+--- a/bin/clean.sh
++++ b/bin/clean.sh
+@@ -595,6 +595,7 @@ sudo_items_phrase() {
+ # cancels.
+ prompt_for_system_clean() {
+     [[ "$DRY_RUN" != "true" ]] || return 0
++    [[ "${MOLE_NO_SUDO:-}" == 1 ]] && return 0
+     have_paccache || have_apt_cache || have_journal || return 0
+     if sudo -n true 2> /dev/null; then
+         mole_sudo_ready && SYSTEM_READY=true
+diff --git a/lib/core/common.sh b/lib/core/common.sh
+index 634b5a38..b38804cd 100644
+--- a/lib/core/common.sh
++++ b/lib/core/common.sh
+@@ -27,6 +27,7 @@ MOLE_SUDO_KEEPALIVE_PID=""
+ MOLE_SUDO_OWNED=false
+ MOLE_SUDO_FAILED=false
+ mole_sudo_ready() {
++    [[ "${MOLE_NO_SUDO:-}" == 1 ]] && { MOLE_SUDO_FAILED=true; return 1; }
+     [[ "$MOLE_SUDO_FAILED" == true ]] && return 1
+     if ! sudo -n true 2> /dev/null; then
+         if [[ ! -t 0 || ! -r /dev/tty || ! -w /dev/tty ]]; then
+diff --git a/tests/clean.bats b/tests/clean.bats
+index e57284da..2f1e0100 100644
+--- a/tests/clean.bats
++++ b/tests/clean.bats
+@@ -323,6 +323,40 @@ make_cache() {
+     [ -z "$(grep -- '-p' "$TEST_ROOT/sudo.log")" ]
+ }
+ 
++@test "MOLE_NO_SUDO=1: mole_sudo_ready refuses without calling sudo, even when sudo would work" {
++    fake_command sudo 'echo "$*" >> "'"$TEST_ROOT"'/sudo.log"; exit 0'
++    mole_run core 'MOLE_NO_SUDO=1; mole_sudo_ready && echo ready || echo "refused failed=$MOLE_SUDO_FAILED"'
++    [ "$status" -eq 0 ]
++    [ "$output" = "refused failed=true" ]
++    [ ! -e "$TEST_ROOT/sudo.log" ]
++    # Any other value leaves sudo as it was.
++    mole_run core 'MOLE_NO_SUDO=0; mole_sudo_ready && echo ready'
++    [ "$output" = "ready" ]
++    [ -e "$TEST_ROOT/sudo.log" ]
++}
++
++@test "MOLE_NO_SUDO=1: prompt_for_system_clean returns at once and the System step is skipped" {
++    fake_command sudo 'echo "$*" >> "'"$TEST_ROOT"'/sudo.log"; exit 0'
++    fake_command journalctl 'exit 0'
++    mole_run clean 'DRY_RUN=false; MOLE_NO_SUDO=1; prompt_for_system_clean; echo "ready=$SYSTEM_READY"'
++    [ "$status" -eq 0 ]
++    [ "$output" = "ready=false" ]
++    [ ! -e "$TEST_ROOT/sudo.log" ]
++    # Without it, the same working sudo is taken up silently.
++    mole_run clean 'DRY_RUN=false; prompt_for_system_clean; echo "ready=$SYSTEM_READY"'
++    [[ "$output" == *"ready=true"* ]]
++    [ -e "$TEST_ROOT/sudo.log" ]
++}
++
++@test "MOLE_NO_SUDO=1: a real clean with a working sudo never calls it and says skipped without sudo" {
++    fake_command sudo 'echo "$*" >> "'"$TEST_ROOT"'/sudo.log"; [[ "$1" == -* ]] && exit 0; exec "$@"'
++    fake_command journalctl 'exit 0'
++    run env MOLE_NO_SUDO=1 SCRIPT_DIR="$MOLE_TEST_REPO" bash "$MOLE_TEST_REPO/bin/clean.sh" < /dev/null
++    [ "$status" -eq 0 ]
++    [[ "$output" == *"skipped without sudo"* ]]
++    [ ! -e "$TEST_ROOT/sudo.log" ]
++}
++
+ # Run a stand-in process under a given name until the test ends.
+ start_owner() {
+     copy_sleep "$TEST_ROOT/$1"
+diff --git a/tests/uninstall.bats b/tests/uninstall.bats
+index 4bd604df..83587fa0 100644
+--- a/tests/uninstall.bats
++++ b/tests/uninstall.bats
+@@ -519,6 +519,28 @@ kept_orphan_run_once() {
+     [[ "$output" == *"removed=3"* ]]
+ }
+ 
++@test "MOLE_NO_SUDO=1: pacman, apt and system Flatpaks are not removed and sudo is never called, even when it works" {
++    fake_command flatpak 'echo "$*" >> "'"$TEST_ROOT"'/flatpak.log"; exit 0'
++    fake_command sudo 'echo "$*" >> "'"$TEST_ROOT"'/sudo.log"; [[ "$1" == -* ]] && exit 0; exec "$@"'
++    fake_command pgrep 'exit 1'
++    fake_command pacman '[[ "$1" == -Qq ]] && exit 0; exit 1'
++    fake_command apt-get 'exit 0'
++    fake_command dpkg-query '[[ "$1" == -W ]] && { echo -n "ii "; exit 0; }; exit 1'
++    mole_run uninstall '
++        MOLE_NO_SUDO=1
++        APP_KIND=(pacman apt flatpak flatpak); APP_ID=(tool gimp org.d.Four org.b.Two); APP_NAME=(Tool GIMP Four Two)
++        APP_DESKTOPS=(tool gimp "" ""); APP_EXEC=("" "" "" ""); APP_SCOPE=("" system system user); SELECTED=(0 1 2 3)
++        restore_package_units() { :; }
++        remove_packages < /dev/null; echo "removed=${REMOVED[*]}"'
++    [ "$status" -eq 0 ]
++    [ ! -e "$TEST_ROOT/sudo.log" ]
++    [ -z "$(grep -F -- org.d.Four "$TEST_ROOT/flatpak.log")" ]
++    grep -qx -- "uninstall --user -- org.b.Two" "$TEST_ROOT/flatpak.log"
++    [ "$(grep -c "Needs admin access" <<< "$output")" -eq 1 ]
++    [[ "$output" == *"Needs admin access, not removed: tool gimp org.d.Four"* ]]
++    [[ "$output" == *"removed=3"* ]]
++}
++
+ @test "a web app icon kept in its original format goes with it, a shared icon stays" {
+     local apps="$HOME/.local/share/applications" icons="$HOME/.local/share/icons/hicolor/256x256/apps"
+     mkdir -p "$icons"
+-- 
+2.50.1 (Apple Git-155)
+

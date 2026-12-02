@@ -1,0 +1,57 @@
+
+Clean Your Mac
+
+Dry Run Mode, Preview only, no deletions
+
+◎ System caches need sudo, run sudo -v && mo clean --dry-run for full preview
+
+⚙ Apple Silicon | Free space: 182.44GB
+⚙ Whitelist: 25 core patterns active
+
+➤ User essentials
+  ○ User app cache · 74 items, 4.49GB dry
+  ○ User app logs · 72 items, 40.6MB dry
+  ◎ Trash · skipped, grant Full Disk Access to your terminal
+
+➤ App caches
+  ○ Crash reporter data · 33 items, 135KB dry
+  ○ Wallpaper aerials temp files · 13 items, 1.78GB dry
+  ○ Geod temp files · 723 items, 111.3MB dry
+  ○ macOS Help system cache · 8 items, 46.6MB dry
+  ○ Maps geo tile cache · 9 items, 73.7MB dry
+  ○ Apple Media Services temp files · 7 items, 9.6MB dry
+  ○ Apple Media Services cache · 7 items, 5.4MB dry
+  ○ Parsecd cache · 14 items, 17.4MB dry
+  ○ Apple Python cache · 5 items, 404.1MB dry
+  ○ Group Containers logs/caches · 35.0MB dry
+
+➤ Browsers
+  ○ Arc cache · 4 items, 33KB dry
+  ○ Arc GR shader cache · 216 items, 7.1MB dry
+  ○ Arc Graphite Dawn cache · 75 items, 13.6MB dry
+  ○ Arc GPU cache · 11 items, 2.2MB dry
+  ○ Arc shader cache · 5 items, 561KB dry
+  ○ Arc GR shader cache · 216 items, 7.1MB dry
+  ○ Arc Dawn cache · 75 items, 13.6MB dry
+  ○ Arc component CRX cache · 19 items, 58.2MB dry
+  ○ Arc extensions CRX cache · 4 items, 6.6MB dry
+  ○ Arc Service Worker, would clean 1.96GB, 0 protected
+  ○ Dia cache · 4 items, 145.3MB dry
+  ◎ Dia Application Support cache · skipped (Dia running)
+
+➤ Cloud & Office
+  ○ Microsoft Word temp files · 15 items, 1.9MB dry
+  ○ Microsoft Excel temp files · 4 items, 1.1MB dry
+
+➤ Developer tools
+  ○ npm cache · would clean
+  ○ npm cache directory · 4 items, 5.94GB dry
+  ○ npm logs · 13 items, 119KB dry
+  ○ npm prebuilds · 2 items, 7.7MB dry
+  ○ Corepack cache · would clean
+  ○ uv cache · would clean
+  ○ Pytest cache · 3 items, 16KB dry
+  ◎ Project caches · skipped 4 slow/incomplete root scans
+  ⊙ Android NDK versions · 2 · 26.3.11579264 besides 27.0.12077973 · ~/Library/Android/sdk/ndk
+  ○ Android Studio cache · 18 items, 232.1MB dry
+  ○ Android SDK cache · 42 items, 3.3MB dry

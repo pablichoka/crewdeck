@@ -1,0 +1,2 @@
+ppid=50591 cmd=sudo -n -v
+ppid=65606 cmd=sudo -n lsof -F pu -p 1

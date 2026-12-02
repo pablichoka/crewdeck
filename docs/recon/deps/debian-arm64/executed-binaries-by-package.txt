@@ -1,0 +1,41 @@
+(no package: Mole itself or the home)	/home/u/.local/bin/mo
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/analyze-go
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/analyze.sh
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/clean.sh
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/history.sh
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/optimize.sh
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/purge.sh
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/status-go
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/status.sh
+(no package: Mole itself or the home)	/home/u/.local/share/mole/bin/uninstall.sh
+(no package: Mole itself or the home)	/usr/bin/cat
+(no package: Mole itself or the home)	/usr/bin/date
+(no package: Mole itself or the home)	/usr/bin/df
+(no package: Mole itself or the home)	/usr/bin/findmnt
+(no package: Mole itself or the home)	/usr/bin/grep
+(no package: Mole itself or the home)	/usr/bin/journalctl
+(no package: Mole itself or the home)	/usr/bin/mktemp
+(no package: Mole itself or the home)	/usr/bin/readlink
+(no package: Mole itself or the home)	/usr/bin/rm
+(no package: Mole itself or the home)	/usr/bin/sed
+(no package: Mole itself or the home)	/usr/bin/sh
+apt	/usr/bin/apt-get
+coreutils	/bin/pwd
+coreutils	/usr/bin/cut
+coreutils	/usr/bin/dirname
+coreutils	/usr/bin/du
+coreutils	/usr/bin/head
+coreutils	/usr/bin/id
+coreutils	/usr/bin/sort
+coreutils	/usr/bin/stat
+coreutils	/usr/bin/timeout
+coreutils	/usr/bin/tr
+dpkg	/usr/bin/dpkg
+dpkg	/usr/bin/dpkg-query
+findutils	/usr/bin/find
+findutils	/usr/bin/xargs
+flatpak	/usr/bin/flatpak
+libc-bin	/usr/bin/getent
+mawk	/usr/bin/awk
+ncurses-bin	/usr/bin/tput
+procps	/usr/bin/pgrep

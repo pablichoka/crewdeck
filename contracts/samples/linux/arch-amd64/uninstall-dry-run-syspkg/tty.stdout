@@ -1,0 +1,9 @@
+
+[1;35m➤[0m XTerm [0;38;5;244mpacman · 1.1MB[0m
+  [0;38;5;244mpacman also removes the dependencies only these use: libxaw libxpm libxmu libxt libsm libutempter libice[0m
+
+
+======================================================================
+[1;34mDry run complete - no changes made[0m
+Would remove: 1 app
+======================================================================

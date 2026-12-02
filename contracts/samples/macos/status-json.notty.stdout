@@ -1,0 +1,210 @@
+{
+  "collected_at": "2026-12-02T09:24:48.757193+01:00",
+  "host": "host.example",
+  "platform": "darwin 26.6.2",
+  "uptime": "9d 21h",
+  "uptime_seconds": 853677,
+  "procs": 592,
+  "hardware": {
+    "model": "",
+    "cpu_model": "",
+    "total_ram": "24.0 GB",
+    "disk_size": "926.4 GB",
+    "os_version": "macOS 26.6.2",
+    "refresh_rate": ""
+  },
+  "health_score": 85,
+  "health_score_msg": "Excellent: Memory Pressure",
+  "cpu": {
+    "usage": 51.37523450699398,
+    "per_core": [
+      39.519411167244115,
+      39.51941115286704,
+      29.639558353867468,
+      29.63955837543309,
+      19.75970557643352,
+      9.87985278821676,
+      79.03882232011115,
+      88.91867511192218,
+      88.91867511192218,
+      88.91867511192218
+    ],
+    "per_core_estimated": false,
+    "load1": 9.17919921875,
+    "load5": 6.49609375,
+    "load15": 5.23486328125,
+    "core_count": 10,
+    "logical_cpu": 10,
+    "p_core_count": 4,
+    "e_core_count": 6
+  },
+  "gpu": [
+    {
+      "name": "No GPU metrics available",
+      "usage": 0,
+      "memory_used": 0,
+      "memory_total": 0,
+      "core_count": 0,
+      "note": "Install nvidia-smi or use platform-specific metrics"
+    }
+  ],
+  "memory": {
+    "used": 20871905280,
+    "total": 25769803776,
+    "available": 4897898496,
+    "used_percent": 80.99365234375,
+    "swap_used": 6605307904,
+    "swap_total": 7516192768,
+    "cached": 3381182464,
+    "pressure": "warn"
+  },
+  "disks": [
+    {
+      "mount": "/",
+      "device": "/dev/disk3s1s1",
+      "used": 760122957496,
+      "total": 994662584320,
+      "used_percent": 76.42018202742162,
+      "fstype": "apfs",
+      "external": false,
+      "smart_status": "verified",
+      "purgeable": 49976676680
+    }
+  ],
+  "trash_size": 0,
+  "trash_approx": false,
+  "disk_io": {
+    "read_rate": 0,
+    "write_rate": 0
+  },
+  "network": [
+    {
+      "name": "en4",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": ""
+    },
+    {
+      "name": "en5",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": ""
+    },
+    {
+      "name": "en0",
+      "rx_rate_mbs": 0,
+      "tx_rate_mbs": 0,
+      "ip": "192.168.68.53"
+    }
+  ],
+  "network_history": {
+    "rx_history": [
+      0
+    ],
+    "tx_history": [
+      0
+    ]
+  },
+  "proxy": {
+    "enabled": true,
+    "type": "TUN",
+    "host": "utun0+"
+  },
+  "batteries": [
+    {
+      "percent": 100,
+      "status": "charged",
+      "time_left": "0:00",
+      "health": "Good",
+      "cycle_count": 102,
+      "capacity": 94
+    }
+  ],
+  "thermal": {
+    "cpu_temp": 0,
+    "gpu_temp": 0,
+    "battery_temp": 30.23,
+    "fan_speed": 0,
+    "fan_count": 0,
+    "system_power": 35.948,
+    "adapter_power": 80,
+    "battery_power": 0
+  },
+  "sensors": null,
+  "bluetooth": [
+    {
+      "name": "No Bluetooth info",
+      "connected": false,
+      "battery": ""
+    }
+  ],
+  "top_processes": [
+    {
+      "pid": 1571,
+      "ppid": 1,
+      "name": "com.apple.Virtualization.VirtualMachine",
+      "command": "com.apple.Virtualization.VirtualMachine",
+      "cpu": 165,
+      "memory": 23,
+      "memory_bytes": 5933514752
+    },
+    {
+      "pid": 25786,
+      "ppid": 25771,
+      "name": "Spotify Helper (Renderer)",
+      "command": "Spotify Helper (Renderer)",
+      "cpu": 126.6,
+      "memory": 1.4,
+      "memory_bytes": 354893824
+    },
+    {
+      "pid": 48350,
+      "ppid": 48328,
+      "name": "Hermes Helper (Renderer)",
+      "command": "Hermes Helper (Renderer)",
+      "cpu": 43.4,
+      "memory": 2.3,
+      "memory_bytes": 591675392
+    },
+    {
+      "pid": 47311,
+      "ppid": 47286,
+      "name": "python3",
+      "command": "python3",
+      "cpu": 29.6,
+      "memory": 1.1,
+      "memory_bytes": 285458432
+    },
+    {
+      "pid": 420,
+      "ppid": 1,
+      "name": "WindowServer",
+      "command": "WindowServer",
+      "cpu": 26.8,
+      "memory": 0.2,
+      "memory_bytes": 49971200
+    }
+  ],
+  "process_collected_at": "2026-12-02T09:24:48.757193+01:00",
+  "process_stale": false,
+  "zombie_count": 2,
+  "zombie_parents": [
+    {
+      "pid": 6215,
+      "name": "logioptionsplus_updater",
+      "count": 1
+    },
+    {
+      "pid": 16601,
+      "name": "tabularis",
+      "count": 1
+    }
+  ],
+  "zombie_parents_complete": true,
+  "process_watch": {
+    "enabled": true,
+    "cpu_threshold": 100,
+    "window": "5m0s"
+  },
+  "process_alerts": []
+}

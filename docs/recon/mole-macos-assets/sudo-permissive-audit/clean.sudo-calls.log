@@ -1,0 +1,57 @@
+ppid=40001 cmd=sudo -n -v
+ppid=40137 cmd=sudo -n true
+ppid=40192 cmd=sudo -n test -d /Library/Caches
+ppid=40196 cmd=sudo -n test -L /Library/Caches
+ppid=40207 cmd=sudo -n true
+ppid=40211 cmd=sudo -n test -d /Library/Logs/DiagnosticReports
+ppid=40215 cmd=sudo -n test -L /Library/Logs/DiagnosticReports
+ppid=40221 cmd=sudo -n true
+ppid=40225 cmd=sudo -n test -d /private/var/log
+ppid=40229 cmd=sudo -n test -L /private/var/log
+ppid=40235 cmd=sudo -n true
+ppid=40239 cmd=sudo -n test -d /Library/Logs/Adobe
+ppid=40243 cmd=sudo -n test -L /Library/Logs/Adobe
+ppid=40249 cmd=sudo -n true
+ppid=40253 cmd=sudo -n test -d /Library/Logs/CreativeCloud
+ppid=40257 cmd=sudo -n test -L /Library/Logs/CreativeCloud
+ppid=40263 cmd=sudo -n true
+ppid=40267 cmd=sudo -n test -d /Library/Logs
+ppid=40271 cmd=sudo -n test -L /Library/Logs
+ppid=40287 cmd=sudo -n test -e /Library/Caches/com.apple.iconservices.store
+ppid=40112 cmd=sudo -n -v
+ppid=40477 cmd=sudo -n find /private/var/folders -maxdepth 5 -type d -name com.apple.idleassetsd -path */T/* -print0
+ppid=40482 cmd=sudo -n true
+ppid=40486 cmd=sudo -n test -d /private/var/db/diagnostics
+ppid=40490 cmd=sudo -n test -L /private/var/db/diagnostics
+ppid=40497 cmd=sudo -n true
+ppid=40501 cmd=sudo -n test -d /private/var/db/DiagnosticPipeline
+ppid=40505 cmd=sudo -n test -L /private/var/db/DiagnosticPipeline
+ppid=40511 cmd=sudo -n true
+ppid=40515 cmd=sudo -n test -d /private/var/db/powerlog
+ppid=40519 cmd=sudo -n test -L /private/var/db/powerlog
+ppid=40525 cmd=sudo -n /usr/bin/stat -f%z /private/var/db/powerlog/Library/PerfPowerTelemetry/BackgroundProcessing/CurrentBackgroundProcessingDB.BGSQL
+ppid=40532 cmd=sudo -n find /private/var/db/reportmemoryexception/MemoryLimitViolations -maxdepth 5 -type f -mtime +30 -exec /usr/bin/stat -f %z {} +
+ppid=40536 cmd=sudo -n true
+ppid=40540 cmd=sudo -n test -d /private/var/db/reportmemoryexception/MemoryLimitViolations
+ppid=40547 cmd=sudo -n test -L /private/var/db/reportmemoryexception/MemoryLimitViolations
+ppid=40112 cmd=sudo -n -v
+ppid=41861 cmd=sudo -n lsof -F pu -p 1
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
+ppid=82436 cmd=sudo -n true
+ppid=82443 cmd=sudo -n find /Library/LaunchDaemons -maxdepth 1 -name *.plist -print0
+ppid=82449 cmd=sudo -n find /Library/LaunchAgents -maxdepth 1 -name *.plist -print0
+ppid=82455 cmd=sudo -n find /Library/PrivilegedHelperTools -maxdepth 1 -type f -print0
+ppid=40112 cmd=sudo -n -v
+ppid=40112 cmd=sudo -n -v
