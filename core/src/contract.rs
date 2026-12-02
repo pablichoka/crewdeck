@@ -293,10 +293,11 @@ pub struct LargeFile {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct ActionReport {
-    pub mode: Mode,
-    pub needs_privileges: bool,
-    pub items: Vec<ActionItem>,
-    pub total_bytes: Option<u64>,
+    // Privados: `needs_privileges` sale de `items` (`new`) y no puede quedar incoherente.
+    mode: Mode,
+    needs_privileges: bool,
+    items: Vec<ActionItem>,
+    total_bytes: Option<u64>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -312,10 +313,11 @@ pub struct ActionItem {
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct SoftwareReport {
-    pub mode: Mode,
-    pub needs_privileges: bool,
-    pub items: Vec<SoftwareItem>,
-    pub total_bytes: Option<u64>,
+    // Privados por lo mismo que en `ActionReport`.
+    mode: Mode,
+    needs_privileges: bool,
+    items: Vec<SoftwareItem>,
+    total_bytes: Option<u64>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -363,6 +365,22 @@ impl ActionReport {
         }
     }
 
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    pub fn needs_privileges(&self) -> bool {
+        self.needs_privileges
+    }
+
+    pub fn items(&self) -> &[ActionItem] {
+        &self.items
+    }
+
+    pub fn total_bytes(&self) -> Option<u64> {
+        self.total_bytes
+    }
+
     pub fn exit_code(&self) -> i32 {
         privileges_exit_code(self.mode, self.items.iter().map(|i| (i.status, &i.detail)))
     }
@@ -377,6 +395,22 @@ impl SoftwareReport {
             items,
             total_bytes,
         }
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.mode
+    }
+
+    pub fn needs_privileges(&self) -> bool {
+        self.needs_privileges
+    }
+
+    pub fn items(&self) -> &[SoftwareItem] {
+        &self.items
+    }
+
+    pub fn total_bytes(&self) -> Option<u64> {
+        self.total_bytes
     }
 
     pub fn exit_code(&self) -> i32 {

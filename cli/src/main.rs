@@ -464,11 +464,29 @@ mod tests {
         v["error"]["kind"].as_str().unwrap().to_string()
     }
 
+    /// `--config` con un `mole_path` que no existe: sin Mole, sin depender de lo que haya
+    /// instalado en la máquina que corre los tests.
+    fn go_without_mole(args: &[&str]) -> (i32, String, String) {
+        let dir = std::env::temp_dir().join(format!("crewdeck-cli-nomole-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("config.toml");
+        std::fs::write(&file, "mole_path = \"/nonexistent/mo\"\n").unwrap();
+        let mut argv = vec!["crewdeck", "--config", file.to_str().unwrap()];
+        argv.extend_from_slice(args);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let code = run(argv, 1000, &mut out, &mut err);
+        (
+            code,
+            String::from_utf8(out).unwrap(),
+            String::from_utf8(err).unwrap(),
+        )
+    }
+
     #[test]
-    fn status_json_is_unsupported_on_platform() {
-        let (code, out, _) = go(1000, &["status", "--json"]);
-        assert_eq!(code, 4);
-        assert_eq!(error_kind(&out), "unsupported_on_platform");
+    fn status_json_without_mole_is_backend_unavailable() {
+        let (code, out, _) = go_without_mole(&["status", "--json"]);
+        assert_eq!(code, 5);
+        assert_eq!(error_kind(&out), "backend_unavailable");
     }
 
     #[test]
@@ -500,8 +518,8 @@ mod tests {
 
     #[test]
     fn human_mode_error_goes_to_stderr() {
-        let (code, out, err) = go(1000, &["status"]);
-        assert_eq!((code, out.as_str()), (4, ""));
+        let (code, out, err) = go_without_mole(&["status"]);
+        assert_eq!((code, out.as_str()), (5, ""));
         assert!(err.starts_with("crewdeck: "));
     }
 

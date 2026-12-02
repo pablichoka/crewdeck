@@ -239,9 +239,9 @@ fn report(mode: Mode, items: &[(ItemStatus, Option<&str>)]) -> ActionReport {
 fn report_needs_privileges_is_derived_from_items() {
     let blocked = (ItemStatus::Skipped, Some("needs_privileges"));
     let done = (ItemStatus::Done, None);
-    assert!(report(Mode::Applied, &[done, blocked]).needs_privileges);
-    assert!(!report(Mode::Applied, &[done]).needs_privileges);
-    assert!(!report(Mode::Preview, &[]).needs_privileges);
+    assert!(report(Mode::Applied, &[done, blocked]).needs_privileges());
+    assert!(!report(Mode::Applied, &[done]).needs_privileges());
+    assert!(!report(Mode::Preview, &[]).needs_privileges());
 
     let item = |needs_privileges| SoftwareItem {
         id: "app:x".into(),
@@ -253,7 +253,7 @@ fn report_needs_privileges_is_derived_from_items() {
         status: ItemStatus::Pending,
         detail: None,
     };
-    let sw = |items| SoftwareReport::new(Mode::Preview, items, None).needs_privileges;
+    let sw = |items| SoftwareReport::new(Mode::Preview, items, None).needs_privileges();
     assert!(sw(vec![item(None), item(Some(true))]));
     assert!(!sw(vec![item(None), item(Some(false))]));
     assert!(!sw(vec![]));

@@ -2,6 +2,7 @@
 
 pub mod mole;
 pub mod mole_map;
+pub mod nosudo;
 
 use crate::config::Config;
 use crate::contract::*;
