@@ -290,6 +290,26 @@ fn report_needs_privileges_is_derived_from_items() {
 }
 
 #[test]
+fn deserializing_a_report_with_incoherent_needs_privileges_fails() {
+    let blocked = (ItemStatus::Skipped, Some("needs_privileges"));
+    let r = report(Mode::Applied, &[blocked]);
+    let json = serde_json::to_value(&r).unwrap();
+    assert_eq!(
+        serde_json::from_value::<ActionReport>(json.clone()).unwrap(),
+        r
+    );
+    let mut bad = json;
+    bad["needs_privileges"] = false.into();
+    let e = serde_json::from_value::<ActionReport>(bad).unwrap_err();
+    assert!(e.to_string().contains("needs_privileges"), "{e}");
+
+    let sw = SoftwareReport::new(Mode::Preview, vec![], None);
+    let mut bad = serde_json::to_value(&sw).unwrap();
+    bad["needs_privileges"] = true.into();
+    assert!(serde_json::from_value::<SoftwareReport>(bad).is_err());
+}
+
+#[test]
 fn exit_3_only_when_nothing_could_be_done_for_privileges() {
     let blocked = (ItemStatus::Skipped, Some("needs_privileges"));
     let done = (ItemStatus::Done, None);

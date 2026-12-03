@@ -258,7 +258,10 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             }
             let b = backend::current(&cfg)?;
             if !json {
-                return b.interactive(Cmd::Software, *apply, None);
+                if *apply {
+                    return backend::human_software_apply(b.as_ref(), ids, out);
+                }
+                return b.interactive(Cmd::Software, false, None);
             }
             let r = b.software(*apply, ids)?;
             let code = r.exit_code();

@@ -34,3 +34,22 @@ pub trait Backend {
 pub fn current(cfg: &Config) -> Result<Box<dyn Backend>, Error> {
     Ok(Box::new(mole::MoleBackend::new(cfg)?))
 }
+
+/// `crewdeck software --apply <ids>` sin `--json`: el borrado con ids no abre la TUI de `mo`
+/// (que ignoraría los ids). Usa el mismo camino que `--json` —en macOS, `unsupported_on_platform`—
+/// y escribe una línea por id. Devuelve el código de salida.
+pub fn human_software_apply(
+    b: &dyn Backend,
+    ids: &[String],
+    out: &mut dyn std::io::Write,
+) -> Result<i32, Error> {
+    let r = b.software(true, ids)?;
+    for i in r.items() {
+        let status = serde_json::to_value(i.status)
+            .ok()
+            .and_then(|v| v.as_str().map(String::from))
+            .unwrap_or_default();
+        writeln!(out, "{}\t{status}", i.id).map_err(|e| Error::Internal(e.to_string()))?;
+    }
+    Ok(r.exit_code())
+}

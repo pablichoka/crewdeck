@@ -292,12 +292,38 @@ pub struct LargeFile {
 // clean | optimize (emisor JSON del fork: D-05, fase B) y software
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(try_from = "ActionReportRaw")]
 pub struct ActionReport {
     // Privados: `needs_privileges` sale de `items` (`new`) y no puede quedar incoherente.
     mode: Mode,
     needs_privileges: bool,
     items: Vec<ActionItem>,
     total_bytes: Option<u64>,
+}
+
+/// Forma de cable de `ActionReport`; `TryFrom` rechaza un `needs_privileges` que no sale de `items`.
+#[derive(Deserialize)]
+struct ActionReportRaw {
+    mode: Mode,
+    needs_privileges: bool,
+    items: Vec<ActionItem>,
+    total_bytes: Option<u64>,
+}
+
+impl TryFrom<ActionReportRaw> for ActionReport {
+    type Error = String;
+
+    fn try_from(r: ActionReportRaw) -> Result<Self, String> {
+        let report = ActionReport::new(r.mode, r.items, r.total_bytes);
+        if report.needs_privileges == r.needs_privileges {
+            Ok(report)
+        } else {
+            Err(format!(
+                "needs_privileges = {} no coincide con `items`",
+                r.needs_privileges
+            ))
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
@@ -312,12 +338,37 @@ pub struct ActionItem {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+#[serde(try_from = "SoftwareReportRaw")]
 pub struct SoftwareReport {
     // Privados por lo mismo que en `ActionReport`.
     mode: Mode,
     needs_privileges: bool,
     items: Vec<SoftwareItem>,
     total_bytes: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct SoftwareReportRaw {
+    mode: Mode,
+    needs_privileges: bool,
+    items: Vec<SoftwareItem>,
+    total_bytes: Option<u64>,
+}
+
+impl TryFrom<SoftwareReportRaw> for SoftwareReport {
+    type Error = String;
+
+    fn try_from(r: SoftwareReportRaw) -> Result<Self, String> {
+        let report = SoftwareReport::new(r.mode, r.items, r.total_bytes);
+        if report.needs_privileges == r.needs_privileges {
+            Ok(report)
+        } else {
+            Err(format!(
+                "needs_privileges = {} no coincide con `items`",
+                r.needs_privileges
+            ))
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]

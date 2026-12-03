@@ -3,7 +3,7 @@
 //! red; el árbol real de Mole se prueba aparte (bloque no root de la sección 4 del plan).
 
 use crewdeck_core::backend::mole::{self, MoSource, MoleBackend};
-use crewdeck_core::backend::{nosudo, Backend, Cmd};
+use crewdeck_core::backend::{human_software_apply, nosudo, Backend, Cmd};
 use crewdeck_core::contract::*;
 use crewdeck_core::error::Error;
 use std::ffi::OsString;
@@ -564,6 +564,52 @@ fn software_apply_does_not_exist_on_macos_and_never_runs_mo() {
     assert_eq!(log(&t.0), "", "no debe ejecutar mo");
     // La vista previa sí funciona en macOS.
     assert_eq!(b.software(false, &[]).unwrap().items().len(), 2);
+}
+
+#[test]
+fn human_software_apply_is_unsupported_on_macos_and_never_runs_mo() {
+    let t = Tmp::new("sw-human-mac");
+    let b = backend(&t, &[case("uninstall --list", LIST)]).with_os(Some(Os::Macos));
+    let mut out = Vec::new();
+    let r = human_software_apply(&b, &["app:xterm".to_string()], &mut out);
+    let (kind, _) = kind_of(r);
+    assert_eq!(kind, "unsupported_on_platform");
+    assert_eq!(log(&t.0), "", "no debe abrir la TUI ni ejecutar mo");
+}
+
+#[test]
+fn human_software_apply_on_linux_respects_the_ids_and_does_not_open_the_tui() {
+    let t = Tmp::new("sw-human-linux");
+    let summary = "Uninstall complete\nRemoved: XTerm\n";
+    let b = backend(
+        &t,
+        &[
+            case("uninstall --list", LIST),
+            case("uninstall --yes xterm", summary),
+        ],
+    )
+    .with_os(Some(Os::Linux));
+    let mut out = Vec::new();
+    let code = human_software_apply(&b, &["app:xterm".to_string()], &mut out).unwrap();
+    assert_eq!(code, 0);
+    let text = String::from_utf8(out).unwrap();
+    assert!(
+        text.contains("app:xterm") && text.contains("done"),
+        "{text}"
+    );
+    let l = log(&t.0);
+    assert!(l.contains("ARGS: [uninstall] [--yes] [xterm]"), "{l}");
+    assert!(
+        !l.contains("ARGS: [uninstall]\n"),
+        "no debe abrir la TUI: {l}"
+    );
+    // Un id desconocido no llega a Mole.
+    let (kind, _) = kind_of(human_software_apply(
+        &b,
+        &["app:nope".to_string()],
+        &mut Vec::new(),
+    ));
+    assert_eq!(kind, "usage");
 }
 
 #[test]
