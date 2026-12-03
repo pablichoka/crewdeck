@@ -20,7 +20,7 @@ macOS: `core/macos/` con `…-macos-aarch64.*` (el Mac es arm64; `x86_64` solo s
 
 Archivo `.tar.gz`: una carpeta raíz `mole-<ver>-<os>-<arch>/`; solo ficheros regulares y directorios (sin enlaces, dispositivos ni rutas absolutas o con `..`), permisos `644` o `755`, dueño `0:0` numérico. Contenido Linux: lo que empaqueta `build-release.sh` (H-20). Contenido macOS: el árbol mínimo que fije R1 (H-37). En los dos, además, `LICENSE` de Mole y `CREWDECK-NOTICE.md` (12.7).
 
-Carpeta `dist/` completa (la que usa `install.sh --from`): `install.sh` (copia), `crewdeck-<crdver>-<os>-<arch>.tar.gz` (binario `crewdeck` + `LICENSE` de Crewdeck), `SHA256SUMS` de esos binarios, y `core/linux/` + `core/macos/`.
+Carpeta `dist/` completa (la que usa `install.sh --from`): `install.sh` (copia), `crewdeck-<crdver>-<os>-<arch>.tar.gz` (binario `crewdeck` + `NOTICE`; el repo aún no tiene `LICENSE`, A decidir), `SHA256SUMS` de esos binarios, y `core/linux/` + `core/macos/`.
 
 ### 12.3 `manifest.json`
 
@@ -82,3 +82,5 @@ Orden de origen (P-17): `--from` > `core_source` de `config.toml` > origen por d
 | `github:<dueño>/<repo>` | `github:<usuario>/crewdeck` | `GET <api>/repos/<dueño>/<repo>/releases?per_page=30`; elige la release no borrador con tag `core-<os>-<ver>` más nueva (o la de `--version`); baja sus assets por `GET <api>/repos/…/releases/assets/<id>` con `Accept: application/octet-stream` (H-38). `<api>` = `https://api.github.com` o `CREWDECK_GITHUB_API` |
 
 Orden de versiones: versión de Mole (semver), luego sin tag después de con tag, luego `build_rev`, luego `built_at`. `update` sin `--version` instala la más nueva si es distinta de la instalada; si la del origen es **más antigua**, se niega salvo `--version <ver>` explícito (para volver atrás está `rollback`).
+
+**Excepción a la regla 5 (`core status`, `doctor --online`):** para no pasar de 2 peticiones (límite de 60/h de la API de GitHub sin token, H-38), la versión «más nueva» se lee de `index.json` y del manifiesto **sin** contrastarlos con `SHA256SUMS` ni con la firma. Es un dato **no verificado** y solo informativo (`available`); nada se instala ni se ejecuta con él, y `core update` lo vuelve a leer y a verificar entero (12.6).
