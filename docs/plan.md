@@ -443,6 +443,15 @@ Se detalla al cerrar A (depende de D-05, D-12, las muestras y el contrato). Resu
 
 Igual que la v1: bloqueada por la sección de interfaz, A-02, D-05, D-06, D-08 y D-09 (D-01 cerrada por U-05). Solo macOS.
 
+**Pantalla «Agentes (MCP)» (M2).** Ruta nueva `agentes` en `app-mac/` (naranja `#FF6A00`, ⌘6, entre los ayudantes y Diagnóstico en la barra lateral, con su monigote pixel `agentes.txt` como los cinco de C9). Sin servidor en segundo plano: la app solo lanza `crewdeck mcp` cuando se pulsa «Probar conexión».
+- **Servidor:** ruta absoluta del `crewdeck` que usa la app (`Helpers/crewdeck` del bundle o `~/.local/bin/crewdeck`, mismo `Locator` que el resto) o el aviso de binario ausente con las rutas miradas. Contrato MCP: la app espera `mcp_schema_version` 1 y muestra el que informa el servidor tras la prueba.
+- **Conectar:** bloques para Claude Desktop (JSON), Claude Code (`claude mcp add crewdeck -- <ruta> mcp`) y Hermes (YAML), con la ruta absoluta correcta (entrecomillada si lleva espacios) y botón Copiar con confirmación «Copiado ✓».
+- **Permisos:** interruptor «Permitir que los agentes apliquen limpiezas» (`[mcp] allow_apply`), apagado por defecto. Activarlo muestra primero una confirmación con el riesgo (`APLICAR` no frena a un agente malicioso); desactivarlo es inmediato. Solo se edita esa clave de `~/.config/crewdeck/config.toml`: el resto del fichero (tokens incluidos) se conserva byte a byte y se escribe de forma atómica (temporal + `rename`, mismos permisos). Si `mcp` está definido de una forma que no se puede editar sin duplicar claves (`mcp.allow_apply = …`, tabla en línea), la app no escribe y lo dice.
+- **Registro:** las últimas 8 entradas de `~/.local/share/crewdeck/mcp-audit.log`, solo lectura.
+- **Probar conexión:** `crewdeck mcp` como proceso hijo, `initialize` + `tools/list` (10 s de margen) y lista de herramientas con su marca de solo lectura o destructiva; no llama a ninguna. Un `crewdeck` anterior al servidor se explica en claro.
+- **Pruebas:** Kit (`McpTests`: bloques, edición de `config.toml`, registro, sonda contra servidores falsos de shell) y UI (`AgentesTests`, con `StubMcpProbe`, carpeta temporal y ejecutable falso); nunca el `crewdeck` real. Capturas: `CrewdeckSnapshots --out <dir> --agentes`.
+- **No hecho en v1:** entrada en Diagnóstico (el `doctor` no conoce MCP; se accede por la barra lateral o ⌘6), aviso en la app de que el servidor de un agente ya conectado está obsoleto tras cambiar `allow_apply`, y comprobar versión mínima del servidor distinta de `mcp_schema_version`.
+
 ---
 
 ## 7. Recorte del fork Linux para un mini PC o servidor (D-12, la marca el usuario)

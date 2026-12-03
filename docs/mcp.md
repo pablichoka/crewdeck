@@ -151,6 +151,13 @@ Las claves desconocidas dentro de `[mcp]` son un error de configuración (`usage
 
 ## Activar `allow_apply`
 
+**Desde la app:** en la pantalla «Agentes» (⌘6), el interruptor «Permitir que los agentes apliquen limpiezas» escribe esta
+clave por ti, tras una confirmación. Solo cambia `[mcp] allow_apply` y conserva el resto del `config.toml`. Esa pantalla
+también trae los bloques de conexión listos para copiar, el registro de auditoría reciente y «Probar conexión» (lanza
+`crewdeck mcp`, pide `initialize` y `tools/list` y lo cierra; no ejecuta herramientas).
+
+**A mano:**
+
 1. En `~/.config/crewdeck/config.toml` añade `[mcp]` con `allow_apply = true` y reinicia el servidor (el agente vuelve a
    lanzarlo; la lista de herramientas se calcula al arrancar).
 2. El flujo que debe seguir el agente (se lo dicen la descripción de las herramientas y las `instructions` del servidor):
