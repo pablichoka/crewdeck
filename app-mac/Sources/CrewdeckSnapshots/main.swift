@@ -201,8 +201,97 @@ func actionSnapshots() async throws {
 }
 #endif
 
+#if DEBUG
+/// Runner que se queda leyendo `software`: para dibujar el estado de carga.
+struct HangingSoftwareRunner: CrewdeckRunning {
+    func run<T: Decodable & Sendable>(_ command: Command, as type: T.Type) async throws -> Outcome<T> {
+        try await Task.sleep(for: .seconds(3600))
+        throw CancellationError()
+    }
+
+    func cancel(_ command: Command) async {}
+}
+
+/// Captura de una vista dentro de una `NSWindow` real: a diferencia de `ImageRenderer` pinta `ScrollView` y
+/// `TextField` de AppKit, como la app (la captura de la ventana de `Crewdeck.app` exige teclear ⌘4).
+@MainActor
+func renderWindow<V: View>(_ view: V, size: CGSize, to name: String) async throws {
+    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: .darkAqua)
+    window.contentView = host
+    window.orderFrontRegardless()
+    try await Task.sleep(for: .milliseconds(700))
+    host.layoutSubtreeIfNeeded()
+    guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds),
+        let png = { host.cacheDisplay(in: host.bounds, to: rep); return rep.representation(using: .png, properties: [:]) }()
+    else { throw CocoaError(.fileWriteUnknown) }
+    let url = out.appendingPathComponent(name)
+    try png.write(to: url)
+    window.orderOut(nil)
+    print("\(url.path) (ventana) \(rep.pixelsWide) x \(rep.pixelsHigh)")
+}
+
+/// C8: cada estado de la pantalla Mayordomo con las muestras reales anonimizadas, en `ImageRenderer`
+/// (`mayordomo-<estado>.png`) y en ventana real (`mayordomo-<estado>-ventana.png`).
+@MainActor
+func mayordomoSnapshots() async throws {
+    let size = CGSize(width: 1200, height: 780)
+    func model(_ sample: String?) -> MayordomoModel {
+        MayordomoModel(runner: FixtureRunner(platform: platform, overrides: sample.map { [.software: $0] } ?? [:]))
+    }
+    func shots(_ state: String, _ m: MayordomoModel) async throws {
+        m.staticRender = true
+        SnapshotMode.isActive = true
+        try render(screenFrame(.mayordomo, MayordomoScreen(model: m)), size: size, to: "mayordomo-\(state).png")
+        m.staticRender = false
+        SnapshotMode.isActive = false
+        try await renderWindow(screenFrame(.mayordomo, MayordomoScreen(model: m)), size: size, to: "mayordomo-\(state)-ventana.png")
+    }
+    let loading = MayordomoModel(runner: HangingSoftwareRunner())
+    let load = Task { await loading.refresh() }
+    while loading.phase != .loading { try await Task.sleep(for: .milliseconds(20)) }
+    try await shots("carga", loading)
+    load.cancel()
+    for (state, sample) in [
+        ("normal", "software-real"), ("larga", "software-long"), ("vacio", "manual-software-empty"),
+        ("error-unsupported", "error-unsupported"), ("error-privilegios", "manual-error-needs-privileges"),
+        ("casos-limite", "software-edge"),
+    ] {
+        let m = model(sample)
+        await m.refresh()
+        try await shots(state, m)
+    }
+    let hover = model("software-real")
+    await hover.refresh()
+    hover.forcedHoverID = hover.visible.dropFirst(2).first?.id
+    try await shots("hover", hover)
+    let first = model("software-real")
+    await first.refresh()
+    first.forcedHoverID = first.visible.first?.id
+    try await shots("hover-primera", first)
+    let none = model("software-real")
+    await none.refresh()
+    none.query = "zzz"
+    try await shots("sin-resultados", none)
+    let named = model("software-long")
+    await named.refresh()
+    named.sort = .name
+    named.query = "extraordinariamente"
+    try await shots("nombre-largo", named)
+}
+#endif
+
 @MainActor
 func snapshots() async throws {
+    if CommandLine.arguments.contains("--mayordomo") {
+#if DEBUG
+        try await mayordomoSnapshots()
+        exit(0)
+#else
+        exit(2)
+#endif
+    }
     if let icon = argument("--icon") {
         // 1024 × 1024 a escala 1: es el PNG del que sale el `.icns` (3.2).
         try render(AppIconView(), size: CGSize(width: 1024, height: 1024), scale: 1, to: URL(fileURLWithPath: icon).lastPathComponent)
