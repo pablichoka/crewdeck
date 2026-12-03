@@ -17,6 +17,8 @@ public final class MayordomoModel {
     public private(set) var loadedAt: Date?
     public var sort: Sort = .size
     public var query = ""
+    /// «Abrir el desinstalador en Terminal…» (I-08).
+    public var terminal = TerminalAction()
     /// Solo para las capturas: `id` de la fila cuya burbuja se muestra sin ratón.
     public var forcedHoverID: String?
     /// Solo para las capturas: `ImageRenderer` no dibuja `ScrollView` ni `TextField`.

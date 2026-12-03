@@ -38,6 +38,8 @@ public final class CartografoModel {
     /// Carpeta del botón «Analizar mi carpeta personal».
     public var homeDirectory = NSHomeDirectory()
     public var finder: any FinderRevealing = WorkspaceFinder()
+    /// «Mover a la Papelera…» (I-07); la hoja y las filas movidas.
+    public var trash = TrashAction()
 
     public private(set) var currentPath: String?
     public private(set) var phase: Phase = .idle

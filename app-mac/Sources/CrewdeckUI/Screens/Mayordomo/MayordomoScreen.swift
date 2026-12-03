@@ -22,6 +22,7 @@ public struct MayordomoScreen: View {
             }
             if let error = model.error { ErrorBanner(error, onRetry: { Task { await model.refresh() } }) }
             if let notice = model.notice { ErrorBanner(notice) }
+            MayordomoTerminalBar(action: model.terminal, accent: accent)
             if model.phase == .loading && model.report == nil {
                 TickingProgressPanel(title: "Leyendo las apps instaladas", start: Date(), accent: accent)
             }

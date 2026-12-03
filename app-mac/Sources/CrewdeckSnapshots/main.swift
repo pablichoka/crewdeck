@@ -88,6 +88,111 @@ func onboardingSnapshots() async throws {
     try render(OnboardingSheet(model: installed), size: size, to: "onboarding-3-mole-instalado.png")
 }
 
+/// Runner que se queda esperando en `--apply`: para dibujar el panel de progreso (nunca termina; el proceso sale al acabar).
+struct HangingApplyRunner: CrewdeckRunning {
+    let inner: any CrewdeckRunning
+
+    func run<T: Decodable & Sendable>(_ command: Command, as type: T.Type) async throws -> Outcome<T> {
+        if command.isDestructive { try await Task.sleep(for: .seconds(3600)) }
+        return try await inner.run(command, as: type)
+    }
+
+    func cancel(_ command: Command) async {}
+}
+
+/// Frame de una pantalla suelta (barra lateral + pantalla), como en `ShellFrame` pero con el modelo que se le dé.
+@MainActor
+func screenFrame<V: View>(_ route: Route, _ screen: V) -> some View {
+    HStack(spacing: 0) {
+        Sidebar(selection: .constant(route))
+        Rectangle().fill(Theme.border).frame(width: 1)
+        screen
+    }
+    .background(Theme.background)
+    .preferredColorScheme(.dark)
+}
+
+/// Pantalla con una hoja de confirmación encima (`ImageRenderer` no dibuja `.sheet`): fondo atenuado y la hoja centrada.
+@MainActor
+func withSheet<V: View>(_ screen: V, _ summary: ConfirmSummary, accent: Color) -> some View {
+    ZStack {
+        screen
+        Color.black.opacity(0.55)
+        ConfirmSheet(summary: summary, accent: accent, onConfirm: {}, onCancel: {})
+    }
+}
+
+/// Estados de R12: Barrendero, Mecánico, Papelera del Cartógrafo y Terminal del Mayordomo, con el `crewdeck`
+/// falso `destructive.sh` y fakes. Nada real.
+@MainActor
+func actionSnapshots() async throws {
+    let size = CGSize(width: 1200, height: 780)
+    func stub(_ exit: Int) -> StubRunner { StubRunner.stub("destructive", environment: ["STUB_APPLY_EXIT": "\(exit)"]) }
+
+    // Barrendero: vista previa → hoja → informe (0) y código 3. El estado inicial es `barrendero.png`.
+    let cleaner = BarrenderoModel(runner: stub(0), lock: DestructiveLock())
+    await cleaner.refresh()
+    try render(screenFrame(.barrendero, BarrenderoScreen(model: cleaner)), size: size, to: "barrendero-vista-previa.png")
+    cleaner.flow.requestApply()
+    if let summary = cleaner.flow.summary {
+        try render(withSheet(screenFrame(.barrendero, BarrenderoScreen(model: cleaner)), summary, accent: Route.barrendero.accent), size: size, to: "barrendero-hoja.png")
+    }
+    await cleaner.flow.confirmApply()
+    try render(screenFrame(.barrendero, BarrenderoScreen(model: cleaner)), size: size, to: "barrendero-informe.png")
+    let blocked = BarrenderoModel(runner: stub(3), lock: DestructiveLock())
+    await blocked.refresh()
+    blocked.flow.requestApply()
+    await blocked.flow.confirmApply()
+    try render(screenFrame(.barrendero, BarrenderoScreen(model: blocked)), size: size, to: "barrendero-codigo-3.png")
+    let failed = BarrenderoModel(runner: stub(1), lock: DestructiveLock())
+    await failed.refresh()
+    failed.flow.requestApply()
+    await failed.flow.confirmApply()
+    try render(screenFrame(.barrendero, BarrenderoScreen(model: failed)), size: size, to: "barrendero-error-1.png")
+
+    // Mecánico: vista previa agrupada (muestra real), hoja y resultado.
+    let mechanic = MecanicoModel(runner: stub(0), lock: DestructiveLock())
+    await mechanic.refresh()
+    let tall = CGSize(width: 1200, height: 1500)
+    try render(screenFrame(.mecanico, MecanicoScreen(model: mechanic)), size: tall, to: "mecanico-vista-previa.png")
+    mechanic.flow.requestApply()
+    if let summary = mechanic.flow.summary {
+        try render(withSheet(screenFrame(.mecanico, MecanicoScreen(model: mechanic)), summary, accent: Route.mecanico.accent), size: size, to: "mecanico-hoja.png")
+    }
+    await mechanic.flow.confirmApply()
+    try render(screenFrame(.mecanico, MecanicoScreen(model: mechanic)), size: size, to: "mecanico-resultado.png")
+
+    // Papelera del Cartógrafo: selección de la muestra real y Trasher falso (no se ejecuta).
+    let map = CartografoModel(runner: FixtureRunner(platform: platform))
+    map.homeDirectory = "/Users/user"
+    map.staticRender = true
+    await map.open("/Users/user/Downloads")
+    if let entries = map.current?.data.entries, entries.count > 6 {
+        map.toggle(entries[5].path)
+        map.toggle(entries[6].path)
+        map.trash = TrashAction(home: "/Users/user", lock: DestructiveLock())
+        map.requestTrash()
+        if let summary = map.trash.pending?.summary {
+            try render(withSheet(screenFrame(.cartografo, CartografoScreen(model: map)), summary, accent: Route.cartografo.accent), size: CGSize(width: 1200, height: 960), to: "cartografo-papelera-hoja.png")
+        }
+    }
+
+    // Mayordomo con el botón de Terminal (lista ya cargada, sin `ScrollView`).
+    let butler = MayordomoModel(runner: FixtureRunner(platform: platform))
+    butler.staticRender = true
+    await butler.refresh()
+    try render(screenFrame(.mayordomo, MayordomoScreen(model: butler)), size: size, to: "mayordomo-terminal.png")
+
+    // Progreso de `--apply`: sin «Cancelar». Va el último: la tarea de `--apply` no termina.
+    let sweeping = BarrenderoModel(runner: HangingApplyRunner(inner: stub(0)), lock: DestructiveLock())
+    await sweeping.refresh()
+    sweeping.flow.requestApply()
+    let applying = Task { await sweeping.flow.confirmApply() }
+    while sweeping.flow.phase != .applying { try await Task.sleep(for: .milliseconds(20)) }
+    try render(screenFrame(.barrendero, BarrenderoScreen(model: sweeping)), size: size, to: "barrendero-progreso.png")
+    applying.cancel()
+}
+
 @MainActor
 func snapshots() async throws {
     if let icon = argument("--icon") {
@@ -126,6 +231,7 @@ func snapshots() async throws {
     }
     try render(gallery(), size: CGSize(width: 900, height: 640), to: "componentes.png")
     try await onboardingSnapshots()
+    try await actionSnapshots()
     try render(AppIconView(), size: CGSize(width: 1024, height: 1024), scale: 0.5, to: "icono.png")
 }
 

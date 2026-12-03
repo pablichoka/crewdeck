@@ -24,6 +24,11 @@ public final class ScreenModels {
         onboarding = OnboardingModel(runner: runner)
     }
 
+    /// Las tarjetas de Inicio abren la pantalla del ayudante.
+    public func bindNavigation(_ navigate: @escaping @MainActor (Route) -> Void) {
+        home.onNavigate = navigate
+    }
+
     /// ⌘R: repite la lectura de la pantalla actual.
     public func refresh(_ route: Route) async {
         switch route {
@@ -147,6 +152,10 @@ public struct AppShell: View {
         .background(Theme.background)
         .preferredColorScheme(.dark)
         .tint(route.accent)
+        .onAppear {
+            let selection = $route
+            models.bindNavigation { selection.wrappedValue = $0 }
+        }
         .overlay {
             // ⌘R repite la lectura de la pantalla actual.
             Button("Actualizar") { Task { await models.refresh(route) } }

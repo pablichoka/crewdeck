@@ -1,0 +1,99 @@
+import CrewdeckKit
+import SwiftUI
+
+/// Hoja de confirmación de acciones destructivas (3.9), genérica: título, filas con tamaño, total,
+/// lo omitido por privilegios, antigüedad de la vista previa, aviso y botones.
+/// «Cancelar» es el botón por defecto (Intro, Esc y foco inicial); la acción va en color peligro y
+/// nunca es la por defecto, así que Intro no la dispara.
+public struct ConfirmSheet: View {
+    /// Quién responde a Intro: siempre «Cancelar».
+    public static let defaultsToCancel = true
+    public static let width: CGFloat = 520
+
+    let summary: ConfirmSummary
+    let accent: Color
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+
+    private enum Field { case cancel }
+    @FocusState private var focus: Field?
+
+    public init(summary: ConfirmSummary, accent: Color, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
+        self.summary = summary
+        self.accent = accent
+        self.onConfirm = onConfirm
+        self.onCancel = onCancel
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(summary.title)
+                .font(Typography.ui(20, semibold: true))
+                .foregroundStyle(Theme.text)
+            if let age = summary.age {
+                Text(age).font(Typography.secondary).foregroundStyle(Theme.muted)
+            }
+            list(summary.rows)
+            if let total = summary.total {
+                HStack {
+                    Text("Total").font(Typography.secondary).foregroundStyle(Theme.muted)
+                    Spacer()
+                    Text(total).font(Typography.mono(14, semibold: true)).foregroundStyle(Theme.text)
+                }
+            }
+            if let heading = summary.skippedHeading, !summary.skipped.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(heading).font(Typography.ui(13, semibold: true)).foregroundStyle(Theme.warning)
+                    list(summary.skipped, locked: true)
+                }
+            }
+            Text(summary.warning)
+                .font(Typography.secondary)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                Spacer()
+                Button("Cancelar", action: onCancel)
+                    .buttonStyle(CrewButtonStyle(accent: accent))
+                    .keyboardShortcut(.defaultAction)
+                    .focused($focus, equals: .cancel)
+                Button(summary.confirmLabel, action: onConfirm)
+                    .buttonStyle(CrewButtonStyle(accent: Theme.danger, destructive: true))
+            }
+        }
+        .padding(24)
+        .frame(width: Self.width)
+        .background(Theme.surface)
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .defaultFocus($focus, .cancel)
+        .onExitCommand(perform: onCancel)
+        .onAppear { focus = .cancel }
+    }
+
+    private func list(_ rows: [ConfirmSummary.Row], locked: Bool = false) -> some View {
+        ScreenScroll {
+            VStack(spacing: 0) {
+                ForEach(rows) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        if locked { Image(systemName: "lock").foregroundStyle(Theme.warning).font(.system(size: 12)) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.title).font(Typography.body).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
+                            if let detail = row.detail {
+                                Text(detail).font(Typography.mono(11)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        if let size = row.size { Text(size).font(Typography.figure).foregroundStyle(Theme.text) }
+                    }
+                    .padding(.vertical, 5)
+                }
+            }
+        }
+        .frame(height: min(rows.reduce(CGFloat(4)) { $0 + ($1.detail == nil ? 30 : 40) }, 240))
+        .padding(.horizontal, 10)
+        .background(Theme.background)
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+    }
+}

@@ -17,6 +17,7 @@ public struct CartografoScreen: View {
             if let error = model.error {
                 ErrorBanner(error, onRetry: { Task { await model.retry() } })
             }
+            if let notice = model.trash.notice { ErrorBanner(notice) }
             switch model.phase {
             case .loading(let path, let since):
                 TickingProgressPanel(
@@ -30,6 +31,9 @@ public struct CartografoScreen: View {
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
+        .sheet(isPresented: Binding(get: { model.trash.pending != nil }, set: { if !$0 { model.trash.dismiss() } })) {
+            CartografoTrashSheet(model: model)
+        }
     }
 
     // MARK: Cabecera
@@ -178,15 +182,20 @@ public struct CartografoScreen: View {
 
     private func rowView(_ row: Row, maxSize: Int) -> some View {
         let selected = model.selection.contains(row.path)
+        let moved = model.trash.moved.contains(row.path)
         return HStack(spacing: 10) {
             Button { model.toggle(row.path) } label: {
                 Image(systemName: selected ? "checkmark.square.fill" : "square").foregroundStyle(selected ? accent : Theme.muted)
             }
             .buttonStyle(.plain)
+            .disabled(moved)
             .accessibilityLabel("Seleccionar \(row.name)")
             Image(systemName: row.isDir ? "folder" : "doc").foregroundStyle(row.isDir ? accent : Theme.muted).frame(width: 18)
             Text(row.name).font(Typography.body).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
-            if let tag = TypeTag.file(row.kind, sizeBytes: row.size, accent: accent, forceHover: row.path == model.forcedHoverPath) {
+                .strikethrough(moved)
+            if moved {
+                Text("Movida a la Papelera").font(Typography.secondary).foregroundStyle(Theme.muted)
+            } else if let tag = TypeTag.file(row.kind, sizeBytes: row.size, accent: accent, forceHover: row.path == model.forcedHoverPath) {
                 tag
             }
             Spacer(minLength: 8)
@@ -214,6 +223,12 @@ public struct CartografoScreen: View {
                 Text("\(model.selectedItems.count) \(model.selectedItems.count == 1 ? "seleccionado" : "seleccionados") · \(Bytes.format(model.selectedBytes))")
                     .font(Typography.figure).foregroundStyle(Theme.text)
                 Button("Mostrar en Finder") { model.revealSelection() }.buttonStyle(CrewButtonStyle(accent: accent))
+                Button("Mover a la Papelera…") { model.requestTrash() }
+                    .buttonStyle(CrewButtonStyle(accent: Theme.danger, destructive: true))
+            }
+            if !model.trash.moved.isEmpty {
+                Button("Volver a analizar") { model.trash.clearMoved(); Task { await model.refresh() } }
+                    .buttonStyle(CrewButtonStyle(accent: accent)).disabled(model.isLoading)
             }
             Spacer()
         }
