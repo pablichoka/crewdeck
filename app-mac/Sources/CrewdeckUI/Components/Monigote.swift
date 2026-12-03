@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Monigote de un ayudante (3.3): sprite en pixel art de 32 × 32 (`Resources/Monigotes/<id>.png`, y
 /// `<id>-2.png` como segundo fotograma del reposo). Se pinta con interpolación `.none` y a un tamaño
-/// múltiplo de la rejilla en píxeles de pantalla (en retina, pasos de 16 pt). El brillo es `.shadow` de
+/// múltiplo de la rejilla en píxeles de pantalla (pasos de 16 pt en retina, de 32 pt en 1x). El brillo es `.shadow` de
 /// SwiftUI. La fuente editable está en `Resources/Monigotes/src/*.txt` y `scripts/gen-sprites.py`.
 public struct Monigote: View {
     /// Lado de la rejilla del sprite, en píxeles.
@@ -14,6 +14,7 @@ public struct Monigote: View {
     let size: CGFloat
     let animated: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
 
     /// `animated`: alterna los dos fotogramas (con el cursor encima); sin efecto con «reducir movimiento».
     public init(id: String, accent: Color, size: CGFloat, animated: Bool = false) {
@@ -29,10 +30,11 @@ public struct Monigote: View {
         self.init(id: route.rawValue, accent: route.accent, size: size, animated: animated)
     }
 
-    /// Tamaño dibujado: el mayor múltiplo de 16 pt (2 píxeles de pantalla por píxel del sprite en retina,
-    /// siempre entero) que cabe en `size`, con un mínimo de 16.
-    public static func drawnSize(for size: CGFloat) -> CGFloat {
-        let step = grid / 2
+    /// Tamaño dibujado: el mayor múltiplo entero de la rejilla en píxeles de pantalla que cabe en `size`
+    /// (con `scale` = `backingScaleFactor`: 1x → pasos de 32 pt, 2x → pasos de 16 pt), así cada píxel del
+    /// sprite cubre píxeles de pantalla enteros. Mínimo: un paso (en 1x, 32 pt).
+    public static func drawnSize(for size: CGFloat, scale: CGFloat) -> CGFloat {
+        let step = grid / max(scale, 1)
         return max(step, (size / step).rounded(.down) * step)
     }
 
@@ -53,7 +55,7 @@ public struct Monigote: View {
 
     @ViewBuilder
     private func sprite(frame: Int) -> some View {
-        let drawn = Self.drawnSize(for: size)
+        let drawn = Self.drawnSize(for: size, scale: displayScale)
         if let image = Self.image(id: id, frame: frame) {
             Image(nsImage: image)
                 .resizable()

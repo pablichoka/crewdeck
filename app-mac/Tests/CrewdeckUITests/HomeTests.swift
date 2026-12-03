@@ -103,8 +103,19 @@ import Testing
     }
 
     @Test func monigoteDrawnSizeIsAnIntegerStepOfTheGrid() {
-        #expect(Monigote.drawnSize(for: 44) == 32 && Monigote.drawnSize(for: 52) == 48)
-        #expect(Monigote.drawnSize(for: 112) == 112 && Monigote.drawnSize(for: 8) == 16)
+        // Retina (2x): pasos de 16 pt (32 píxeles de pantalla, un píxel de pantalla por píxel de sprite).
+        #expect(Monigote.drawnSize(for: 44, scale: 2) == 32 && Monigote.drawnSize(for: 52, scale: 2) == 48)
+        #expect(Monigote.drawnSize(for: 112, scale: 2) == 112 && Monigote.drawnSize(for: 8, scale: 2) == 16)
+        // 1x: un píxel del sprite es un píxel de pantalla, así que los pasos son de 32 pt.
+        #expect(Monigote.drawnSize(for: 44, scale: 1) == 32 && Monigote.drawnSize(for: 52, scale: 1) == 32)
+        #expect(Monigote.drawnSize(for: 112, scale: 1) == 96 && Monigote.drawnSize(for: 8, scale: 1) == 32)
+        for scale: CGFloat in [1, 2] {
+            for size in stride(from: CGFloat(8), through: 120, by: 1) {
+                let drawn = Monigote.drawnSize(for: size, scale: scale)
+                let pixels = drawn * scale
+                #expect(drawn == drawn.rounded() && pixels.truncatingRemainder(dividingBy: Monigote.grid) == 0, "\(size)@\(scale)x")
+            }
+        }
     }
 
     @Test func appIconIsPixelArtAt1024() throws {

@@ -443,6 +443,8 @@ Se detalla al cerrar A (depende de D-05, D-12, las muestras y el contrato). Resu
 
 Igual que la v1: bloqueada por la sección de interfaz, A-02, D-05, D-06, D-08 y D-09 (D-01 cerrada por U-05). Solo macOS.
 
+**Desviación aceptada de la maqueta (C9).** Los monigotes en pixel art tienen dos fotogramas que se alternan solo con el cursor encima (y no con «reducir movimiento»): lo pidió el usuario y se mantiene aunque la maqueta los dibuja quietos. Se pintan a múltiplos enteros de la rejilla de 32 px en píxeles de pantalla según `displayScale`: pasos de 16 pt en retina y de 32 pt en 1x (mínimo un paso).
+
 **Pantalla «Agentes (MCP)» (M2).** Ruta nueva `agentes` en `app-mac/` (naranja `#FF6A00`, ⌘6, entre los ayudantes y Diagnóstico en la barra lateral, con su monigote pixel `agentes.txt` como los cinco de C9). Sin servidor en segundo plano: la app solo lanza `crewdeck mcp` cuando se pulsa «Probar conexión».
 - **Servidor:** ruta absoluta del `crewdeck` que usa la app (`Helpers/crewdeck` del bundle o `~/.local/bin/crewdeck`, mismo `Locator` que el resto) o el aviso de binario ausente con las rutas miradas. Contrato MCP: la app espera `mcp_schema_version` 1 y muestra el que informa el servidor tras la prueba.
 - **Conectar:** bloques para Claude Desktop (JSON), Claude Code (`claude mcp add crewdeck -- <ruta> mcp`) y Hermes (YAML), con la ruta absoluta correcta (entrecomillada si lleva espacios) y botón Copiar con confirmación «Copiado ✓».
