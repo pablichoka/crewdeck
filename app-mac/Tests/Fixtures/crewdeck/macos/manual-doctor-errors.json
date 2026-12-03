@@ -1,0 +1,1 @@
+{"schema_version":1,"kind":"doctor","data":{"summary":{"ok":1,"warn":0,"error":1,"skipped":0},"checks":[{"id":"crewdeck_version","status":"ok","detail":"crewdeck 0.1.0, contrato 1, macos-aarch64","hint":null},{"id":"mole_located","status":"error","detail":"no se encuentra mo","hint":"crewdeck core update --from <carpeta>"}]}}

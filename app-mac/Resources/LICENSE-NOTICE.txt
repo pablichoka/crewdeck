@@ -1,0 +1,15 @@
+Crewdeck.app
+============
+
+Crewdeck es software libre bajo la licencia GNU General Public License v3.0 únicamente
+(GPL-3.0-only). El texto completo está en el fichero LICENSE de este mismo directorio.
+
+El bundle incluye el programa `crewdeck` (Contents/Helpers/crewdeck), que descarga y ejecuta
+Mole, de Tw93 (https://github.com/tw93/Mole, GPL-3.0). Crewdeck no es un producto del
+proyecto Mole ni está respaldado por él. El código fuente de Crewdeck y la relación de
+parches sobre Mole están en https://github.com/pablichoka/crewdeck (ver NOTICE).
+
+Tipografías (SIL Open Font License 1.1, texto en Fonts/OFL-*.txt):
+  - Chakra Petch, de Cadson Demak.
+  - JetBrains Mono, de JetBrains.
+Los iconos de la interfaz son SF Symbols del sistema (no se distribuyen).

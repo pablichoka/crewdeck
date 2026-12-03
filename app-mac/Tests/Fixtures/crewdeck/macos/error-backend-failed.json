@@ -1,0 +1,1 @@
+{"schema_version":1,"kind":"error","error":{"kind":"backend_failed","message":"`mo status --json` salió con código 9: fake-mo: sin muestra para: status --json"}}

@@ -1,0 +1,1 @@
+{"schema_version":1,"kind":"error","error":{"kind":"run_as_root","message":"crewdeck no se ejecuta como root ni con sudo: usa tu usuario"}}

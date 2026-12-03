@@ -1,0 +1,1 @@
+{"schema_version":1,"kind":"error","error":{"kind":"unsupported_on_platform","message":"`software --apply` no existe en macOS: `mo uninstall` no tiene --yes y el borrado real exige terminal; usa `crewdeck software` sin --json"}}

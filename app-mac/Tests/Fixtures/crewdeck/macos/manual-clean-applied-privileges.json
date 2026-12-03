@@ -1,0 +1,1 @@
+{"schema_version":1,"kind":"clean","os":"macos","backend":"mole","data":{"mode":"applied","needs_privileges":true,"total_bytes":null,"items":[{"id":"system","label":"System","bytes":null,"count":null,"needs_privileges":true,"status":"skipped","detail":"needs_privileges"}]}}
