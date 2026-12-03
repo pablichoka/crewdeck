@@ -519,6 +519,36 @@ fn reinstall_repairs_a_damaged_tree_and_the_shim_without_touching_previous() {
 }
 
 #[test]
+fn a_failed_smoke_during_reinstall_leaves_the_live_tree_untouched() {
+    let w = world("reinstall-smoke");
+    update(&w.env, &w.old).unwrap();
+    let live = w.env.tree("0.8.0-cd1");
+    std::fs::write(live.join("LICENSE"), "estropeado\n").unwrap();
+    let before = snapshot(&w.env);
+
+    // Misma versión, pero su `mo status` llama a sudo: la prueba de humo falla. Además anota si
+    // el árbol vivo seguía intacto mientras corría la prueba.
+    let seen = w.t.path().join("seen");
+    let mut spec = Spec::new("0.8.0-cd1");
+    spec.mo_extra = format!(
+        "[ \"$1\" = status ] && {{ grep -q estropeado {live}/LICENSE && touch {seen}; sudo -n true; }}",
+        live = live.display(),
+        seen = seen.display()
+    );
+    let bad = package(w.t.path(), "bad", &spec, None);
+    let mut args = from(&bad);
+    args.reinstall = true;
+    assert!(install::update(&w.env, &cfg(), &args).is_err());
+    assert!(seen.exists(), "el árbol vivo se apartó antes de la prueba");
+    assert_eq!(snapshot(&w.env), before);
+    assert_eq!(
+        std::fs::read_to_string(live.join("LICENSE")).unwrap(),
+        "estropeado\n"
+    );
+    assert!(!w.env.staging().join("x").exists());
+}
+
+#[test]
 fn a_damaged_existing_tree_blocks_an_update_to_it_unless_reinstalling() {
     let w = world("damaged");
     update(&w.env, &w.old).unwrap();

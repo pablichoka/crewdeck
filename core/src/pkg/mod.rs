@@ -37,7 +37,7 @@ pub struct CoreArgs {
 
 /// Todo lo que `pkg` y `doctor` leen del proceso, en un sitio y con valores explícitos para que
 /// los tests no toquen el entorno global.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Env {
     pub datos: PathBuf,
     pub home: Option<PathBuf>,
@@ -53,6 +53,23 @@ pub struct Env {
     pub pubkey: Option<String>,
     /// Origen por defecto embebido al compilar (`CREWDECK_DEFAULT_SOURCE`).
     pub default_source: Option<String>,
+}
+
+impl std::fmt::Debug for Env {
+    /// Igual que un `derive`, pero sin el valor del token.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Env")
+            .field("datos", &self.datos)
+            .field("home", &self.home)
+            .field("platform", &self.platform)
+            .field("euid", &self.euid)
+            .field("github_api", &self.github_api)
+            .field("token_env", &self.token_env.as_ref().map(|_| "<oculto>"))
+            .field("mole_env", &self.mole_env)
+            .field("pubkey", &self.pubkey)
+            .field("default_source", &self.default_source)
+            .finish()
+    }
 }
 
 impl Env {

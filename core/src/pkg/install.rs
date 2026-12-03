@@ -239,39 +239,39 @@ pub fn update(env: &Env, cfg: &Config, args: &CoreArgs) -> Result<CoreUpdate, Er
     let name = format!("mole-{}", meta.manifest.version);
     let fin = env.datos.join(&name);
     let io = |e: std::io::Error| Error::Internal(format!("{}: {e}", fin.display()));
-    let mut displaced: Option<PathBuf> = None;
-    let fresh = if fin.symlink_metadata().is_ok() {
+    // Qué hacer con el árbol de ese nombre, decidido antes de probar nada.
+    enum Place {
+        New,
+        Keep,
+        Replace,
+    }
+    let place = if fin.symlink_metadata().is_err() {
+        Place::New
+    } else {
         match verify::verify_tree(&fin, &meta.manifest) {
-            Ok(_) => false,
-            Err(_) if args.reinstall => {
-                // Se aparta el árbol dañado y se pone el nuevo; si la prueba falla, se devuelve.
-                let old = stg.path().join("old");
-                std::fs::rename(&fin, &old).map_err(io)?;
-                std::fs::rename(&staged, &fin).map_err(io)?;
-                displaced = Some(old);
-                true
-            }
+            Ok(_) => Place::Keep,
+            Err(_) if args.reinstall => Place::Replace,
             Err(e) => return Err(e),
         }
-    } else {
-        std::fs::rename(&staged, &fin).map_err(io)?;
-        true
     };
 
+    // La prueba de humo corre en staging: si falla, el árbol vivo no se ha tocado.
     nosudo::ensure(&env.datos)?;
-    meta.smoke = match smoke::run(&fin, &meta.manifest) {
-        Ok(s) => s,
-        Err(e) => {
-            if fresh {
-                let _ = std::fs::remove_dir_all(&fin);
-                if let Some(old) = &displaced {
-                    let _ = std::fs::rename(old, &fin);
-                }
+    meta.smoke = smoke::run(&staged, &meta.manifest)?;
+    write_meta(&staged, &meta)?;
+    match place {
+        Place::Keep => write_meta(&fin, &meta)?,
+        Place::New => std::fs::rename(&staged, &fin).map_err(io)?,
+        Place::Replace => {
+            // Se aparta el dañado (se borra con `stg`) y se pone el probado; si falla, se devuelve.
+            let old = stg.path().join("old");
+            std::fs::rename(&fin, &old).map_err(io)?;
+            if let Err(e) = std::fs::rename(&staged, &fin) {
+                let _ = std::fs::rename(&old, &fin);
+                return Err(io(e));
             }
-            return Err(e);
         }
-    };
-    write_meta(&fin, &meta)?;
+    }
 
     // Paso 7: `previous` ← lo que apuntaba `current`; luego `current` ← el nuevo.
     let from = current.as_ref().map(|c| c.installed());

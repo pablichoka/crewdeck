@@ -444,3 +444,13 @@ fn redirects_to_a_non_loopback_http_machine_are_refused() {
         matches!(o.get("SHA256SUMS", SMALL_LIMIT), Err(Error::CoreSourceUnavailable(m)) if m.contains("redirecciones"))
     );
 }
+
+#[test]
+fn debug_of_env_never_prints_the_token() {
+    let t = tmp("debug-token");
+    let mut env = env_in(t.path());
+    env.token_env = Some("ghp_valor_secreto_de_prueba".into());
+    let shown = format!("{env:?}");
+    assert!(!shown.contains("ghp_valor_secreto_de_prueba"), "{shown}");
+    assert!(shown.contains("token_env"), "{shown}");
+}
