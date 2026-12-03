@@ -12,10 +12,11 @@ use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wait_timeout::ChildExt;
 
 /// Tiempos máximos por orden (P-04).
@@ -184,19 +185,119 @@ fn label(cmd: &Command) -> String {
         .join(" ")
 }
 
+// Cancelación: SIGTERM o SIGINT mientras corre `mo` terminan su grupo y `crewdeck` sale con 128+señal.
+/// Grupo del `mo` en marcha (0 si no hay ninguno). Lo lee el manejador de señales.
+static MO_GROUP: AtomicI32 = AtomicI32::new(0);
+/// Señal recibida (0 si ninguna). Solo la escribe el manejador.
+static CANCEL_SIGNAL: AtomicI32 = AtomicI32::new(0);
+/// Ejecuciones activas y manejadores previos, para restaurarlos al terminar la última.
+static HANDLERS: Mutex<(usize, Option<[libc::sigaction; 2]>)> = Mutex::new((0, None));
+const CANCEL_SIGNALS: [libc::c_int; 2] = [libc::SIGTERM, libc::SIGINT];
+/// Tiempo que se deja a `mo` para salir tras `SIGTERM` antes de `SIGKILL`.
+const CANCEL_GRACE: Duration = Duration::from_secs(2);
+const POLL_SLICE: Duration = Duration::from_millis(100);
+
+extern "C" fn on_cancel(sig: libc::c_int) {
+    // Solo llamadas async-signal-safe: lectura y escritura atómicas y killpg.
+    let group = MO_GROUP.load(Ordering::SeqCst);
+    if group > 0 {
+        // SAFETY: killpg es async-signal-safe y solo manda una señal.
+        unsafe { libc::killpg(group, libc::SIGTERM) };
+    }
+    CANCEL_SIGNAL.store(sig, Ordering::SeqCst);
+}
+
+/// Instala los manejadores mientras haya alguna ejecución; fuera de ellas `crewdeck` muere con
+/// la señal como siempre.
+struct CancelGuard;
+
+impl CancelGuard {
+    fn install() -> CancelGuard {
+        let mut st = HANDLERS.lock().unwrap_or_else(|e| e.into_inner());
+        if st.0 == 0 {
+            // SAFETY: sigaction con estructuras inicializadas a cero y un manejador `extern "C"`.
+            let old = unsafe {
+                let mut act: libc::sigaction = std::mem::zeroed();
+                act.sa_sigaction = on_cancel as extern "C" fn(libc::c_int) as usize;
+                act.sa_flags = libc::SA_RESTART;
+                libc::sigemptyset(&mut act.sa_mask);
+                let mut old: [libc::sigaction; 2] = std::mem::zeroed();
+                for (i, sig) in CANCEL_SIGNALS.iter().enumerate() {
+                    libc::sigaction(*sig, &act, &mut old[i]);
+                }
+                old
+            };
+            st.1 = Some(old);
+        }
+        st.0 += 1;
+        CancelGuard
+    }
+}
+
+impl Drop for CancelGuard {
+    fn drop(&mut self) {
+        let mut st = HANDLERS.lock().unwrap_or_else(|e| e.into_inner());
+        st.0 -= 1;
+        if st.0 == 0 {
+            if let Some(old) = st.1.take() {
+                for (i, sig) in CANCEL_SIGNALS.iter().enumerate() {
+                    // SAFETY: restaura lo que devolvió sigaction al instalar.
+                    unsafe { libc::sigaction(*sig, &old[i], std::ptr::null_mut()) };
+                }
+            }
+        }
+    }
+}
+
+/// Termina el grupo de `mo` (SIGTERM, y SIGKILL tras la gracia) y sale con 128+señal.
+fn cancel(child: &mut Child, sig: i32) -> ! {
+    let group = child.id() as libc::pid_t;
+    // SAFETY: el líder no está recogido, así que su pid sigue reservado al grupo que creamos.
+    unsafe { libc::killpg(group, libc::SIGTERM) };
+    let end = Instant::now() + CANCEL_GRACE;
+    while Instant::now() < end && !matches!(child.try_wait(), Ok(Some(_))) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // SAFETY: igual que arriba; barre a los nietos que sigan vivos.
+    unsafe { libc::killpg(group, libc::SIGKILL) };
+    let _ = child.wait();
+    std::process::exit(128 + sig);
+}
+
 /// Ejecuta sin TTY (stdin a `/dev/null`) y captura stdout y stderr. `mo` va en su propio grupo
-/// de procesos: al agotar el tiempo se mata el grupo entero (Mole lanza bash y binarios Go).
+/// de procesos: al agotar el tiempo se mata el grupo entero (Mole lanza bash y binarios Go). Si
+/// llega SIGTERM o SIGINT, se termina el grupo y el proceso sale con 143 o 130 (v1.md §2).
 pub fn run_captured(mut cmd: Command, timeout: Duration) -> Result<Captured, Error> {
     let label = label(&cmd);
     cmd.stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .process_group(0);
+    let _guard = CancelGuard::install();
     let mut child = cmd
         .spawn()
         .map_err(|e| Error::BackendFailed(format!("no se pudo ejecutar `{label}`: {e}")))?;
+    MO_GROUP.store(child.id() as i32, Ordering::SeqCst);
     let (out, err) = (drain(child.stdout.take()), drain(child.stderr.take()));
-    let waited = child.wait_timeout(timeout);
+    let deadline = Instant::now() + timeout;
+    let waited = loop {
+        let sig = CANCEL_SIGNAL.load(Ordering::SeqCst);
+        if sig != 0 {
+            cancel(&mut child, sig);
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        match child.wait_timeout(left.min(POLL_SLICE)) {
+            Ok(None) if left > POLL_SLICE => {}
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            other => break other,
+        }
+    };
+    let sig = CANCEL_SIGNAL.load(Ordering::SeqCst);
+    if sig != 0 {
+        // El manejador ya mató el grupo y `mo` salió antes de que mirásemos la marca.
+        cancel(&mut child, sig);
+    }
+    MO_GROUP.store(0, Ordering::SeqCst);
     if !matches!(waited, Ok(Some(_))) {
         // Sin reaping aún, el pid del líder sigue reservado: no hay riesgo de matar otro grupo.
         // SAFETY: killpg solo manda una señal; el grupo es el que creamos arriba.

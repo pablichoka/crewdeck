@@ -692,3 +692,72 @@ fn interactive_replaces_the_process_with_mo_and_keeps_its_exit_code() {
     assert!(l.contains(&format!("PATH:{}/shim:", t.0.display())), "{l}");
     assert!(l.contains("NOSUDO:1") && l.contains("OPLOG:1"), "{l}");
 }
+
+fn pid_alive(pid: i32) -> bool {
+    // SAFETY: la señal 0 solo comprueba si el proceso existe.
+    unsafe { libc::kill(pid, 0) == 0 }
+}
+
+/// Un `mo` que duerme 30 s: al recibir `sig` el proceso que lo ejecuta debe matar su grupo en
+/// menos de 2 s y salir con 128+sig. El proceso es este binario de test (como `interactive`).
+fn cancel_kills_mo_group(test: &str, sig: i32) {
+    const KEY: &str = "CREWDECK_C2_CANCEL_DIR";
+    if let Some(dir) = std::env::var_os(KEY) {
+        let dir = PathBuf::from(dir);
+        let b = MoleBackend::with_mo(dir.join("mo"), dir.join("shim"));
+        let _ = b.status();
+        panic!("la cancelación debía salir del proceso");
+    }
+    let t = Tmp::new(test);
+    write_exec(
+        &t.0.join("mo"),
+        "#!/bin/sh\nd=$(dirname \"$0\")\nsleep 30 &\necho \"$$ $(ps -o pgid= -p $$ | tr -d ' ') $!\" > \"$d/pids.tmp\"\nmv \"$d/pids.tmp\" \"$d/pids\"\nwait\n",
+    );
+    let me = std::env::current_exe().unwrap();
+    let mut child = std::process::Command::new(me)
+        .args([test, "--exact", "--nocapture"])
+        .env(KEY, &t.0)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    let pids = loop {
+        if let Ok(s) = std::fs::read_to_string(t.0.join("pids")) {
+            break s;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10), "mo no arrancó");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let ids: Vec<i32> = pids
+        .split_whitespace()
+        .map(|n| n.parse().unwrap())
+        .collect();
+    let (mo_pid, mo_group, sleeper) = (ids[0], ids[1], ids[2]);
+    assert_eq!(mo_pid, mo_group, "mo debe ser líder de su grupo");
+    let sent = Instant::now();
+    // SAFETY: manda la señal al proceso que acabamos de lanzar.
+    unsafe { libc::kill(child.id() as i32, sig) };
+    let status = child.wait().unwrap();
+    while (pid_alive(mo_pid) || pid_alive(sleeper)) && sent.elapsed() < Duration::from_secs(2) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(!pid_alive(mo_pid), "mo sigue vivo");
+    assert!(!pid_alive(sleeper), "el nieto de mo sigue vivo");
+    assert!(
+        sent.elapsed() < Duration::from_secs(2),
+        "tardó {:?}",
+        sent.elapsed()
+    );
+    assert_eq!(status.code(), Some(128 + sig));
+}
+
+#[test]
+fn sigterm_kills_the_mo_group_and_exits_143() {
+    cancel_kills_mo_group("sigterm_kills_the_mo_group_and_exits_143", libc::SIGTERM);
+}
+
+#[test]
+fn sigint_kills_the_mo_group_and_exits_130() {
+    cancel_kills_mo_group("sigint_kills_the_mo_group_and_exits_130", libc::SIGINT);
+}
