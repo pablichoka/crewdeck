@@ -305,7 +305,7 @@ colores. Los datos estructurados **ya existen en memoria** en tres de los cuatro
 
 ### Recomendación
 Con D-05 ya cerrada («parche con emisor JSON en el fork»): **`clean` y `optimize` primero** (≈110–140 líneas en total; los datos ya están
-estructurados y es lo que pide la v1: vista previa y resultado), con los dos como un único parche `0002-json-emitters.patch` y pruebas Bats.
+estructurados y es lo que pide la v1: vista previa y resultado), con los dos como un único parche `0002-json-events.patch` y pruebas Bats.
 `installer` y `uninstall` después, solo si se quiere `software --apply`/limpieza de instaladores desde la app; mientras tanto,
 `software --json` se cubre con `uninstall --list` (sección 5.2) y `installer` no entra. Parsear texto solo como puente: es frágil
 (iconos, localización de tamaños, cambios por versión y la lista de vigilancia de R20). Coste global de los cuatro ≈**230–290 líneas** más
