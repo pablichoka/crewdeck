@@ -37,10 +37,13 @@ public final class CLIBridge: CrewdeckRunning, @unchecked Sendable {
         process.standardOutput = out
         process.standardError = err
 
-        let run = ProcessRun(process)
+        // El handler de salida y los lectores se registran ANTES de `run()`: un proceso que sale al
+        // instante no se pierde (y no se usa `waitUntilExit`, que se cuelga con ellos).
+        let run = ProcessRun(process, out: out, err: err)
         do {
             try process.run()
         } catch {
+            run.abandonPipes()
             throw BridgeError.launchFailed(error.localizedDescription)
         }
         register(command, run)
@@ -53,11 +56,14 @@ public final class CLIBridge: CrewdeckRunning, @unchecked Sendable {
             run.terminate()
             try? await Task.sleep(for: .seconds(5))
             run.killIfRunning()
+            // Nietos de `mo` que sigan con las tuberías abiertas: no se espera más a su EOF.
+            try? await Task.sleep(for: .seconds(1))
+            run.abandonPipes()
         }
         defer { watchdog.cancel() }
 
         let result = await withTaskCancellationHandler {
-            await run.collect(out: out, err: err)
+            await run.collect()
         } onCancel: {
             run.cancel()
         }
@@ -86,6 +92,8 @@ public final class CLIBridge: CrewdeckRunning, @unchecked Sendable {
 }
 
 /// Un proceso en marcha con sus marcas de cancelación y tiempo agotado.
+///
+/// Termina cuando el proceso salió (`terminationHandler`) y stdout y stderr llegaron a EOF o se abandonaron.
 final class ProcessRun: @unchecked Sendable {
     struct Collected: Sendable {
         let stdout: Data
@@ -97,16 +105,29 @@ final class ProcessRun: @unchecked Sendable {
     private let lock = NSLock()
     private var cancelled = false
     private var timeout = false
+    private var finished = false
+    private let group = DispatchGroup()
+    private let stdoutReader: PipeReader
+    private let stderrReader: PipeReader
 
-    init(_ process: Process) { self.process = process }
+    /// Registra el handler de salida y los lectores: llamar antes de `process.run()`.
+    init(_ process: Process, out: Pipe, err: Pipe) {
+        self.process = process
+        group.enter()
+        stdoutReader = PipeReader(out) { [group] in group.leave() }
+        group.enter()
+        stderrReader = PipeReader(err) { [group] in group.leave() }
+        group.enter()
+        process.terminationHandler = { [group] _ in group.leave() }
+    }
 
     var wasCancelled: Bool { lock.withLock { cancelled } }
     var timedOut: Bool { lock.withLock { timeout } }
 
-    /// `true` si esta llamada es la que marca el tiempo agotado (el proceso seguía vivo).
+    /// `true` si esta llamada es la que marca el tiempo agotado (la ejecución aún no se había cerrado).
     func markTimedOut() -> Bool {
         lock.withLock {
-            guard process.isRunning else { return false }
+            guard !finished else { return false }
             timeout = true
             return true
         }
@@ -115,6 +136,11 @@ final class ProcessRun: @unchecked Sendable {
     func cancel() {
         lock.withLock { cancelled = true }
         terminate()
+        // Si pasado el SIGTERM (y la espera de 2 s de `crewdeck`) algo sigue vivo o con tuberías abiertas, se corta.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 8) { [self] in
+            killIfRunning()
+            abandonPipes()
+        }
     }
 
     func terminate() {
@@ -125,32 +151,51 @@ final class ProcessRun: @unchecked Sendable {
         if process.isRunning { kill(process.processIdentifier, SIGKILL) }
     }
 
-    /// Lee stdout y stderr a la vez (sin bloqueo por búfer lleno) y espera la salida.
-    func collect(out: Pipe, err: Pipe) async -> Collected {
+    /// Deja de esperar el EOF de las tuberías (nietos que las heredaron y siguen vivos).
+    func abandonPipes() {
+        stdoutReader.finish()
+        stderrReader.finish()
+    }
+
+    /// Espera salida del proceso y EOF de ambas tuberías, leídas a la vez (sin bloqueo por búfer lleno).
+    func collect() async -> Collected {
         await withCheckedContinuation { continuation in
-            DispatchQueue.global().async {
-                let box = Box()
-                let group = DispatchGroup()
-                group.enter()
-                DispatchQueue.global().async {
-                    box.stdout = (try? out.fileHandleForReading.readToEnd()) ?? Data()
-                    group.leave()
-                }
-                group.enter()
-                DispatchQueue.global().async {
-                    box.stderr = (try? err.fileHandleForReading.readToEnd()) ?? Data()
-                    group.leave()
-                }
-                self.process.waitUntilExit()
-                group.wait()
+            group.notify(queue: .global()) { [self] in
+                lock.withLock { finished = true }
                 continuation.resume(
-                    returning: Collected(stdout: box.stdout, stderr: box.stderr, status: self.process.terminationStatus))
+                    returning: Collected(
+                        stdout: stdoutReader.data, stderr: stderrReader.data, status: process.terminationStatus))
             }
         }
     }
+}
 
-    private final class Box: @unchecked Sendable {
-        var stdout = Data()
-        var stderr = Data()
+/// Lee una tubería con `readabilityHandler` (sin hilo bloqueado); `onEOF` se llama una sola vez.
+final class PipeReader: @unchecked Sendable {
+    private let handle: FileHandle
+    private let lock = NSLock()
+    private var buffer = Data()
+    private var done = false
+    private let onEOF: @Sendable () -> Void
+
+    init(_ pipe: Pipe, onEOF: @escaping @Sendable () -> Void) {
+        handle = pipe.fileHandleForReading
+        self.onEOF = onEOF
+        handle.readabilityHandler = { [self] h in
+            let chunk = h.availableData
+            if chunk.isEmpty { finish() } else { lock.withLock { buffer.append(chunk) } }
+        }
+    }
+
+    var data: Data { lock.withLock { buffer } }
+
+    func finish() {
+        let first = lock.withLock { () -> Bool in
+            defer { done = true }
+            return !done
+        }
+        guard first else { return }
+        handle.readabilityHandler = nil
+        onEOF()
     }
 }
