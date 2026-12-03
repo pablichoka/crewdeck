@@ -214,9 +214,10 @@ pub fn run_with(
     });
     // P-08: sin el `sudo` falso intacto no se ejecuta `mo`; y un árbol sin verificar tampoco.
     c.push(match &located {
-        Ok(_) if !nosudo::is_intact(&env.datos) => {
-            skipped("status_contract", "sin el `sudo` falso intacto (nosudo_shim)")
-        }
+        Ok(_) if !nosudo::is_intact(&env.datos) => skipped(
+            "status_contract",
+            "sin el `sudo` falso intacto (nosudo_shim)",
+        ),
         Ok(_) if !external && !trusted => {
             skipped("status_contract", "el paquete no pasa la verificación")
         }
