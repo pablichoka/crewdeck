@@ -1,16 +1,88 @@
 import CrewdeckKit
+import Foundation
 import Observation
 
-/// Modelo de `MedicoScreen`. R10 solo fija el nombre y el inicializador; la tarjeta que rellena la pantalla
-/// añade aquí el estado y las acciones.
+/// Modelo del Médico (3.7): lee `status` cada 10 s mientras la pantalla está visible y la app activa,
+/// guarda las últimas 60 muestras en memoria y deja el último informe para pintar.
 @Observable @MainActor
 public final class MedicoModel {
-    public let runner: any CrewdeckRunning
+    public static let historyLimit = 60
+    public static let interval: Duration = .seconds(10)
 
-    public init(runner: any CrewdeckRunning) {
-        self.runner = runner
+    /// Una muestra de la gráfica: CPU y memoria usada, en porcentaje.
+    public struct Sample: Equatable, Sendable {
+        public let cpu: Double
+        public let memory: Double
     }
 
-    /// Repite la lectura de la pantalla (⌘R).
-    public func refresh() async {}
+    public let runner: any CrewdeckRunning
+    public private(set) var status: Status?
+    public private(set) var history: [Sample] = []
+    public private(set) var error: Presentacion?
+    public private(set) var isLoading = false
+    public private(set) var isPaused = false
+    public private(set) var isVisible = false
+    public private(set) var isAppActive = true
+
+    private let sleep: @Sendable (Duration) async throws -> Void
+
+    /// `sleep` es el reloj: en las pruebas se inyecta uno que no espera.
+    public init(
+        runner: any CrewdeckRunning,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.runner = runner
+        self.sleep = sleep
+    }
+
+    /// Solo se refresca solo con la pantalla visible, la app activa y sin pausa manual.
+    public var isAutoRefreshing: Bool { isVisible && isAppActive && !isPaused }
+
+    public func setVisible(_ visible: Bool) { isVisible = visible }
+    public func setAppActive(_ active: Bool) { isAppActive = active }
+
+    /// Pausar o reanudar; al reanudar lee de inmediato.
+    public func togglePause() async {
+        isPaused.toggle()
+        if !isPaused { await refresh() }
+    }
+
+    /// Una lectura (⌘R). No se solapa con otra en curso. Ante un error conserva el último informe.
+    public func refresh() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        let command = Command.status
+        do {
+            let report = try await runner.run(command, as: Status.self).data
+            status = report
+            error = nil
+            append(report)
+        } catch let bridge as BridgeError {
+            error = ErrorPresentation.make(bridge, for: command)
+        } catch {
+            self.error = ErrorPresentation.make(.launchFailed("\(error)"), for: command)
+        }
+    }
+
+    /// Un paso del temporizador: lee solo si procede.
+    public func tick() async {
+        if isAutoRefreshing { await refresh() }
+    }
+
+    /// Bucle del temporizador; acaba al cancelar la tarea (la pantalla se va) o si el reloj falla.
+    public func run() async {
+        while !Task.isCancelled {
+            do { try await sleep(Self.interval) } catch { return }
+            await tick()
+        }
+    }
+
+    private func append(_ report: Status) {
+        let memory =
+            report.memory.totalBytes > 0
+            ? Double(report.memory.usedBytes) / Double(report.memory.totalBytes) * 100 : 0
+        history.append(Sample(cpu: report.cpu.usagePercent, memory: memory))
+        if history.count > Self.historyLimit { history.removeFirst(history.count - Self.historyLimit) }
+    }
 }

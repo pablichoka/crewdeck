@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Mecánico: gorra y llave inglesa</title>
+  <circle cx="60" cy="26" r="12"/>
+  <path d="M60 38 V78 M60 78 L46 104 M60 78 L74 104"/>
+  <path d="M46 22 H76 M48 22 A12 12 0 0 1 72 22"/>
+  <path d="M60 52 L42 68 M60 52 L80 62"/>
+  <path d="M80 62 L96 46"/>
+  <path d="M92 38 A8 8 0 1 0 104 50 L98 46 L96 40 Z"/>
+</svg>

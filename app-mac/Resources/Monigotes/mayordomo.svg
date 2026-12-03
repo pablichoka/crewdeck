@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Mayordomo: pajarita y bandeja con campana</title>
+  <circle cx="60" cy="26" r="12"/>
+  <path d="M60 38 V78 M60 78 L46 104 M60 78 L74 104"/>
+  <path d="M52 41 L60 45 L52 49 Z M68 41 L60 45 L68 49 Z"/>
+  <path d="M60 52 L42 68 M60 52 L82 48 L88 38"/>
+  <path d="M70 36 H106 M74 36 A14 14 0 0 1 102 36 M88 22 V19"/>
+</svg>

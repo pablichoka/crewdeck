@@ -39,11 +39,13 @@ cp "$APP_DIR/Resources/LICENSE-NOTICE.txt" "$REPO/LICENSE" "$OUT/Contents/Resour
 sed "s/@VERSION@/$version/g" "$APP_DIR/Resources/Info.plist.in" > "$OUT/Contents/Info.plist"
 plutil -lint "$OUT/Contents/Info.plist"
 
-# --- icono provisional (R11 lo sustituye): vista SwiftUI → PNG 1024 → .iconset → .icns
+# --- icono (3.2): vista SwiftUI `AppIconView` → PNG 1024 con brillo → .iconset (sips) → .icns (iconutil)
 echo "== icono"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 CREWDECK_RESOURCES="$OUT/Contents/Resources" "$bin_path/CrewdeckSnapshots" --icon "$work/icon-1024.png"
+[ "$(sips -g pixelWidth "$work/icon-1024.png" | awk '/pixelWidth/ {print $2}')" = 1024 ] \
+    || { echo "build-app: el icono no mide 1024 px" >&2; exit 1; }
 iconset="$work/AppIcon.iconset"
 mkdir "$iconset"
 for size in 16 32 128 256 512; do

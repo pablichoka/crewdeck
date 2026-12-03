@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Médico: estetoscopio y cruz</title>
+  <circle cx="60" cy="26" r="12"/>
+  <path d="M60 38 V78 M60 78 L46 104 M60 78 L74 104"/>
+  <path d="M60 52 L42 68 M60 52 L80 62"/>
+  <path d="M48 42 Q60 60 72 42"/>
+  <path d="M60 51 Q60 64 68 66"/>
+  <circle cx="69" cy="67" r="3.5"/>
+  <rect x="80" y="50" width="22" height="22" rx="5"/>
+  <path d="M91 55 V67 M85 61 H97"/>
+</svg>

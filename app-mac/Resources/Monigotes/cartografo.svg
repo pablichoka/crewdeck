@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Cartógrafo: mapa desplegado con ruta</title>
+  <circle cx="60" cy="26" r="12"/>
+  <path d="M60 38 V78 M60 78 L46 104 M60 78 L74 104"/>
+  <path d="M60 50 L44 60 M60 50 L76 60"/>
+  <path d="M30 58 L45 51 L60 58 L75 51 L90 58 V86 L75 79 L60 86 L45 79 L30 86 Z"/>
+  <path d="M40 74 L48 68 L58 74 L68 66 L80 70" stroke-dasharray="0.1 7"/>
+</svg>

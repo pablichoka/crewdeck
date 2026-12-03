@@ -25,9 +25,9 @@ let fonts = Fonts.register()
 print("fuentes registradas: \(fonts)")
 
 @MainActor
-func render<V: View>(_ view: V, size: CGSize, to name: String) throws {
+func render<V: View>(_ view: V, size: CGSize, scale: CGFloat = 2, to name: String) throws {
     let renderer = ImageRenderer(content: view.frame(width: size.width, height: size.height))
-    renderer.scale = 2
+    renderer.scale = scale
     guard let image = renderer.nsImage, let tiff = image.tiffRepresentation,
         let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
     else {
@@ -35,7 +35,7 @@ func render<V: View>(_ view: V, size: CGSize, to name: String) throws {
     }
     let url = out.appendingPathComponent(name)
     try png.write(to: url)
-    print("\(url.path) \(Int(size.width * 2)) x \(Int(size.height * 2))")
+    print("\(url.path) \(Int(size.width * scale)) x \(Int(size.height * scale))")
 }
 
 @MainActor
@@ -53,40 +53,85 @@ func gallery() -> some View {
     .preferredColorScheme(.dark)
 }
 
-/// Icono provisional (3.2): «C» de neón verde y cinco puntos con el color de cada ayudante. R11 lo sustituye.
-@MainActor
-func provisionalIcon() -> some View {
-    ZStack {
-        RoundedRectangle(cornerRadius: 112).fill(Theme.background)
-        Circle()
-            .trim(from: 0.14, to: 0.86)
-            .stroke(Theme.green, style: StrokeStyle(lineWidth: 44, lineCap: .round))
-            .frame(width: 280, height: 280)
-            .neonGlow(Theme.green)
-            .offset(y: -30)
-        HStack(spacing: 22) {
-            ForEach([Theme.green, Theme.cyan, Theme.magenta, Theme.amber, Theme.violet], id: \.self) { color in
-                Circle().fill(color).frame(width: 30, height: 30).neonGlow(color)
-            }
-        }
-        .offset(y: 150)
-    }
-    .frame(width: 512, height: 512)
+/// Detector falso del Acceso Completo al Disco para las capturas del primer arranque.
+struct FakeDetector: DiskAccessDetecting {
+    let result: DiskAccess
+    func detect() -> DiskAccess { result }
 }
 
-MainActor.assumeIsolated {
-    do {
-        if let icon = argument("--icon") {
-            try render(provisionalIcon(), size: CGSize(width: 512, height: 512), to: URL(fileURLWithPath: icon).lastPathComponent)
-            exit(0)
-        }
-        let models = ScreenModels(runner: FixtureRunner(platform: platform))
-        for route in Route.allCases {
-            try render(ShellFrame(route: route, models: models), size: CGSize(width: 1200, height: 780), to: "\(route.rawValue).png")
-        }
-        try render(gallery(), size: CGSize(width: 900, height: 640), to: "componentes.png")
-    } catch {
-        FileHandle.standardError.write(Data("error: \(error)\n".utf8))
-        exit(1)
+/// Cada paso del primer arranque (3.11): qué es, acceso denegado y concedido, Mole sin instalar e instalado.
+@MainActor
+func onboardingSnapshots() async throws {
+    let defaults = UserDefaults(suiteName: "io.github.pablichoka.crewdeck.snapshots")!
+    func model(_ access: DiskAccess, installed: Bool) -> OnboardingModel {
+        let runner = FixtureRunner(
+            platform: platform, overrides: installed ? [.coreStatus(offline: true): "manual-core-status-installed"] : [:])
+        return OnboardingModel(runner: runner, detector: FakeDetector(result: access), defaults: defaults)
     }
+    let size = OnboardingSheet.size
+    let first = model(.denied, installed: false)
+    try render(OnboardingSheet(model: first), size: size, to: "onboarding-1-que-es.png")
+    first.checkAccess()
+    first.go(to: .diskAccess)
+    try render(OnboardingSheet(model: first), size: size, to: "onboarding-2-acceso-denegado.png")
+    let granted = model(.granted, installed: false)
+    granted.checkAccess()
+    granted.go(to: .diskAccess)
+    try render(OnboardingSheet(model: granted), size: size, to: "onboarding-2-acceso-concedido.png")
+    let missing = model(.granted, installed: false)
+    missing.go(to: .mole)
+    await missing.loadMole()
+    try render(OnboardingSheet(model: missing), size: size, to: "onboarding-3-mole-sin-instalar.png")
+    let installed = model(.granted, installed: true)
+    installed.go(to: .mole)
+    await installed.loadMole()
+    try render(OnboardingSheet(model: installed), size: size, to: "onboarding-3-mole-instalado.png")
+}
+
+@MainActor
+func snapshots() async throws {
+    if let icon = argument("--icon") {
+        // 1024 × 1024 a escala 1: es el PNG del que sale el `.icns` (3.2).
+        try render(AppIconView(), size: CGSize(width: 1024, height: 1024), scale: 1, to: URL(fileURLWithPath: icon).lastPathComponent)
+        return
+    }
+    let models = ScreenModels(runner: FixtureRunner(platform: platform))
+    SnapshotMode.isActive = true
+    // `ImageRenderer` no ejecuta `.task`: las pantallas de lectura se cargan antes de dibujar.
+    await models.home.refresh()
+    for _ in 0..<8 { await models.medico.refresh() }
+    await models.diagnostico.refresh()
+    for route in Route.allCases {
+        try render(ShellFrame(route: route, models: models), size: CGSize(width: 1200, height: 780), to: "\(route.rawValue).png")
+    }
+    // Médico y Diagnóstico desplazan en la app; aquí se dibujan enteros en una ventana más alta.
+    for (route, height) in [(Route.medico, 1300.0), (.diagnostico, 1560.0)] {
+        try render(ShellFrame(route: route, models: models), size: CGSize(width: 1200, height: height), to: "\(route.rawValue)-completo.png")
+    }
+    // Inicio con detector falso: el banner del Acceso Completo al Disco no depende de este Mac.
+    for access in [DiskAccess.granted, .denied] {
+        let onboarding = OnboardingModel(
+            runner: FixtureRunner(platform: platform), detector: FakeDetector(result: access),
+            defaults: UserDefaults(suiteName: "io.github.pablichoka.crewdeck.snapshots")!)
+        onboarding.checkAccess()
+        let home = HomeModel(runner: FixtureRunner(platform: platform), onboarding: onboarding)
+        await home.refresh()
+        let frame = HStack(spacing: 0) {
+            Sidebar(selection: .constant(.home))
+            Rectangle().fill(Theme.border).frame(width: 1)
+            HomeScreen(model: home)
+        }
+        .background(Theme.background)
+        try render(frame, size: CGSize(width: 1200, height: 780), to: "home-\(access == .granted ? "con" : "sin")-acceso.png")
+    }
+    try render(gallery(), size: CGSize(width: 900, height: 640), to: "componentes.png")
+    try await onboardingSnapshots()
+    try render(AppIconView(), size: CGSize(width: 1024, height: 1024), scale: 0.5, to: "icono.png")
+}
+
+do {
+    try await snapshots()
+} catch {
+    FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+    exit(1)
 }

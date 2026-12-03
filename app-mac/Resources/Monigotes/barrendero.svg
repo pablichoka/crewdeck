@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+  <title>Barrendero: escoba</title>
+  <circle cx="60" cy="26" r="12"/>
+  <path d="M60 38 V78 M60 78 L46 104 M60 78 L74 104"/>
+  <path d="M60 52 L78 48 M60 56 L70 74"/>
+  <path d="M96 20 L58 98"/>
+  <path d="M52 94 L38 110 M58 98 L50 114 M64 102 L62 116 M46 90 L64 104"/>
+</svg>
