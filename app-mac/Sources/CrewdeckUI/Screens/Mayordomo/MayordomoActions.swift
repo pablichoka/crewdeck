@@ -49,6 +49,9 @@ struct MayordomoTerminalBar: View {
                     .buttonStyle(CrewButtonStyle(accent: accent))
                 Text("El borrado se confirma en Terminal. Crewdeck no borra apps por su cuenta.")
                     .font(Typography.secondary).foregroundStyle(Theme.muted)
+                    // `lineLimit`: sin tope, la columna estrecha que `NavigationSplitView` prueba para medir el
+                    // mínimo envolvía el texto palabra a palabra y exigía ~1170 pt de alto a la ventana.
+                    .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if action.opened {
