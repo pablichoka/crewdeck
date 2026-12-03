@@ -71,7 +71,7 @@ public struct RouteContent: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
+        .background(Theme.background.ignoresSafeArea())
     }
 }
 
@@ -82,8 +82,13 @@ public struct Sidebar: View {
 
     public static let width: CGFloat = 220
 
-    public init(selection: Binding<Route>) {
+    /// Hueco sobre la marca: 28 pt donde nada reserva la barra de título (capturas con `ImageRenderer`);
+    /// en la ventana real la zona segura ya la deja libre.
+    let topPadding: CGFloat
+
+    public init(selection: Binding<Route>, topPadding: CGFloat = 28) {
         _selection = selection
+        self.topPadding = topPadding
     }
 
     public var body: some View {
@@ -93,7 +98,7 @@ public struct Sidebar: View {
                 .tracking(13 * 0.3)
                 .foregroundStyle(Theme.green)
                 .padding(.horizontal, 12)
-                .padding(.top, 28)
+                .padding(.top, topPadding)
                 .padding(.bottom, 20)
             row(.home)
             ForEach(Route.helpers) { row($0) }
@@ -105,7 +110,7 @@ public struct Sidebar: View {
         .padding(.horizontal, 10)
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
-        .background(Theme.surface)
+        .background(Theme.surface.ignoresSafeArea())
     }
 
     private func row(_ route: Route) -> some View {
@@ -141,20 +146,30 @@ public struct Sidebar: View {
 
 /// La ventana de la app: `NavigationSplitView` con la barra lateral y la pantalla elegida.
 public struct AppShell: View {
-    @State private var route: Route = .home
+    @State private var route: Route
     @State private var models: ScreenModels
 
     public init(runner: any CrewdeckRunning) {
+        _route = State(initialValue: .home)
         _models = State(initialValue: ScreenModels(runner: runner))
     }
 
+    /// Pruebas y capturas: mismos modelos ya cargados y ruta inicial elegida.
+    public init(models: ScreenModels, route: Route) {
+        _route = State(initialValue: route)
+        _models = State(initialValue: models)
+    }
+
     public var body: some View {
-        NavigationSplitView {
-            Sidebar(selection: $route)
-                .navigationSplitViewColumnWidth(Sidebar.width)
-        } detail: {
+        // Sin `NavigationSplitView`: su columna lateral y su barra de herramientas pintaban la cabecera de la
+        // pantalla bajo la barra de título. Con `WindowChrome` el contenido ocupa toda la ventana y la barra
+        // de título es zona segura para ambas columnas.
+        HStack(spacing: 0) {
+            Sidebar(selection: $route, topPadding: 12)
+            Rectangle().fill(Theme.border).frame(width: 1).ignoresSafeArea()
             RouteContent(route: route, models: models)
         }
+        .background(WindowChromeView())
         .background(Theme.background)
         .preferredColorScheme(.dark)
         .tint(route.accent)
