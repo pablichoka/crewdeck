@@ -16,7 +16,7 @@ let package = Package(
     targets: [
         .target(name: "CrewdeckKit"),
         // FixtureRunner y StubRunner: solo pruebas, capturas y humo; `Crewdeck.app` no los enlaza.
-        .target(name: "CrewdeckFixtures", dependencies: ["CrewdeckKit"]),
+        .target(name: "CrewdeckFixtures", dependencies: ["CrewdeckKit", "CrewdeckUI"]),
         .target(name: "CrewdeckUI", dependencies: ["CrewdeckKit"]),
         .executableTarget(name: "Crewdeck", dependencies: ["CrewdeckUI", "CrewdeckKit"]),
         .executableTarget(name: "CrewdeckSnapshots", dependencies: ["CrewdeckUI", "CrewdeckKit", "CrewdeckFixtures"]),

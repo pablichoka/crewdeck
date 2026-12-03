@@ -3,6 +3,7 @@ import CrewdeckFixtures
 import CrewdeckKit
 import CrewdeckUI
 import SwiftUI
+// (RealWindow vive en CrewdeckFixtures)
 
 // PNG de cada `Route` con `FixtureRunner` (escala 2) y de los componentes comunes.
 //   CrewdeckSnapshots --out <carpeta> [--platform macos|linux|linux-arch]
@@ -347,8 +348,36 @@ func agentesSnapshots() async throws {
 }
 #endif
 
+/// C10: la ventana REAL (`AppShell` con `NavigationSplitView` en una `NSWindow` titulada), de cada ruta.
+@MainActor
+func realWindowSnapshots() async throws {
+    SnapshotMode.isActive = false
+    let models = ScreenModels(runner: FixtureRunner(platform: platform, overrides: [.software: "software-real"]))
+    await models.home.refresh()
+    await models.mayordomo.refresh()
+    await models.diagnostico.refresh()
+    for route in Route.allCases {
+        let real = RealWindow(models: models, route: route)
+        await real.settle()
+        guard let png = real.bitmap()?.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+        let url = out.appendingPathComponent("ventana-real-\(route.rawValue).png")
+        try png.write(to: url)
+        if let comp = real.compositedPNG() { try comp.write(to: out.appendingPathComponent("ventana-real-\(route.rawValue)-compuesta.png")) }
+        print("\(url.path) (ventana real)")
+        real.close()
+    }
+}
+
 @MainActor
 func snapshots() async throws {
+    if CommandLine.arguments.contains("--ventana-real") {
+#if DEBUG
+        try await realWindowSnapshots()
+        exit(0)
+#else
+        exit(2)
+#endif
+    }
     if CommandLine.arguments.contains("--agentes") {
 #if DEBUG
         SnapshotMode.isActive = true
