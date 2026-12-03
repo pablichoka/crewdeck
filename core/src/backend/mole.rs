@@ -198,11 +198,13 @@ const CANCEL_GRACE: Duration = Duration::from_secs(2);
 const POLL_SLICE: Duration = Duration::from_millis(100);
 
 extern "C" fn on_cancel(sig: libc::c_int) {
-    // Solo llamadas async-signal-safe: lectura y escritura atómicas y killpg.
+    // Solo llamadas async-signal-safe: lectura y escritura atómicas y kill(2). Se usa `kill(-grupo)` y no
+    // `killpg`: POSIX.1-2008 (y `sigaction(2)` de macOS) lista `kill` como async-signal-safe, pero `killpg` no
+    // figura hasta POSIX.1-2024 (`signal-safety(7)` no existe en macOS). `kill(-pgid, sig)` hace lo mismo.
     let group = MO_GROUP.load(Ordering::SeqCst);
     if group > 0 {
-        // SAFETY: killpg es async-signal-safe y solo manda una señal.
-        unsafe { libc::killpg(group, libc::SIGTERM) };
+        // SAFETY: kill es async-signal-safe y solo manda una señal al grupo de `mo`.
+        unsafe { libc::kill(-group, libc::SIGTERM) };
     }
     CANCEL_SIGNAL.store(sig, Ordering::SeqCst);
 }
@@ -258,7 +260,10 @@ fn cancel(child: &mut Child, sig: i32) -> ! {
     while Instant::now() < end && !matches!(child.try_wait(), Ok(Some(_))) {
         std::thread::sleep(Duration::from_millis(20));
     }
-    // SAFETY: igual que arriba; barre a los nietos que sigan vivos.
+    // SAFETY: igual que arriba; barre a los nietos que sigan vivos. Sin carrera real con el `try_wait` de
+    // arriba: aunque haya recogido al líder, el pid sigue reservado mientras quede algún miembro del grupo
+    // (POSIX), y si no queda ninguno `killpg` devuelve ESRCH; que ese pid se reutilice como líder de otro
+    // grupo en esos milisegundos no es realista. Invertir el orden dejaría zombis, así que se deja así.
     unsafe { libc::killpg(group, libc::SIGKILL) };
     let _ = child.wait();
     std::process::exit(128 + sig);
