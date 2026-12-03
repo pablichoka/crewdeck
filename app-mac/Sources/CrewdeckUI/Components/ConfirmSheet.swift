@@ -6,8 +6,13 @@ import SwiftUI
 /// «Cancelar» es el botón por defecto (Intro, Esc y foco inicial); la acción va en color peligro y
 /// nunca es la por defecto, así que Intro no la dispara.
 public struct ConfirmSheet: View {
-    /// Quién responde a Intro: siempre «Cancelar».
-    public static let defaultsToCancel = true
+    public enum Choice: Sendable { case cancel, confirm }
+    public enum Key: Sendable { case returnKey, escape }
+
+    /// Qué botón responde a cada tecla: siempre «Cancelar»; la acción en peligro no tiene atajo.
+    public static func choice(for key: Key) -> Choice { .cancel }
+    /// Botón con el foco al abrir la hoja.
+    public static let initialFocus: Choice = .cancel
     public static let width: CGFloat = 520
 
     let summary: ConfirmSummary
@@ -15,8 +20,7 @@ public struct ConfirmSheet: View {
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
-    private enum Field { case cancel }
-    @FocusState private var focus: Field?
+    @FocusState private var focus: Choice?
 
     public init(summary: ConfirmSummary, accent: Color, onConfirm: @escaping () -> Void, onCancel: @escaping () -> Void) {
         self.summary = summary
@@ -66,9 +70,16 @@ public struct ConfirmSheet: View {
         .background(Theme.surface)
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
-        .defaultFocus($focus, .cancel)
-        .onExitCommand(perform: onCancel)
-        .onAppear { focus = .cancel }
+        .defaultFocus($focus, Self.initialFocus)
+        .onExitCommand { respond(to: .escape) }
+        .onAppear { focus = Self.initialFocus }
+    }
+
+    func respond(to key: Key) {
+        switch Self.choice(for: key) {
+        case .cancel: onCancel()
+        case .confirm: onConfirm()
+        }
     }
 
     private func list(_ rows: [ConfirmSummary.Row], locked: Bool = false) -> some View {

@@ -8,7 +8,10 @@ import Testing
 /// Hoja de confirmación, Papelera y Terminal sobre los modelos de pantalla (fakes, nada real).
 @Suite @MainActor struct ConfirmSheetTests {
     @Test func cancelIsTheDefaultAndTheActionIsDangerNeverDefault() {
-        #expect(ConfirmSheet.defaultsToCancel)
+        // Intro y Esc llevan a «Cancelar»; el foco inicial también. La acción en peligro no tiene tecla.
+        #expect(ConfirmSheet.choice(for: .returnKey) == .cancel)
+        #expect(ConfirmSheet.choice(for: .escape) == .cancel)
+        #expect(ConfirmSheet.initialFocus == .cancel)
         // Peligro con texto negro (3.1): contraste 6,03:1 sobre negro.
         let destructive = CrewButtonStyle(accent: Theme.danger, destructive: true)
         #expect(destructive.destructive)
