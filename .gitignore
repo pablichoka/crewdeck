@@ -2,3 +2,6 @@ target/
 dist/
 .DS_Store
 contracts/samples/candidates/
+scripts/release.env
+*.key
+minisign.key
