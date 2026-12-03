@@ -11,15 +11,19 @@ public struct TypeTag: View {
     let accent: Color
     let forceHover: Bool
 
+    /// Burbuja del tag por debajo: la primera fila no tiene sitio encima (la lista recorta lo que sobresale).
+    let bubbleBelow: Bool
+
     @State private var hovering = false
     @FocusState private var focused: Bool
 
-    public init(text: String, hover: String, spoken: String? = nil, accent: Color, forceHover: Bool = false) {
+    public init(text: String, hover: String, spoken: String? = nil, accent: Color, forceHover: Bool = false, bubbleBelow: Bool = false) {
         self.text = text
         self.hover = hover
         self.spoken = spoken ?? "\(text), \(hover)"
         self.accent = accent
         self.forceHover = forceHover
+        self.bubbleBelow = bubbleBelow
     }
 
     /// Etiqueta de un fichero del Cartógrafo; `nil` si `kind.label` es nulo (no hay etiqueta).
@@ -32,10 +36,10 @@ public struct TypeTag: View {
     }
 
     /// Etiqueta del Mayordomo (I-09): `source` en mayúsculas.
-    public static func source(_ source: String, sizeBytes: Int?, accent: Color = Theme.amber, forceHover: Bool = false) -> TypeTag? {
+    public static func source(_ source: String, sizeBytes: Int?, accent: Color = Theme.amber, forceHover: Bool = false, bubbleBelow: Bool = false) -> TypeTag? {
         guard let text = TypeTagText.label(source: source), let hover = TypeTagText.hover(source: source, sizeBytes: sizeBytes)
         else { return nil }
-        return TypeTag(text: text, hover: hover, accent: accent, forceHover: forceHover)
+        return TypeTag(text: text, hover: hover, accent: accent, forceHover: forceHover, bubbleBelow: bubbleBelow)
     }
 
     public var body: some View {
@@ -59,7 +63,7 @@ public struct TypeTag: View {
                         .background(Theme.surface2)
                         .overlay(RoundedRectangle(cornerRadius: 4).stroke(accent.opacity(0.6), lineWidth: 1))
                         .fixedSize()
-                        .offset(y: -28)
+                        .offset(y: bubbleBelow ? 24 : -28)
                         .allowsHitTesting(false)
                 }
             }

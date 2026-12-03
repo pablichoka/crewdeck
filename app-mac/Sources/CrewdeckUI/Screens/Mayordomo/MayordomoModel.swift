@@ -8,15 +8,31 @@ public final class MayordomoModel {
     public enum Sort: Equatable { case size, name }
     public enum Phase: Equatable { case idle, loading, loaded }
 
+    /// Fila de la lista. `key` es único aunque el contrato repita `id` (la misma app en dos carpetas):
+    /// con claves repetidas `ForEach` superpone o pierde filas.
+    public struct Row: Identifiable, Equatable {
+        public let key: String
+        public let item: SoftwareItem
+        public var id: String { key }
+    }
+
     public let runner: any CrewdeckRunning
 
-    public private(set) var report: SoftwareReport?
+    public private(set) var report: SoftwareReport? {
+        didSet { recompute() }
+    }
     public private(set) var phase: Phase = .idle
     public private(set) var error: Presentacion?
     public private(set) var notice: Presentacion?
     public private(set) var loadedAt: Date?
-    public var sort: Sort = .size
-    public var query = ""
+    /// Inicio de la lectura en curso: el panel de progreso cuenta desde aquí y no desde cada redibujado.
+    public private(set) var loadingStartedAt: Date?
+    public var sort: Sort = .size {
+        didSet { if sort != oldValue { recompute() } }
+    }
+    public var query = "" {
+        didSet { if query != oldValue { recompute() } }
+    }
     /// «Abrir el desinstalador en Terminal…» (I-08).
     public var terminal = TerminalAction()
     /// Solo para las capturas: `id` de la fila cuya burbuja se muestra sin ratón.
@@ -24,29 +40,46 @@ public final class MayordomoModel {
     /// Solo para las capturas: `ImageRenderer` no dibuja `ScrollView` ni `TextField`.
     public var staticRender = false
 
+    /// Filas filtradas por nombre (sin distinguir mayúsculas ni acentos) y ordenadas. Se calculan una vez
+    /// por cambio de lista, búsqueda u orden, no en cada redibujado.
+    public private(set) var visible: [SoftwareItem] = []
+    public private(set) var rows: [Row] = []
+    /// Alguna app trae `last_used`: si ninguna lo trae, la pantalla no reserva la columna.
+    public private(set) var hasLastUsed = false
+
     public init(runner: any CrewdeckRunning) {
         self.runner = runner
     }
 
     public var total: Int? { report?.totalBytes }
 
-    /// Filas filtradas por nombre (sin distinguir mayúsculas ni acentos) y ordenadas.
     /// Por tamaño: de mayor a menor y los `null` al final; el nombre desempata.
-    public var visible: [SoftwareItem] {
+    private func recompute() {
+        let all = report?.items ?? []
+        hasLastUsed = all.contains { ($0.lastUsed ?? 0) > 0 }
         let needle = Self.fold(query.trimmingCharacters(in: .whitespaces))
-        let items = (report?.items ?? []).filter { needle.isEmpty || Self.fold($0.name).contains(needle) }
+        // El nombre se pliega una sola vez por app (el plegado con locale es lo caro del orden).
+        var keyed = all.map { (item: $0, folded: Self.fold($0.name)) }
+        if !needle.isEmpty { keyed = keyed.filter { $0.folded.contains(needle) } }
         switch sort {
         case .name:
-            return items.sorted { Self.fold($0.name) < Self.fold($1.name) }
+            keyed.sort { $0.folded < $1.folded }
         case .size:
-            return items.sorted { a, b in
-                switch (a.sizeBytes, b.sizeBytes) {
+            keyed.sort { a, b in
+                switch (a.item.sizeBytes, b.item.sizeBytes) {
                 case (let x?, let y?) where x != y: return x > y
                 case (_?, nil): return true
                 case (nil, _?): return false
-                default: return Self.fold(a.name) < Self.fold(b.name)
+                default: return a.folded < b.folded
                 }
             }
+        }
+        visible = keyed.map(\.item)
+        var seen: [String: Int] = [:]
+        rows = visible.map { item in
+            let n = seen[item.id, default: 0]
+            seen[item.id] = n + 1
+            return Row(key: n == 0 ? item.id : "\(item.id)#\(n)", item: item)
         }
     }
 
@@ -63,6 +96,7 @@ public final class MayordomoModel {
     public func refresh() async {
         guard phase != .loading else { return }
         phase = .loading
+        loadingStartedAt = Date()
         defer { phase = .loaded }
         do {
             let outcome = try await runner.run(.software, as: SoftwareReport.self)
@@ -77,12 +111,21 @@ public final class MayordomoModel {
         }
     }
 
-    /// «Último uso» (`last_used` es época Unix; `null` → no se pinta).
-    public static func lastUsedText(_ epoch: Int?) -> String? {
-        guard let epoch, epoch > 0 else { return nil }
+    /// Tamaño de la fila; `size_bytes` nulo (Mole no lo midió) se pinta «--».
+    public static func sizeText(_ bytes: Int?) -> String {
+        bytes.map(Bytes.format) ?? "--"
+    }
+
+    private static let dayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "es_ES")
         formatter.dateFormat = "d MMM y"
-        return "Último uso: " + formatter.string(from: Date(timeIntervalSince1970: TimeInterval(epoch)))
+        return formatter
+    }()
+
+    /// «Último uso» (`last_used` es época Unix; `null` → no se pinta).
+    public static func lastUsedText(_ epoch: Int?) -> String? {
+        guard let epoch, epoch > 0 else { return nil }
+        return "Último uso: " + dayFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(epoch)))
     }
 }

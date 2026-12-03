@@ -24,7 +24,7 @@ public struct MayordomoScreen: View {
             if let notice = model.notice { ErrorBanner(notice) }
             MayordomoTerminalBar(action: model.terminal, accent: accent)
             if model.phase == .loading && model.report == nil {
-                TickingProgressPanel(title: "Leyendo las apps instaladas", start: Date(), accent: accent)
+                TickingProgressPanel(title: "Leyendo las apps instaladas", start: model.loadingStartedAt ?? Date(), accent: accent)
             }
             if model.report != nil {
                 controls($model.query)
@@ -76,10 +76,19 @@ public struct MayordomoScreen: View {
             .background(active ? accent : Theme.surface)
     }
 
+    /// Anchos de las columnas: la etiqueta, «Último uso» y el tamaño alinean fila a fila aunque falte un dato.
+    enum Column {
+        static let tag: CGFloat = 96
+        static let lastUsed: CGFloat = 170
+        static let size: CGFloat = 84
+    }
+
     private var list: some View {
+        let rows = model.staticRender ? Array(model.rows.prefix(16)) : model.rows
         let stack = LazyVStack(spacing: 0) {
-            ForEach(model.staticRender ? Array(model.visible.prefix(16)) : model.visible, id: \.id) { item in
-                row(item).zIndex(item.id == model.forcedHoverID ? 1 : 0)
+            ForEach(rows) { row in
+                self.row(row, isFirst: row.key == model.rows.first?.key)
+                    .zIndex(row.item.id == model.forcedHoverID ? 1 : 0)
             }
         }
         return Group {
@@ -101,19 +110,31 @@ public struct MayordomoScreen: View {
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
-    private func row(_ item: SoftwareItem) -> some View {
-        HStack(spacing: 10) {
+    private func row(_ row: MayordomoModel.Row, isFirst: Bool) -> some View {
+        let item = row.item
+        return HStack(spacing: 10) {
+            Group {
+                if let tag = TypeTag.source(
+                    item.source, sizeBytes: item.sizeBytes, accent: accent,
+                    forceHover: item.id == model.forcedHoverID, bubbleBelow: isFirst)
+                {
+                    tag
+                }
+            }
+            .frame(width: Column.tag, alignment: .leading)
             Text(item.name).font(Typography.body).foregroundStyle(Theme.text).lineLimit(1)
-            if let tag = TypeTag.source(item.source, sizeBytes: item.sizeBytes, accent: accent, forceHover: item.id == model.forcedHoverID) {
-                tag
+                .truncationMode(.tail)
+                .help(item.name)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if model.hasLastUsed {
+                Text(MayordomoModel.lastUsedText(item.lastUsed) ?? "")
+                    .font(Typography.secondary).foregroundStyle(Theme.muted).lineLimit(1)
+                    .frame(width: Column.lastUsed, alignment: .trailing)
             }
-            Spacer(minLength: 8)
-            if let used = MayordomoModel.lastUsedText(item.lastUsed) {
-                Text(used).font(Typography.secondary).foregroundStyle(Theme.muted)
-            }
-            if let size = item.sizeBytes {
-                Text(Bytes.format(size)).font(Typography.figure).foregroundStyle(Theme.text).frame(minWidth: 80, alignment: .trailing)
-            }
+            Text(MayordomoModel.sizeText(item.sizeBytes))
+                .font(Typography.figure).foregroundStyle(item.sizeBytes == nil ? Theme.muted : Theme.text)
+                .lineLimit(1)
+                .frame(width: Column.size, alignment: .trailing)
         }
         .padding(.horizontal, 12)
         .frame(height: 34)
