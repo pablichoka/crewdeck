@@ -251,6 +251,37 @@ impl Drop for CancelGuard {
     }
 }
 
+/// Cancelación que no mata el proceso (servidor MCP, `notifications/cancelled`): mientras esté
+/// marcada, `run_captured` termina el grupo de `mo` y devuelve `backend_failed`. Quien la marca
+/// la limpia con [`reset_cancel`] antes de cada operación.
+static CANCEL_REQUESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn request_cancel() {
+    CANCEL_REQUESTED.store(true, Ordering::SeqCst);
+}
+
+pub fn reset_cancel() {
+    CANCEL_REQUESTED.store(false, Ordering::SeqCst);
+}
+
+pub fn cancel_requested() -> bool {
+    CANCEL_REQUESTED.load(Ordering::SeqCst)
+}
+
+/// SIGTERM al grupo, SIGKILL tras la gracia y recogida del líder.
+fn terminate_group(child: &mut Child) {
+    let group = child.id() as libc::pid_t;
+    // SAFETY: el líder no está recogido, así que su pid sigue reservado al grupo que creamos.
+    unsafe { libc::killpg(group, libc::SIGTERM) };
+    let end = Instant::now() + CANCEL_GRACE;
+    while Instant::now() < end && !matches!(child.try_wait(), Ok(Some(_))) {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // SAFETY: igual que arriba; barre a los nietos que sigan vivos.
+    unsafe { libc::killpg(group, libc::SIGKILL) };
+    let _ = child.wait();
+}
+
 /// Termina el grupo de `mo` (SIGTERM, y SIGKILL tras la gracia) y sale con 128+señal.
 fn cancel(child: &mut Child, sig: i32) -> ! {
     let group = child.id() as libc::pid_t;
@@ -289,6 +320,12 @@ pub fn run_captured(mut cmd: Command, timeout: Duration) -> Result<Captured, Err
         let sig = CANCEL_SIGNAL.load(Ordering::SeqCst);
         if sig != 0 {
             cancel(&mut child, sig);
+        }
+        if cancel_requested() {
+            terminate_group(&mut child);
+            MO_GROUP.store(0, Ordering::SeqCst);
+            let _ = (out.finish(), err.finish());
+            return Err(Error::BackendFailed(format!("`{label}` cancelado")));
         }
         let left = deadline.saturating_duration_since(Instant::now());
         match child.wait_timeout(left.min(POLL_SLICE)) {

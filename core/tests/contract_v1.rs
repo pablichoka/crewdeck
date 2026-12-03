@@ -327,7 +327,8 @@ fn default_config() {
         Config {
             profile: Profile::Cli,
             core_source: None,
-            mole_path: None
+            mole_path: None,
+            mcp: Default::default()
         }
     );
 }
