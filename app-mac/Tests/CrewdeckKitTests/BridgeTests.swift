@@ -86,8 +86,8 @@ import Testing
     @Test func watchdogKillsTheProcess() async throws {
         let pidFile = Self.scratchFile("pid")
         defer { try? FileManager.default.removeItem(at: pidFile) }
-        let bridge = Self.bridge("sleep", environment: ["STUB_PIDFILE": pidFile.path], watchdog: .seconds(1))
-        await #expect(throws: BridgeError.watchdogTimeout(seconds: 1)) {
+        let bridge = Self.bridge("sleep", environment: ["STUB_PIDFILE": pidFile.path], watchdog: .seconds(3))
+        await #expect(throws: BridgeError.watchdogTimeout(seconds: 3)) {
             _ = try await bridge.run(.status, as: Status.self)
         }
         try await expectDead(pidFile)
@@ -177,11 +177,19 @@ import Testing
         }
     }
 
-    /// El `pid` del stub deja de existir en menos de 2 s.
+    /// El stub ya escribió su `pid` (espera acotada a 5 s) y después deja de existir en menos de 5 s.
+    /// Sin dormir fijo: reintenta con pausas cortas. El vigilante del test es de 3 s para que el
+    /// arranque en frío (primer `exec` del script, carga alta) no lo dispare antes de que el stub viva.
     private func expectDead(_ pidFile: URL) async throws {
-        let text = try String(contentsOf: pidFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
-        let pid = try #require(pid_t(text))
-        for _ in 0..<40 {
+        var text = ""
+        for _ in 0..<100 {
+            text = (try? String(contentsOf: pidFile, encoding: .utf8))?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !text.isEmpty { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let pid = try #require(pid_t(text), "el stub no llegó a escribir su pid")
+        for _ in 0..<100 {
             if kill(pid, 0) != 0 { return }
             try await Task.sleep(for: .milliseconds(50))
         }
