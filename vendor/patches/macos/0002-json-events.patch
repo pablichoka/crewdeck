@@ -1,5 +1,5 @@
 From 74b80d80429a82a3720db08fa615f81f93bf7736 Mon Sep 17 00:00:00 2001
-From: =?UTF-8?q?Pablo=20Ruiz=20Abell=C3=A1n?= <pablikoruab98@gmail.com>
+From: Crewdeck <crewdeck@localhost>
 Date: Wed, 2 Dec 2026 14:55:27 +0100
 Subject: [PATCH] feat: --json report for mo clean and mo optimize
 

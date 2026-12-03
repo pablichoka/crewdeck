@@ -1,5 +1,5 @@
 From c31396458f03a2b80d01af67f1909728bc3817a0 Mon Sep 17 00:00:00 2001
-From: =?UTF-8?q?Pablo=20Ruiz=20Abell=C3=A1n?= <pablikoruab98@gmail.com>
+From: Crewdeck <crewdeck@localhost>
 Date: Wed, 2 Dec 2026 09:29:26 +0100
 Subject: [PATCH] feat: MOLE_NO_SUDO=1 keeps Mole from ever calling sudo
 
