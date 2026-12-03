@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "Resources"
 SRC = ROOT / "Monigotes" / "src"
 GRID = 32
-HELPERS = ["medico", "cartografo", "barrendero", "mayordomo", "mecanico"]
+HELPERS = ["medico", "cartografo", "barrendero", "mayordomo", "mecanico", "agentes"]
 
 
 def parse(path):
