@@ -53,6 +53,12 @@ func gallery() -> some View {
     .preferredColorScheme(.dark)
 }
 
+#if DEBUG
+/// Papelera falsa: las capturas nunca mueven ficheros reales.
+struct NoopTrasher: Trasher {
+    func trash(_ url: URL) throws {}
+}
+
 /// Detector falso del Acceso Completo al Disco para las capturas del primer arranque.
 struct FakeDetector: DiskAccessDetecting {
     let result: DiskAccess
@@ -170,7 +176,7 @@ func actionSnapshots() async throws {
     if let entries = map.current?.data.entries, entries.count > 6 {
         map.toggle(entries[5].path)
         map.toggle(entries[6].path)
-        map.trash = TrashAction(home: "/Users/user", lock: DestructiveLock())
+        map.trash = TrashAction(trasher: NoopTrasher(), home: "/Users/user", lock: DestructiveLock())
         map.requestTrash()
         if let summary = map.trash.pending?.summary {
             try render(withSheet(screenFrame(.cartografo, CartografoScreen(model: map)), summary, accent: Route.cartografo.accent), size: CGSize(width: 1200, height: 960), to: "cartografo-papelera-hoja.png")
@@ -192,6 +198,7 @@ func actionSnapshots() async throws {
     try render(screenFrame(.barrendero, BarrenderoScreen(model: sweeping)), size: size, to: "barrendero-progreso.png")
     applying.cancel()
 }
+#endif
 
 @MainActor
 func snapshots() async throws {
@@ -200,6 +207,7 @@ func snapshots() async throws {
         try render(AppIconView(), size: CGSize(width: 1024, height: 1024), scale: 1, to: URL(fileURLWithPath: icon).lastPathComponent)
         return
     }
+#if DEBUG
     let models = ScreenModels(runner: FixtureRunner(platform: platform))
     SnapshotMode.isActive = true
     // `ImageRenderer` no ejecuta `.task`: las pantallas de lectura se cargan antes de dibujar.
@@ -233,6 +241,10 @@ func snapshots() async throws {
     try await onboardingSnapshots()
     try await actionSnapshots()
     try render(AppIconView(), size: CGSize(width: 1024, height: 1024), scale: 0.5, to: "icono.png")
+#else
+    FileHandle.standardError.write(Data("las capturas de pantallas solo existen en un build debug; en release solo --icon\n".utf8))
+    exit(2)
+#endif
 }
 
 do {
