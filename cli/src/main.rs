@@ -68,6 +68,8 @@ enum Command {
         #[arg(long, value_name = "ORIGEN")]
         from: Option<String>,
     },
+    /// Servidor MCP por stdio para agentes de IA (docs/mcp.md). Solo habla JSON-RPC por stdout.
+    Mcp,
     #[command(hide = true)]
     Filetypes {
         #[command(subcommand)]
@@ -322,6 +324,16 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             ),
         },
         Command::Doctor { .. } => unreachable!("doctor se atiende antes"),
+        // El protocolo usa el stdin/stdout reales del proceso (el hilo de trabajo escribe en
+        // ellos), no el `out` de `run`; por eso no hay prueba unitaria aquí: `cli/tests/mcp.rs`.
+        Command::Mcp => {
+            eprintln!(
+                "crewdeck mcp: listo por stdio (MCP {})",
+                crewdeck_core::mcp::SUPPORTED_VERSIONS[0]
+            );
+            crewdeck_core::mcp::serve(cfg, std::io::stdin().lock(), std::io::stdout())?;
+            Ok(0)
+        }
         Command::Filetypes {
             command:
                 FiletypesCommand::Coverage {
@@ -559,6 +571,7 @@ mod tests {
             &["status", "--json"][..],
             &["core", "update", "--json"],
             &["doctor", "--json"],
+            &["mcp", "--json"],
         ] {
             let (code, out, _) = go(0, args);
             assert_eq!(code, 2);
