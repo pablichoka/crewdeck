@@ -199,4 +199,24 @@ fn no_personal_paths_in_the_data() {
             assert!(!text.contains(needle), "datos con {needle:?}");
         }
     }
+    // Y el usuario real de esta máquina, leído en ejecución (el literal no se escribe en el repo).
+    let real = std::env::var("USER")
+        .ok()
+        .or_else(|| {
+            std::process::Command::new("whoami")
+                .output()
+                .ok()
+                .and_then(|o| String::from_utf8(o.stdout).ok())
+        })
+        .map(|u| u.trim().to_string())
+        .unwrap_or_default();
+    if real.len() < 4 || real == "user" || real == "root" {
+        eprintln!(
+            "AVISO: usuario ambiguo (marcador `user`, root o muy corto); se omite la comprobación"
+        );
+        return;
+    }
+    for text in [BUILTIN_DATA, BUILTIN_OVERRIDES] {
+        assert!(!text.contains(&real), "los datos contienen el usuario real");
+    }
 }
