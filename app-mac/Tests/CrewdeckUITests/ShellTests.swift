@@ -8,7 +8,7 @@ import Testing
 
 @Suite @MainActor struct ShellTests {
     @Test func routesHaveDistinctShortcutsAndFiveHelpers() {
-        #expect(Route.allCases.count == 7)
+        #expect(Route.allCases.count == 8)
         #expect(Route.helpers.count == 5)
         let keys = Route.allCases.map { String($0.shortcut.character) }
         #expect(Set(keys).count == keys.count)

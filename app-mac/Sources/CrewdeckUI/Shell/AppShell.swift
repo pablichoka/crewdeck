@@ -10,10 +10,13 @@ public final class ScreenModels {
     public let barrendero: BarrenderoModel
     public let mayordomo: MayordomoModel
     public let mecanico: MecanicoModel
+    public let agentes: AgentesModel
     public let diagnostico: DiagnosticoModel
     public let onboarding: OnboardingModel
 
-    public init(runner: any CrewdeckRunning) {
+    /// `agentes`: por defecto el modelo real (no lanza nada hasta abrir la pantalla); pruebas y capturas pasan uno con falsos.
+    public init(runner: any CrewdeckRunning, agentes: AgentesModel? = nil) {
+        self.agentes = agentes ?? AgentesModel()
         home = HomeModel(runner: runner)
         medico = MedicoModel(runner: runner)
         cartografo = CartografoModel(runner: runner)
@@ -38,6 +41,7 @@ public final class ScreenModels {
         case .barrendero: await barrendero.refresh()
         case .mayordomo: await mayordomo.refresh()
         case .mecanico: await mecanico.refresh()
+        case .agentes: await agentes.refresh()
         case .diagnostico: await diagnostico.refresh()
         }
     }
@@ -62,6 +66,7 @@ public struct RouteContent: View {
             case .barrendero: BarrenderoScreen(model: models.barrendero)
             case .mayordomo: MayordomoScreen(model: models.mayordomo)
             case .mecanico: MecanicoScreen(model: models.mecanico)
+            case .agentes: AgentesScreen(model: models.agentes)
             case .diagnostico: DiagnosticoScreen(model: models.diagnostico)
             }
         }
@@ -93,6 +98,7 @@ public struct Sidebar: View {
             row(.home)
             ForEach(Route.helpers) { row($0) }
             Spacer(minLength: 0)
+            row(.agentes)
             row(.diagnostico)
                 .padding(.bottom, 14)
         }
@@ -109,7 +115,7 @@ public struct Sidebar: View {
         } label: {
             HStack(spacing: 10) {
                 Circle()
-                    .fill(Route.helpers.contains(route) || route == .home ? route.accent : Theme.muted)
+                    .fill(Route.helpers.contains(route) || route == .home || route == .agentes ? route.accent : Theme.muted)
                     .frame(width: 8, height: 8)
                     .neonGlow(selected ? route.accent : .clear)
                 Text(route.title)

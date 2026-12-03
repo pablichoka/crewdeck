@@ -29,6 +29,8 @@ public enum Theme {
     public static let magenta = Color(hex: 0xFF2BD6)
     public static let amber = Color(hex: 0xFFB000)
     public static let violet = Color(hex: 0xB266FF)
+    /// Agentes (MCP).
+    public static let orange = Color(hex: 0xFF6A00)
 
     // Estados (no cambian con la sección)
     public static let ok = Color(hex: 0x00FF9C)

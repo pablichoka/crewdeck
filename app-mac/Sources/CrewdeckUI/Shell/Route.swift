@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Destinos de la barra lateral (3.5). El primer arranque no es una ruta: es una hoja.
 public enum Route: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case home, medico, cartografo, barrendero, mayordomo, mecanico, diagnostico
+    case home, medico, cartografo, barrendero, mayordomo, mecanico, agentes, diagnostico
 
     public var id: String { rawValue }
 
@@ -17,6 +17,7 @@ public enum Route: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .barrendero: return "Barrendero"
         case .mayordomo: return "Mayordomo"
         case .mecanico: return "Mecánico"
+        case .agentes: return "Agentes"
         case .diagnostico: return "Diagnóstico"
         }
     }
@@ -24,7 +25,7 @@ public enum Route: String, CaseIterable, Identifiable, Hashable, Sendable {
     /// Comando de `crewdeck` que ejecuta; `nil` en Inicio.
     public var command: String? {
         switch self {
-        case .home: return nil
+        case .home, .agentes: return nil
         case .medico: return "status"
         case .cartografo: return "analyze"
         case .barrendero: return "clean"
@@ -42,6 +43,7 @@ public enum Route: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .barrendero: return "Limpia cachés y restos que sobran."
         case .mayordomo: return "Tus apps y cuánto ocupa cada una."
         case .mecanico: return "Pequeños ajustes de mantenimiento."
+        case .agentes: return "Conecta Claude, Hermes u otro agente por MCP."
         case .diagnostico: return "Si Crewdeck y Mole están en orden."
         }
     }
@@ -53,11 +55,12 @@ public enum Route: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .barrendero: return Theme.magenta
         case .mayordomo: return Theme.amber
         case .mecanico: return Theme.violet
+        case .agentes: return Theme.orange
         case .diagnostico: return Theme.muted
         }
     }
 
-    /// Tecla de ⌘: 0 Inicio, 1 a 5 ayudantes, D Diagnóstico.
+    /// Tecla de ⌘: 0 Inicio, 1 a 5 ayudantes, 6 Agentes, D Diagnóstico.
     public var shortcut: KeyEquivalent {
         switch self {
         case .home: return "0"
@@ -66,6 +69,7 @@ public enum Route: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .barrendero: return "3"
         case .mayordomo: return "4"
         case .mecanico: return "5"
+        case .agentes: return "6"
         case .diagnostico: return "d"
         }
     }
