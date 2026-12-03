@@ -177,7 +177,8 @@ fn a_modified_file_is_a_core_integrity_error_and_nothing_else_breaks() {
         get(&r, "core_integrity").hint.as_deref(),
         Some("crewdeck core update --reinstall")
     );
-    assert_eq!(status(&r, "core_manifest"), CheckStatus::Ok);
+    // Regla 5: un árbol que no verifica no se ejecuta, así que `core_manifest` tampoco pasa.
+    assert_eq!(status(&r, "core_manifest"), CheckStatus::Error);
     assert_eq!(doctor::exit_code(&r), 9);
 
     // Un fichero de más también cuenta.
@@ -239,14 +240,14 @@ fn a_mole_that_calls_sudo_fails_the_probe() {
         ..CoreArgs::default()
     };
     assert!(install::update(&w.env, &cfg(), &args).is_err());
-    // Y con el árbol ya instalado alterado a mano (hash roto y sudo): ambos avisos.
+    // Y con el árbol ya instalado alterado a mano (hash roto y sudo): no se ejecuta (regla 5).
     let mo = w.env.tree("0.8.0-cd1").join("mo");
     let text = std::fs::read_to_string(&mo)
         .unwrap()
         .replace("case ", "sudo -n true\ncase ");
     std::fs::write(&mo, text).unwrap();
     let r = run(&w.env, false, None);
-    assert_eq!(status(&r, "nosudo_probe"), CheckStatus::Error);
+    assert_eq!(status(&r, "nosudo_probe"), CheckStatus::Skipped);
     assert_eq!(status(&r, "core_integrity"), CheckStatus::Error);
 }
 
@@ -262,7 +263,9 @@ fn the_update_guard_is_checked_in_the_installed_tree() {
     });
     std::fs::write(&guard, "# sin guarda\n").unwrap();
     let r = run(&w.env, false, None);
-    assert_eq!(status(&r, "mo_update_guard"), CheckStatus::Error);
+    // Regla 5: la guarda se edita sin tocar el manifiesto, así que el árbol no verifica y no se ejecuta.
+    assert_eq!(status(&r, "core_integrity"), CheckStatus::Error);
+    assert_eq!(status(&r, "mo_update_guard"), CheckStatus::Skipped);
 }
 
 #[test]
@@ -472,4 +475,37 @@ fn exit_codes_follow_12_9() {
         doctor::exit_code(&r),
         if deps == CheckStatus::Error { 9 } else { 8 }
     );
+}
+
+#[test]
+fn a_tampered_tree_is_never_executed_by_doctor() {
+    let w = world("noexec");
+    install_from(&w.env, &w.old);
+    let mark = w.t.path().join("executed");
+    let mo = w.env.tree("0.8.0-cd1").join("mo");
+    let text = std::fs::read_to_string(&mo)
+        .unwrap()
+        .replace("case ", &format!("touch {}\ncase ", mark.display()));
+    std::fs::write(&mo, text).unwrap();
+    let r = run(&w.env, false, None);
+    assert_eq!(status(&r, "core_integrity"), CheckStatus::Error);
+    assert!(!mark.exists(), "doctor ejecutó un `mo` sin verificar");
+    for id in [
+        "core_manifest",
+        "nosudo_probe",
+        "mo_update_guard",
+        "status_contract",
+    ] {
+        assert_ne!(status(&r, id), CheckStatus::Ok, "{id}");
+    }
+}
+
+#[test]
+fn status_contract_is_skipped_without_an_intact_nosudo_shim() {
+    let w = world("status-shim");
+    install_from(&w.env, &w.old);
+    std::fs::remove_file(nosudo::path(&w.env.datos)).unwrap();
+    let r = run(&w.env, false, None);
+    assert_eq!(status(&r, "nosudo_shim"), CheckStatus::Error);
+    assert_eq!(status(&r, "status_contract"), CheckStatus::Skipped);
 }

@@ -165,7 +165,18 @@ pub fn run_with(
         Err(e) => error("mole_located", e, INSTALL),
     });
 
-    package_checks(env, external, &mut c);
+    // Regla 5: se verifica el árbol `current` antes de ejecutar nada de él.
+    let current = if external {
+        None
+    } else {
+        pkg::read_tree(env, "current").ok().flatten()
+    };
+    let integrity = current
+        .as_ref()
+        .map(|t| verify::verify_tree(&t.dir, &t.meta.manifest));
+    let trusted = external || matches!(integrity, Some(Ok(_)));
+
+    package_checks(env, external, integrity, &mut c);
 
     c.push(if nosudo::is_intact(&env.datos) {
         ok(
@@ -180,11 +191,7 @@ pub fn run_with(
         )
     });
 
-    let tree = if external {
-        None
-    } else {
-        pkg::read_tree(env, "current").ok().flatten()
-    };
+    let tree = current.filter(|_| trusted);
     c.push(match &tree {
         Some(t) => match smoke::probe_nosudo(&t.dir, &t.meta.manifest) {
             Ok(()) => ok(
@@ -205,7 +212,14 @@ pub fn run_with(
         },
         None => skipped("mo_update_guard", "sin paquete de crewdeck que mirar"),
     });
+    // P-08: sin el `sudo` falso intacto no se ejecuta `mo`; y un árbol sin verificar tampoco.
     c.push(match &located {
+        Ok(_) if !nosudo::is_intact(&env.datos) => {
+            skipped("status_contract", "sin el `sudo` falso intacto (nosudo_shim)")
+        }
+        Ok(_) if !external && !trusted => {
+            skipped("status_contract", "el paquete no pasa la verificación")
+        }
         Ok(l) => match mole::status_json(&l.path, &nosudo::dir(&env.datos)) {
             Ok(s) => ok(
                 "status_contract",
@@ -252,7 +266,12 @@ pub fn run_with(
 }
 
 /// De `core_manifest` a `core_previous`: lo que dicen los árboles de `current` y `previous`.
-fn package_checks(env: &Env, external: bool, c: &mut Vec<Check>) {
+fn package_checks(
+    env: &Env,
+    external: bool,
+    integrity: Option<Result<usize, Error>>,
+    c: &mut Vec<Check>,
+) {
     const REST: [&str; 4] = [
         "core_integrity",
         "core_patches",
@@ -289,8 +308,9 @@ fn package_checks(env: &Env, external: bool, c: &mut Vec<Check>) {
         }
     };
     let m = &tree.meta.manifest;
-    c.push(manifest_check(env, &tree));
-    c.push(match verify::verify_tree(&tree.dir, m) {
+    let integrity = integrity.unwrap_or_else(|| verify::verify_tree(&tree.dir, m));
+    c.push(manifest_check(env, &tree, integrity.is_ok()));
+    c.push(match integrity {
         Ok(n) => ok("core_integrity", format!("{n} ficheros verificados")),
         Err(e) => error("core_integrity", e, REINSTALL),
     });
@@ -333,7 +353,7 @@ fn package_checks(env: &Env, external: bool, c: &mut Vec<Check>) {
     c.push(previous_check(env));
 }
 
-fn manifest_check(env: &Env, tree: &Tree) -> Check {
+fn manifest_check(env: &Env, tree: &Tree, verified: bool) -> Check {
     let m = &tree.meta.manifest;
     if m.os != env.platform.os || m.arch != env.platform.arch {
         return error(
@@ -343,6 +363,13 @@ fn manifest_check(env: &Env, tree: &Tree) -> Check {
                 m.os, m.arch, env.platform.os, env.platform.arch
             ),
             INSTALL,
+        );
+    }
+    if !verified {
+        return error(
+            "core_manifest",
+            "no se ejecuta `mo --version`: el árbol no pasa la verificación",
+            REINSTALL,
         );
     }
     match smoke::Recorder::new().and_then(|r| smoke::check_version(&tree.dir, m, &r)) {
