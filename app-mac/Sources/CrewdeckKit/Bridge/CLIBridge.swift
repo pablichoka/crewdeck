@@ -6,6 +6,23 @@ public final class CLIBridge: CrewdeckRunning, @unchecked Sendable {
     /// `PATH` de una app abierta desde Finder es mínimo; con este Mole ve `brew` (1.4.8).
     public static let fixedPath = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
+    /// Variables que `crewdeck` puede necesitar (rutas de datos y configuración, idioma); el resto no pasa.
+    static let allowedVariables = [
+        "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR",
+        "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
+    ]
+
+    /// Entorno del proceso hijo, construido con lista blanca y `PATH` fijo; nunca el del proceso padre entero.
+    static func childEnvironment(from parent: [String: String]) -> [String: String] {
+        var env = parent.filter { allowedVariables.contains($0.key) }
+        #if DEBUG
+        // Solo desarrollo: los `crewdeck` falsos de las pruebas leen `STUB_*` y `CREWDECK_*`.
+        for (key, value) in parent where key.hasPrefix("STUB_") || key.hasPrefix("CREWDECK_") { env[key] = value }
+        #endif
+        env["PATH"] = fixedPath
+        return env
+    }
+
     private let locator: Locator
     private let baseEnvironment: [String: String]
     private let watchdogOverride: Duration?
@@ -28,9 +45,7 @@ public final class CLIBridge: CrewdeckRunning, @unchecked Sendable {
         let process = Process()
         process.executableURL = binary
         process.arguments = command.arguments
-        var env = baseEnvironment
-        env["PATH"] = Self.fixedPath
-        process.environment = env
+        process.environment = Self.childEnvironment(from: baseEnvironment)
         process.standardInput = FileHandle.nullDevice
         let out = Pipe()
         let err = Pipe()

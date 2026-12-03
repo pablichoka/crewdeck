@@ -1,4 +1,4 @@
-#if DEBUG
+import CrewdeckKit
 import Foundation
 
 /// Ejecuta un `crewdeck` falso (`Tests/Fixtures/stubs/*.sh`) como proceso, para tests y capturas, y decodifica
@@ -44,4 +44,3 @@ public struct StubRunner: CrewdeckRunning {
 
     public func cancel(_ command: Command) async {}
 }
-#endif

@@ -1,4 +1,5 @@
 import AppKit
+import CrewdeckFixtures
 import CrewdeckKit
 import SwiftUI
 import Testing

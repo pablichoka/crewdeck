@@ -1,3 +1,4 @@
+import CrewdeckKit
 import Foundation
 
 /// Implementa `CrewdeckRunning` leyendo `Tests/Fixtures/crewdeck/<plataforma>/` (tests y capturas).
@@ -21,9 +22,9 @@ public struct FixtureRunner: CrewdeckRunning {
         if let env = ProcessInfo.processInfo.environment["CREWDECK_FIXTURES"], !env.isEmpty {
             return URL(fileURLWithPath: env)
         }
-        // …/app-mac/Sources/CrewdeckKit/Bridge/FixtureRunner.swift → …/app-mac
+        // …/app-mac/Sources/CrewdeckFixtures/FixtureRunner.swift → …/app-mac
         var url = URL(fileURLWithPath: "\(#filePath)")
-        for _ in 0..<4 { url.deleteLastPathComponent() }
+        for _ in 0..<3 { url.deleteLastPathComponent() }
         return url.appendingPathComponent("Tests/Fixtures/crewdeck")
     }
 

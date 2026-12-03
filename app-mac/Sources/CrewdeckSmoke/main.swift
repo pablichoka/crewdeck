@@ -15,9 +15,7 @@ guard let i = args.firstIndex(of: "--bin"), i + 1 < args.count else {
     FileHandle.standardError.write(Data("uso: CrewdeckSmoke --bin <crewdeck>\n".utf8))
     exit(2)
 }
-var environment = ProcessInfo.processInfo.environment
-environment["CREWDECK_BIN"] = args[i + 1]
-let bridge = CLIBridge(locator: Locator(environment: environment, bundleHelper: nil), environment: environment)
+let bridge = CLIBridge(locator: Locator(explicitBinary: args[i + 1], bundleHelper: nil))
 
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("crewdeck-smoke-\(UUID().uuidString)")
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

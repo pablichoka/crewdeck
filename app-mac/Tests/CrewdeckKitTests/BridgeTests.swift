@@ -1,3 +1,4 @@
+import CrewdeckFixtures
 import CrewdeckKit
 import Foundation
 import Testing
@@ -112,6 +113,28 @@ import Testing
             .run(.status, as: Status.self)
         let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
         #expect(lines == ["--json status", CLIBridge.fixedPath])
+    }
+
+    @Test func childEnvironmentIsAnExplicitAllowlist() async throws {
+        let file = Self.scratchFile("env")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let parent = [
+            "STUB_ARGSFILE": file.path, "HOME": "/casa", "LANG": "es_ES.UTF-8", "PATH": "/solo/yo",
+            "SECRET_TOKEN": "no-debe-llegar", "DYLD_INSERT_LIBRARIES": "/x.dylib", "XDG_DATA_HOME": "/datos",
+        ]
+        _ = try await Self.bridge("env", environment: parent).run(.status, as: Status.self)
+        let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init)
+        let child = Dictionary(
+            uniqueKeysWithValues: lines.compactMap { line -> (String, String)? in
+                guard let eq = line.firstIndex(of: "=") else { return nil }
+                return (String(line[..<eq]), String(line[line.index(after: eq)...]))
+            })
+        #expect(child["HOME"] == "/casa")
+        #expect(child["LANG"] == "es_ES.UTF-8")
+        #expect(child["XDG_DATA_HOME"] == "/datos")
+        #expect(child["PATH"] == CLIBridge.fixedPath)
+        #expect(child["SECRET_TOKEN"] == nil)
+        #expect(child["DYLD_INSERT_LIBRARIES"] == nil)
     }
 
     @Test func missingBinaryListsWhatWasSearched() async {

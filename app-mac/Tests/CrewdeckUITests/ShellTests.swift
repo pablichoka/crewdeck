@@ -1,3 +1,4 @@
+import CrewdeckFixtures
 import CrewdeckKit
 import Foundation
 import SwiftUI

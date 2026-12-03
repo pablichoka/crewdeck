@@ -29,6 +29,18 @@ import Testing
         #expect(try locator.locate() == dev)
     }
 
+    @Test func explicitBinaryBeatsEnvironmentAndBundle() throws {
+        let dir = try Self.scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let explicit = try Self.tool(dir, "smoke/crewdeck")
+        let dev = try Self.tool(dir, "dev/crewdeck")
+        let bundle = try Self.tool(dir, "App.app/Contents/Helpers/crewdeck")
+        let locator = Locator(
+            environment: ["CREWDECK_BIN": dev.path], explicitBinary: explicit.path, bundleHelper: bundle,
+            home: dir.appendingPathComponent("home"))
+        #expect(try locator.locate() == explicit)
+    }
+
     @Test func bundleBeforeLocalBin() throws {
         let dir = try Self.scratch()
         defer { try? FileManager.default.removeItem(at: dir) }
