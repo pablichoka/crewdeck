@@ -384,6 +384,56 @@ fn an_external_mole_skips_the_package_checks_with_a_warning() {
 }
 
 #[test]
+fn a_mole_in_another_tree_inside_datos_is_never_executed() {
+    let w = world("othertree");
+    install_from(&w.env, &w.old);
+    // Un `mo` dentro de <datos> pero fuera de `current`: dejaría una marca si se ejecutase.
+    let other = w.env.datos.join("mole-other");
+    std::fs::create_dir_all(&other).unwrap();
+    let mark = other.join("ran");
+    let mo = other.join("mo");
+    std::fs::write(
+        &mo,
+        format!("#!/bin/sh\ntouch '{}'\nexit 0\n", mark.display()),
+    )
+    .unwrap();
+    std::fs::set_permissions(&mo, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let mut env = w.env.clone();
+    env.mole_env = Some(mo.into_os_string());
+    let r = run(&env, false, None);
+    assert!(!mark.exists(), "doctor ejecutó un `mo` que no es `current`");
+    assert_eq!(status(&r, "mole_located"), CheckStatus::Warn);
+    assert_eq!(status(&r, "status_contract"), CheckStatus::Skipped);
+}
+
+#[test]
+fn a_tree_that_passes_integrity_but_lacks_the_update_guard_is_an_error() {
+    // Árbol íntegro (el manifiesto instalado acepta el fichero cambiado): solo la guarda lo delata.
+    let w = world("guard-intact");
+    install_from(&w.env, &w.old);
+    let linux = w.env.platform.os == "linux";
+    let rel = if linux {
+        "bin/update.sh"
+    } else {
+        "lib/manage/update.sh"
+    };
+    let tree = w.env.tree("0.8.0-cd1");
+    let body = b"# sin guarda\n";
+    std::fs::write(tree.join(rel), body).unwrap();
+    let file = tree.join(crewdeck_core::pkg::INSTALLED_FILE);
+    let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    for f in v["manifest"]["files"].as_array_mut().unwrap() {
+        if f["path"] == rel {
+            f["sha256"] = crewdeck_core::pkg::util::sha256_hex(body).into();
+        }
+    }
+    std::fs::write(&file, serde_json::to_vec(&v).unwrap()).unwrap();
+    let r = run(&w.env, false, None);
+    assert_eq!(status(&r, "core_integrity"), CheckStatus::Ok);
+    assert_eq!(status(&r, "mo_update_guard"), CheckStatus::Error);
+}
+
+#[test]
 fn online_compares_with_the_origin_and_offline_never_asks() {
     let w = world("online");
     install_from(&w.env, &w.old);

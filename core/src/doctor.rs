@@ -122,6 +122,14 @@ fn data_dir_check(env: &Env) -> Check {
     ok(id, d.display().to_string())
 }
 
+/// ¿`mo` está dentro del árbol al que apunta `<datos>/current`? (rutas canónicas)
+fn in_current(env: &Env, mo: &Path) -> bool {
+    let (Ok(cur), Ok(mo)) = (env.datos.join("current").canonicalize(), mo.canonicalize()) else {
+        return false;
+    };
+    mo.starts_with(cur)
+}
+
 pub fn run(cfg: &Config, online: bool, from: Option<&str>) -> Result<DoctorReport, Error> {
     run_with(&Env::from_process()?, cfg, online, from)
 }
@@ -152,7 +160,18 @@ pub fn run_with(
     );
     let external = matches!(&located, Ok(l)
         if l.source != mole::MoSource::Current && !l.path.starts_with(&env.datos));
+    // El `mo` realmente ejecutado debe vivir en el árbol `current`: otro árbol de <datos> no está
+    // cubierto por la verificación de `current`.
+    let foreign = matches!(&located, Ok(l) if !external && !in_current(env, &l.path));
     c.push(match &located {
+        Ok(l) if foreign => warn(
+            "mole_located",
+            format!(
+                "`mo` sale de {}, que no es el árbol `current`: no se ejecuta",
+                l.path.display()
+            ),
+            Some("quita CREWDECK_MOLE o `mole_path` para usar el Mole instalado por crewdeck"),
+        ),
         Ok(l) if external => warn(
             "mole_located",
             format!(
@@ -217,6 +236,10 @@ pub fn run_with(
         Ok(_) if !nosudo::is_intact(&env.datos) => skipped(
             "status_contract",
             "sin el `sudo` falso intacto (nosudo_shim)",
+        ),
+        Ok(_) if foreign => skipped(
+            "status_contract",
+            "el `mo` no es el del árbol `current` verificado",
         ),
         Ok(_) if !external && !trusted => {
             skipped("status_contract", "el paquete no pasa la verificación")
