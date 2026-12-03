@@ -9,8 +9,9 @@ Cómo se conecta, el modelo de amenazas y la política de `allow_apply` están e
 
 ## Transporte y protocolo
 
-stdio, JSON-RPC 2.0, un mensaje por línea. Especificación MCP **2025-11-25**; también `2025-06-18`, `2025-03-26` y
-`2024-11-05`. Capacidades: solo `tools`. Mensajes: `initialize`, `notifications/initialized`, `ping`, `tools/list`,
+stdio, JSON-RPC 2.0, un mensaje por línea. Especificación MCP **2025-11-25**; también `2025-06-18`. No se anuncian
+`2025-03-26` ni `2024-11-05` (admiten lotes JSON-RPC, que este servidor rechaza con `-32600`): quien las pida recibe
+`2025-11-25`. Capacidades: solo `tools`. Mensajes: `initialize`, `notifications/initialized`, `ping`, `tools/list`,
 `tools/call`, `notifications/cancelled`.
 
 ## Resultado de `tools/call`
@@ -23,7 +24,8 @@ stdio, JSON-RPC 2.0, un mensaje por línea. Especificación MCP **2025-11-25**; 
 
 - `structuredContent` es el envoltorio de `v1.md` §1 (`os` y `backend` solo en `status`, `analyze`, `clean`, `optimize`,
   `software`). En fallo, `isError: true` y el envoltorio de error (`kind: "error"`, `error.kind` de `v1.md` §2).
-  Las herramientas anuncian un `outputSchema` mínimo (`schema_version` y `kind`), que cumplen los dos casos.
+  Las herramientas anuncian un `outputSchema` mínimo (`schema_version` y `kind`), que cumplen los dos casos y también el
+  error interno por pánico de una herramienta (`error.kind: "internal"`).
 - `structuredContent.mcp` (opcional, objeto): `truncated` = `[{path, total, shown}]` por cada lista recortada (`path`
   relativo al envoltorio, p. ej. `data.items`), y `preview` en las vistas previas cuando `allow_apply` está activo
   (`preview_id`, `expires_in_seconds`, `apply_tool`, `confirm`, `note`).

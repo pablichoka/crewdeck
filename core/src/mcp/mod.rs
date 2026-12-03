@@ -14,6 +14,7 @@ pub mod tools;
 
 use crate::backend::mole;
 use crate::config::Config;
+use crate::contract::Envelope;
 use crate::error::Error;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
@@ -24,8 +25,9 @@ use std::time::Duration;
 use tools::Tools;
 
 /// De la más reciente a la más antigua. La más reciente es la de la especificación vigente
-/// (modelcontextprotocol.io, 2025-11-25).
-pub const SUPPORTED_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+/// (modelcontextprotocol.io, 2025-11-25). Solo versiones sin lotes JSON-RPC: 2025-03-26 y
+/// 2024-11-05 los admiten y este servidor no, así que no se anuncian.
+pub const SUPPORTED_VERSIONS: [&str; 2] = ["2025-11-25", "2025-06-18"];
 /// Una petición más larga se rechaza sin leerla entera en memoria.
 pub const MAX_REQUEST_BYTES: usize = 1024 * 1024;
 /// Al cerrarse stdin, tiempo que se da a una llamada en curso antes de cancelarla.
@@ -41,6 +43,8 @@ const INVALID_PARAMS: i64 = -32602;
 #[derive(Default)]
 struct State {
     inflight: Option<Value>,
+    /// Ids de `tools/call` recibidas y aún no arrancadas.
+    queued: Vec<Value>,
     cancelled: Vec<Value>,
 }
 
@@ -128,7 +132,9 @@ impl<W: Write> Shared<W> {
         let mut st = self.state();
         if st.inflight.as_ref() == Some(id) {
             mole::request_cancel();
-        } else if st.cancelled.len() < MAX_CANCELLED_IDS {
+        } else if st.queued.contains(id) && st.cancelled.len() < MAX_CANCELLED_IDS {
+            // Solo una llamada ya recibida y aún en cola; un id desconocido se ignora para no
+            // descartar una petición posterior que lo reutilice.
             st.cancelled.push(id.clone());
         }
     }
@@ -232,6 +238,7 @@ impl<W: Write> Shared<W> {
                 &format!("herramienta desconocida: {name}"),
             );
         }
+        self.state().queued.push(id.clone());
         let _ = jobs.send(Job {
             id: id.clone(),
             name: name.to_string(),
@@ -242,6 +249,9 @@ impl<W: Write> Shared<W> {
     fn work(&self, job: Job) {
         {
             let mut st = self.state();
+            if let Some(p) = st.queued.iter().position(|q| *q == job.id) {
+                st.queued.remove(p);
+            }
             if self.closing.load(Ordering::SeqCst) {
                 return;
             }
@@ -264,18 +274,27 @@ impl<W: Write> Shared<W> {
         if cancelled {
             return;
         }
-        let result = match outcome {
-            Ok(o) => json!({
-                "content": [{"type": "text", "text": o.text}],
-                "structuredContent": o.structured,
-                "isError": o.is_error
-            }),
-            Err(_) => json!({
-                "content": [{"type": "text", "text": "Error interno de crewdeck mcp"}],
+        self.reply(&job.id, call_result(outcome));
+    }
+}
+
+/// `result` de un `tools/call`. Si la herramienta entró en pánico también lleva
+/// `structuredContent` (las herramientas declaran `outputSchema`).
+fn call_result(outcome: std::thread::Result<tools::Outcome>) -> Value {
+    match outcome {
+        Ok(o) => json!({
+            "content": [{"type": "text", "text": o.text}],
+            "structuredContent": o.structured,
+            "isError": o.is_error
+        }),
+        Err(_) => {
+            let e = Error::Internal("Error interno de crewdeck mcp".to_string());
+            json!({
+                "content": [{"type": "text", "text": e.to_string()}],
+                "structuredContent": Envelope::failure(e.body()),
                 "isError": true
-            }),
-        };
-        self.reply(&job.id, result);
+            })
+        }
     }
 }
 
@@ -325,4 +344,19 @@ where
     }
     let _ = worker.join();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_still_returns_structured_content_valid_for_the_output_schema() {
+        let r = call_result(Err(Box::new("boom")));
+        assert_eq!(r["isError"], true);
+        let schema = Tools::new(Config::default()).list()[0]["outputSchema"].clone();
+        args::validate(&schema, &r["structuredContent"]).unwrap();
+        assert_eq!(r["structuredContent"]["kind"], "error");
+        assert_eq!(r["structuredContent"]["error"]["kind"], "internal");
+    }
 }

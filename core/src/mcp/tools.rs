@@ -282,9 +282,10 @@ fn expand(b: &dyn Backend, v: &mut Value, depth: i64, budget: &mut u8) {
     }
 }
 
+/// Primeros bytes de un fichero normal. `path` ya viene canonizado y comprobado.
 fn head_of(path: &Path) -> Option<Vec<u8>> {
     use std::io::Read;
-    if !std::fs::symlink_metadata(path).ok()?.is_file() {
+    if !std::fs::metadata(path).ok()?.is_file() {
         return None;
     }
     let mut buf = vec![0u8; HEAD_BYTES];
@@ -320,14 +321,15 @@ fn classify_input(args: &Value) -> Result<Done, Error> {
         let home = home()?;
         let lex = safety::lexical(raw, &home)?;
         let trailing_slash = raw.ends_with('/');
+        // Solo se lee lo que resuelve (sin enlaces) a una ruta permitida: la misma regla que `analyze`.
+        let real = safety::resolve_existing_in(raw, &home).ok();
         let meta = std::fs::symlink_metadata(&lex.path).ok();
-        let is_dir = trailing_slash || meta.as_ref().is_some_and(|m| m.is_dir());
-        let real_home = std::fs::canonicalize(&home).unwrap_or_else(|_| home.clone());
-        let readable = !safety::is_blocked(&lex.path, &[home.as_path(), real_home.as_path()]);
-        let head = if is_dir || !readable {
-            None
-        } else {
-            head_of(&lex.path)
+        let is_dir = trailing_slash
+            || meta.as_ref().is_some_and(|m| m.is_dir())
+            || real.as_ref().is_some_and(|r| r.is_dir());
+        let head = match &real {
+            Some(r) if !is_dir => head_of(r),
+            _ => None,
         };
         let kind = filetype::classify_path(&lex.path, is_dir, head.as_deref());
         let name = lex

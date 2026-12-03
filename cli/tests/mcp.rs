@@ -301,10 +301,12 @@ fn handshake_negotiates_versions_and_answers_ping() {
     );
     assert!(r["result"]["capabilities"]["tools"].is_object());
     assert!(r["result"]["capabilities"].get("resources").is_none());
+    // Solo se anuncian versiones sin lotes JSON-RPC (>= 2025-06-18): las anteriores los admiten y
+    // este servidor no, así que se responde la más reciente y el cliente decide.
     for (asked, expected) in [
         ("2025-06-18", "2025-06-18"),
-        ("2025-03-26", "2025-03-26"),
-        ("2024-11-05", "2024-11-05"),
+        ("2025-03-26", "2025-11-25"),
+        ("2024-11-05", "2025-11-25"),
         ("1999-01-01", "2025-11-25"),
     ] {
         let r = s.request(
@@ -509,6 +511,125 @@ fn analyze_depth_expands_largest_subdirectories_only() {
 
     let r = s.call("crewdeck_analyze", json!({"path": "~", "depth": 4}));
     assert_eq!(r["isError"], true);
+    s.finish();
+}
+
+#[test]
+fn links_are_resolved_before_the_blocklist_in_every_path_tool() {
+    use std::os::unix::fs::symlink;
+    let sb = Sandbox::new("links");
+    let home = sb.home();
+    std::fs::create_dir_all(home.join(".ssh")).unwrap();
+    std::fs::write(home.join(".ssh/notes"), b"%PDF-1.7 secreto").unwrap();
+    std::fs::write(home.join("normal"), b"%PDF-1.7 normal").unwrap();
+    symlink(home.join(".ssh"), home.join("atajo")).unwrap();
+    symlink(".ssh/notes", home.join("ficha")).unwrap();
+    symlink("ficha", home.join("cadena")).unwrap();
+    symlink("atajo", home.join("cadena-dir")).unwrap();
+    symlink("normal", home.join("enlace-normal")).unwrap();
+    symlink("no-existe", home.join("roto")).unwrap();
+    let mut s = sb.spawn("");
+    s.initialize();
+    let cat = |r: &Value| {
+        r["structuredContent"]["data"]["kind"]["category"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+
+    // La firma del fichero (PDF = document) solo sale si de verdad se lee: tras un enlace a una
+    // ruta bloqueada no se lee, ni por directorio, ni por fichero, ni encadenado.
+    for p in [
+        "atajo/notes",
+        "~/atajo/notes",
+        "ficha",
+        "cadena",
+        "cadena-dir/notes",
+    ] {
+        let r = s.call("crewdeck_filetype", json!({"path": p}));
+        assert_ne!(cat(&r), "document", "{p}: {r}");
+    }
+    // Un enlace a un fichero normal sí se sigue.
+    let r = s.call("crewdeck_filetype", json!({"path": "enlace-normal"}));
+    assert_eq!(cat(&r), "document", "{r}");
+    // Un enlace roto no falla: se clasifica por el nombre.
+    let r = s.call("crewdeck_filetype", json!({"path": "roto"}));
+    assert_eq!(r["isError"], false, "{r}");
+    assert_ne!(cat(&r), "document");
+
+    // `analyze` rechaza los mismos enlaces y los rotos; `mo` no llega a lanzarse.
+    for p in [
+        "atajo",
+        "ficha",
+        "cadena",
+        "cadena-dir",
+        "atajo/notes",
+        "roto",
+    ] {
+        let r = s.call("crewdeck_analyze", json!({"path": p}));
+        assert_eq!(r["isError"], true, "{p}: {r}");
+    }
+    assert!(!sb.log().contains("analyze"), "{}", sb.log());
+    s.finish();
+}
+
+#[test]
+fn cancelling_an_unknown_id_does_not_discard_a_later_request() {
+    let sb = Sandbox::new("cancel-unknown");
+    let mut s = sb.spawn("");
+    s.initialize();
+    let id = s.next_id;
+    s.next_id += 1;
+    // Nadie pidió `id` todavía: la cancelación se ignora.
+    s.send(&json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":id}}));
+    s.send(&json!({"jsonrpc":"2.0","id":id,"method":"tools/call",
+        "params":{"name":"crewdeck_status","arguments":{}}}));
+    let r = s.await_id(&json!(id));
+    assert_eq!(r["result"]["isError"], false, "{r}");
+    s.finish();
+}
+
+#[test]
+fn cancelling_a_queued_call_drops_it_without_response() {
+    let sb = Sandbox::new("cancel-queued");
+    std::fs::create_dir_all(sb.home().join("slow")).unwrap();
+    let mut s = sb.spawn("");
+    s.initialize();
+    let slow = s.next_id;
+    let queued = s.next_id + 1;
+    s.next_id += 2;
+    s.send(&json!({"jsonrpc":"2.0","id":slow,"method":"tools/call",
+        "params":{"name":"crewdeck_analyze","arguments":{"path":"slow"}}}));
+    let pid = wait_for_pid(&sb);
+    s.send(&json!({"jsonrpc":"2.0","id":queued,"method":"tools/call",
+        "params":{"name":"crewdeck_status","arguments":{}}}));
+    s.send(
+        &json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":queued}}),
+    );
+    s.send(
+        &json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":slow}}),
+    );
+    wait_dead(pid);
+    let ping = s.next_id;
+    s.next_id += 1;
+    s.send(&json!({"jsonrpc":"2.0","id":ping,"method":"ping"}));
+    loop {
+        let m = s.recv();
+        assert_ne!(
+            m["id"],
+            json!(queued),
+            "respuesta a una llamada cancelada: {m}"
+        );
+        assert_ne!(
+            m["id"],
+            json!(slow),
+            "respuesta a una llamada cancelada: {m}"
+        );
+        if m["id"] == json!(ping) {
+            break;
+        }
+    }
+    assert!(!sb.log().contains("status"), "{}", sb.log());
     s.finish();
 }
 

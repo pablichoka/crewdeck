@@ -11,8 +11,9 @@ Las dos herramientas que cambian el sistema (`*_apply`) ni aparecen en la lista 
 ## Protocolo
 
 - Especificación: MCP **2025-11-25** (la vigente en modelcontextprotocol.io al escribir esto).
-- Versiones que acepta: `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`. Si el cliente pide una de ellas, se le
-  responde la misma; si pide otra, se responde `2025-11-25` y el cliente decide si sigue.
+- Versiones que acepta: `2025-11-25` y `2025-06-18`. Si el cliente pide una de ellas, se le responde la misma; si pide
+  otra (incluidas `2025-03-26` y `2024-11-05`), se responde `2025-11-25` y el cliente decide si sigue. Las dos antiguas
+  no se anuncian porque admiten lotes JSON-RPC y este servidor no.
 - Mensajes: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call` y `notifications/cancelled`.
   Capacidades anunciadas: solo `tools` (sin `listChanged`, sin recursos ni prompts). `tools/list` no pagina.
 - Los lotes JSON-RPC (arrays) no se admiten (MCP los quitó en 2025-06-18): se responde `-32600`.
@@ -22,6 +23,9 @@ Las dos herramientas que cambian el sistema (`*_apply`) ni aparecen en la lista 
 - Cancelación: si el cliente manda `notifications/cancelled` con el `requestId` de una llamada, se termina el grupo de
   procesos de `mo` (SIGTERM, y SIGKILL a los 2 s) y **no se envía respuesta** a esa petición (así lo pide la
   especificación). Las llamadas se ejecutan de una en una; `ping` y las cancelaciones se atienden aunque una esté en curso.
+  La cancelación de un id que no está en curso ni en cola se ignora (no afecta a una petición posterior con ese id).
+- Un fallo interno (pánico) de una herramienta vuelve como `isError: true` con `structuredContent` de error
+  (`error.kind: "internal"`), válido con su `outputSchema`.
 - Cierre: al cerrarse stdin el servidor termina con código 0. Una llamada en curso tiene 2 s para acabar; si no, se cancela.
 - stdout solo lleva JSON-RPC. Lo demás (un aviso de arranque) va a stderr.
 
@@ -189,7 +193,9 @@ instrucciones) o ser directamente malicioso. Todo lo que manda es entrada no fia
 
 **No puede:**
 - Leer contenido de ficheros: ninguna herramienta lo devuelve. `filetype` lee como mucho los 512 primeros bytes de un
-  fichero normal para reconocer su firma, y solo devuelve la categoría.
+  fichero normal para reconocer su firma, y solo devuelve la categoría. Antes de leer resuelve los enlaces simbólicos y
+  aplica la lista de rutas sensibles al destino real: un enlace hacia `~/.ssh` (directo, encadenado o a un fichero) se
+  clasifica solo por el nombre, sin leerlo; un enlace roto, igual.
 - Borrar o modificar nada: sin `allow_apply` las herramientas destructivas no existen.
 - Ejecutar comandos: no hay shell; `mo` se lanza con una lista de argumentos y las rutas que empiezan por `-` se prefijan
   con `./`. No hay herramientas que reciban comandos o argumentos libres.
