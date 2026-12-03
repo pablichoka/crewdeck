@@ -27,6 +27,8 @@ import Testing
             "optimize": data(ActionReport.self), "optimize-applied": data(ActionReport.self),
             "manual-clean-applied-privileges": data(ActionReport.self),
             "software": data(SoftwareReport.self), "manual-software-empty": data(SoftwareReport.self),
+            "software-real": data(SoftwareReport.self), "software-long": data(SoftwareReport.self),
+            "software-edge": data(SoftwareReport.self),
             "core-status": data(CoreStatus.self), "manual-core-status-installed": data(CoreStatus.self),
             "doctor": data(DoctorReport.self), "manual-doctor-errors": data(DoctorReport.self),
             "manual-core-update": data(CoreUpdate.self), "manual-core-rollback": data(CoreRollback.self),
