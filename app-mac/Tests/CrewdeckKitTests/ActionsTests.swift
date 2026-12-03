@@ -142,6 +142,44 @@ final class FakeOpener: Opener, @unchecked Sendable {
         #expect(throws: TrashRefusal.isAnalyzedRoot) { try nested.check("/Users/test/Documents") }
     }
 
+    @Test func policyRefusesLibraryExceptInsideCachesAndLogs() throws {
+        let policy = TrashPolicy(home: "/Users/test", root: "/Users/test/Downloads")
+        for path in [
+            "/Users/test/Library", "/Users/test/Library/", "/Users/test/Library/Preferences/x.plist",
+            "/Users/test/Library/Application Support/App", "/Users/test/Library/Keychains/login.keychain-db",
+            "/Users/test/library/mail", "/Users/test/Library/Caches", "/Users/test/Library/Logs",
+            "/Users/test/Library/CachesX/y", "/Users/test/Library/Logs/../Preferences/x",
+            "/Users/test/Library/Caches/../Mail", "/Users/test/Documents/../Library/Mail",
+        ] {
+            #expect(throws: TrashRefusal.protectedLibrary, "\(path)") { try policy.check(path) }
+        }
+        try policy.check("/Users/test/Library/Caches/com.app")
+        try policy.check("/Users/test/Library/Caches/com.app/blob")
+        try policy.check("/Users/test/Library/Logs/DiagnosticReports/x.ips")
+        try policy.check("/Users/test/Libraryfoo/x")
+    }
+
+    @Test func policyRefusesSymlinksIntoLibrary() throws {
+        let fm = FileManager.default
+        let home = fm.temporaryDirectory.appendingPathComponent("crewdeck-trash-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        let prefs = home.appendingPathComponent("Library/Preferences")
+        let caches = home.appendingPathComponent("Library/Caches/app")
+        let downloads = home.appendingPathComponent("Downloads")
+        for dir in [prefs, caches, downloads] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        try fm.createSymbolicLink(at: downloads.appendingPathComponent("link"), withDestinationURL: prefs)
+        try fm.createSymbolicLink(at: downloads.appendingPathComponent("lib"), withDestinationURL: home.appendingPathComponent("Library"))
+        try fm.createSymbolicLink(at: downloads.appendingPathComponent("cachelink"), withDestinationURL: caches)
+        let policy = TrashPolicy(home: home.path, root: downloads.path)
+        // El enlace en sí, un camino que pasa por él y `..` tras el enlace.
+        #expect(throws: TrashRefusal.protectedLibrary) { try policy.check(downloads.path + "/link") }
+        #expect(throws: TrashRefusal.protectedLibrary) { try policy.check(downloads.path + "/link/x.plist") }
+        #expect(throws: TrashRefusal.protectedLibrary) { try policy.check(downloads.path + "/lib/Mail") }
+        #expect(throws: TrashRefusal.protectedLibrary) { try policy.check(downloads.path + "/link/../Mail") }
+        // Un enlace hacia Caches es recuperable y se permite.
+        try policy.check(downloads.path + "/cachelink/x")
+    }
+
     @Test func refusedSelectionOpensNoSheetAndMovesNothing() async {
         let trasher = FakeTrasher()
         let trash = action(trasher)
@@ -219,16 +257,32 @@ final class FakeOpener: Opener, @unchecked Sendable {
         #expect(file.deletingLastPathComponent().path == dir.path)
         #expect(file.pathExtension == "command")
         let text = try String(contentsOf: file, encoding: .utf8)
-        #expect(text == "#!/bin/bash\nexec '/Applications/Crewdeck.app/Contents/Helpers/crewdeck' software\n")
+        #expect(text == "#!/bin/bash\nrm -f -- \"$0\"\nexec '/Applications/Crewdeck.app/Contents/Helpers/crewdeck' software\n")
         #expect(!text.contains("--json"))
         let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
         #expect(mode == 0o700)
     }
 
+    @Test func theCommandFileDeletesItselfWhenItRuns() throws {
+        // Se ejecuta el script generado, pero con un ayudante de prueba (`/usr/bin/true`), nunca el `crewdeck` real.
+        let dir = try scratch()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let launcher = TerminalLauncher(opener: FakeOpener(), locate: { URL(fileURLWithPath: "/usr/bin/true") }, directory: dir)
+        let file = try launcher.launch()
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/bin/bash")
+        shell.arguments = [file.path]
+        try shell.run()
+        shell.waitUntilExit()
+        #expect(shell.terminationStatus == 0)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func pathsWithSpacesAndQuotesStayInsideTheQuotes() {
         let nasty = "/tmp/My Apps/it's \"x\" $(touch pwn) `id`/crewdeck"
         #expect(TerminalLauncher.script(helper: nasty)
-            == "#!/bin/bash\nexec '/tmp/My Apps/it'\\''s \"x\" $(touch pwn) `id`/crewdeck' software\n")
+            == "#!/bin/bash\nrm -f -- \"$0\"\nexec '/tmp/My Apps/it'\\''s \"x\" $(touch pwn) `id`/crewdeck' software\n")
     }
 
     @Test func theShellReadsTheQuotedPathBackUnchanged() throws {

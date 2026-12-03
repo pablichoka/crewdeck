@@ -19,6 +19,7 @@ public enum TrashRefusal: Error, Equatable, Sendable {
     case outsideHome
     case isHome
     case isAnalyzedRoot
+    case protectedLibrary
 
     public var text: String {
         switch self {
@@ -26,12 +27,14 @@ public enum TrashRefusal: Error, Equatable, Sendable {
         case .outsideHome: return "Solo se puede mover a la Papelera lo que está dentro de tu carpeta personal."
         case .isHome: return "No se mueve tu carpeta personal."
         case .isAnalyzedRoot: return "No se mueve la carpeta que estás analizando."
+        case .protectedLibrary: return "Lo de ~/Library no se mueve a la Papelera, salvo el contenido de Caches y Logs."
         }
     }
 }
 
 /// Qué se puede mover a la Papelera (I-07): solo dentro de `$HOME`, nunca `$HOME` ni la carpeta analizada
-/// (ni una que la contenga). Compara sin distinguir mayúsculas: ante la duda, rechaza.
+/// (ni una que la contenga) y nada de `~/Library` salvo lo de dentro de `Caches` y `Logs` (recuperable; esas dos
+/// carpetas en sí tampoco), también si se llega con `..` o por un enlace simbólico. Compara sin distinguir mayúsculas: ante la duda, rechaza.
 public struct TrashPolicy: Sendable {
     public let home: String
     public let root: String?
@@ -45,12 +48,51 @@ public struct TrashPolicy: Sendable {
         URL(fileURLWithPath: path).standardizedFileURL.path
     }
 
+    /// Ruta con los enlaces simbólicos resueltos componente a componente, de modo que `enlace/..` sube desde el
+    /// destino real y no desde el enlace.
+    static func resolve(_ path: String) -> String {
+        var done: [String] = []
+        var pending = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init).reversed().map { $0 }
+        var hops = 0
+        while let part = pending.popLast() {
+            if part == "." { continue }
+            if part == ".." { _ = done.popLast(); continue }
+            let candidate = "/" + (done + [part]).joined(separator: "/")
+            if hops < 40, let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: candidate) {
+                hops += 1
+                if dest.hasPrefix("/") { done = [] }
+                pending.append(contentsOf: dest.split(separator: "/", omittingEmptySubsequences: true).map(String.init).reversed())
+            } else {
+                done.append(part)
+            }
+        }
+        return "/" + done.joined(separator: "/")
+    }
+
+    /// `~/Library` (o dentro) que no sea el interior de `Caches` o `Logs`.
+    private func isProtectedLibrary(_ target: String, homes: [String]) -> Bool {
+        for home in homes {
+            let library = home + "/library"
+            guard target == library || target.hasPrefix(library + "/") else { continue }
+            let allowed = [library + "/caches/", library + "/logs/"]
+            if !allowed.contains(where: { target.hasPrefix($0) }) { return true }
+        }
+        return false
+    }
+
     public func check(_ path: String) throws {
         guard path.hasPrefix("/") else { throw TrashRefusal.notAbsolute }
         let target = Self.normalize(path).lowercased()
         let home = self.home.lowercased()
         if target == home { throw TrashRefusal.isHome }
         guard target.hasPrefix(home + "/") else { throw TrashRefusal.outsideHome }
+        // Con enlaces resueltos (también `enlace/../x`): si acaba en `~/Library`, se rechaza. Se prueba contra
+        // la carpeta personal tal cual y resuelta (en `/var` real es `/private/var`).
+        let real = Self.resolve(path).lowercased()
+        let homes = Array(Set([home, Self.resolve(self.home).lowercased()]))
+        if isProtectedLibrary(target, homes: homes) || isProtectedLibrary(real, homes: homes) {
+            throw TrashRefusal.protectedLibrary
+        }
         if let root = root?.lowercased(), target == root || root.hasPrefix(target + "/") {
             throw TrashRefusal.isAnalyzedRoot
         }

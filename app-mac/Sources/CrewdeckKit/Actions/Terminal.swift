@@ -32,8 +32,9 @@ public struct TerminalLauncher: Sendable {
         "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    /// El script se borra a sí mismo al arrancar (bash ya lo tiene abierto): no queda un `.command` suelto en `/tmp`.
     public static func script(helper: String) -> String {
-        "#!/bin/bash\nexec \(quote(helper)) software\n"
+        "#!/bin/bash\nrm -f -- \"$0\"\nexec \(quote(helper)) software\n"
     }
 
     /// Escribe el `.command` (permisos 700) y lo pasa al `Opener`. Devuelve su ruta.
