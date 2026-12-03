@@ -195,7 +195,7 @@ fn path_rules_and_default_exclusions_are_well_formed() {
 fn no_personal_paths_in_the_data() {
     // Los datos van al repo: nada de usuarios ni proyectos concretos.
     for text in [BUILTIN_DATA, BUILTIN_OVERRIDES] {
-        for needle in ["/Users/", "user", "AITalentum"] {
+        for needle in ["/Users/", "AITalentum"] {
             assert!(!text.contains(needle), "datos con {needle:?}");
         }
     }

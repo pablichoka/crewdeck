@@ -44,9 +44,9 @@ Todas con `MO_NO_OPLOG=1`, `cwd=$HOME` y `perl alarm.pl` (equivale a `perl -e 'a
 - **Anonimizado:** en `analyze-json-downloads.*` se sustituyeron los nombres de las 19 carpetas y ficheros de `~/Downloads`
   (`carpeta-NN`, `fichero-NN.<ext>`; estructura, tamaños, orden y fechas intactos; `.DS_Store`, `.localized` y `.htaccess` se
   dejan). Había nombres personales (p. ej. un documento con un identificador personal en el nombre).
-- **Datos personales no secretos, conservados:** usuario en rutas (`/Users/user/…`), nombre de host
-  (`host.example`), IP privada de la LAN (`192.168.68.53`) y nombres de dispositivos Bluetooth en
-  `status-json.*`, inventario de apps en `uninstall-list*`, nombres de instaladores en `installer-dry-run*` y rutas de cachés
-  en `clean-*`. Si el repo va a ser público (D-16), el usuario decide si quiere anonimizarlos antes de versionar.
+- **Anonimizado con `scripts/anonymize-samples.sh` (R26):** usuario en rutas (`/Users/user/…`), nombre de host
+  (`host.example`) e IP privada de la LAN (`192.0.2.10`). Úsalo (`--check` para solo comprobar) con cada muestra nueva.
+- **Conservados, no personales:** inventario de apps genéricas en `uninstall-list*`, nombres de instaladores en
+  `installer-dry-run*`, nombres de procesos en `status-json.*` y rutas de cachés en `clean-*`.
 - Los `*.tty.stdout` cortados por `SIGALRM` incluyen una línea de bash con la ruta del scratch de la tarjeta
   (`…/workspaces/t_a114173f/build/tty_inner.sh`); no es sensible.

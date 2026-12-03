@@ -108,9 +108,8 @@ Los 9 comandos pedidos están con y sin TTY, más: `clean-dry-run-full.*` (con t
 `uninstall-list-warm.notty.*`, `uninstall-dry-run-app.*` (con `"icns creator"`), `nosudo/**` y `clean-list.head.txt`.
 
 **Revisión de sensibles:** sin secretos (búsqueda de tokens, claves, contraseñas, correos y MAC: nada). Se **anonimizaron** los
-nombres de `~/Downloads` en `analyze-json-downloads.*` (contenían nombres personales). Se conservan datos personales no secretos:
-usuario en rutas, nombre de host, IP privada `192.168.68.53`, nombres de dispositivos Bluetooth, inventario de apps. Si el repo
-es público (D-16), decide el usuario si quiere anonimizarlos.
+nombres de `~/Downloads` en `analyze-json-downloads.*` (contenían nombres personales). Usuario, host e IP privada se
+sustituyeron por marcadores con `scripts/anonymize-samples.sh` (R26); el inventario de apps y los nombres de procesos se conservan.
 
 Efectos de las ejecuciones en el Mac (permitidas por la tarjeta): `~/.config/mole/clean-list.txt` (lo escribe `clean --dry-run`),
 `~/.cache/mole/*` (cachés de Mole y la consulta de actualización de los modos TTY). Nada en `~/Library/Logs/mole` (`MO_NO_OPLOG`).
