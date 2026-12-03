@@ -1,59 +1,89 @@
 import AppKit
 import SwiftUI
 
-/// Monigote de un ayudante (3.3): SVG de trazo único en `Resources/Monigotes/<id>.svg`, cargado como
-/// plantilla y teñido con el acento. El brillo es `.shadow` de SwiftUI, no un filtro SVG (1.4.6).
+/// Monigote de un ayudante (3.3): sprite en pixel art de 32 × 32 (`Resources/Monigotes/<id>.png`, y
+/// `<id>-2.png` como segundo fotograma del reposo). Se pinta con interpolación `.none` y a un tamaño
+/// múltiplo de la rejilla en píxeles de pantalla (en retina, pasos de 16 pt). El brillo es `.shadow` de
+/// SwiftUI. La fuente editable está en `Resources/Monigotes/src/*.txt` y `scripts/gen-sprites.py`.
 public struct Monigote: View {
+    /// Lado de la rejilla del sprite, en píxeles.
+    public static let grid: CGFloat = 32
+
     let id: String
     let accent: Color
     let size: CGFloat
+    let animated: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(id: String, accent: Color, size: CGFloat) {
+    /// `animated`: alterna los dos fotogramas (con el cursor encima); sin efecto con «reducir movimiento».
+    public init(id: String, accent: Color, size: CGFloat, animated: Bool = false) {
         self.id = id
         self.accent = accent
         self.size = size
+        self.animated = animated
     }
 
     /// El monigote de un ayudante; `nil` para Inicio y Diagnóstico, que no tienen.
-    public init?(route: Route, size: CGFloat) {
+    public init?(route: Route, size: CGFloat, animated: Bool = false) {
         guard Route.helpers.contains(route) else { return nil }
-        self.init(id: route.rawValue, accent: route.accent, size: size)
+        self.init(id: route.rawValue, accent: route.accent, size: size, animated: animated)
+    }
+
+    /// Tamaño dibujado: el mayor múltiplo de 16 pt (2 píxeles de pantalla por píxel del sprite en retina,
+    /// siempre entero) que cabe en `size`, con un mínimo de 16.
+    public static func drawnSize(for size: CGFloat) -> CGFloat {
+        let step = grid / 2
+        return max(step, (size / step).rounded(.down) * step)
     }
 
     public var body: some View {
         Group {
-            if let image = Self.image(id: id) {
-                Image(nsImage: image)
-                    .renderingMode(.template)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .foregroundStyle(accent)
-                    .neonGlow(accent)
+            if animated && !reduceMotion {
+                TimelineView(.periodic(from: .now, by: 0.5)) { context in
+                    let tick = Int(context.date.timeIntervalSinceReferenceDate / 0.5)
+                    sprite(frame: tick.isMultiple(of: 2) ? 1 : 2)
+                }
             } else {
-                // Falta el SVG: se nota en vez de dejar un hueco.
-                Image(systemName: "questionmark.square.dashed")
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(Theme.faint)
+                sprite(frame: 1)
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    /// Ruta del SVG dentro de la carpeta de recursos.
-    public static func url(id: String) -> URL {
-        Fonts.resourcesDirectory().appendingPathComponent("Monigotes/\(id).svg")
+    @ViewBuilder
+    private func sprite(frame: Int) -> some View {
+        let drawn = Self.drawnSize(for: size)
+        if let image = Self.image(id: id, frame: frame) {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.none)
+                .antialiased(false)
+                .frame(width: drawn, height: drawn)
+                .neonGlow(accent)
+        } else {
+            // Falta el sprite: se nota en vez de dejar un hueco.
+            Image(systemName: "questionmark.square.dashed")
+                .resizable()
+                .scaledToFit()
+                .frame(width: drawn, height: drawn)
+                .foregroundStyle(Theme.faint)
+        }
+    }
+
+    /// Ruta del PNG (`frame` 1 o 2; `scale` vacío, `@4x` o `@8x`) dentro de la carpeta de recursos.
+    public static func url(id: String, frame: Int = 1, scale: String = "") -> URL {
+        let stem = frame == 1 ? id : "\(id)-\(frame)"
+        return Fonts.resourcesDirectory().appendingPathComponent("Monigotes/\(stem)\(scale).png")
     }
 
     @MainActor private static var cache: [String: NSImage] = [:]
 
-    @MainActor static func image(id: String) -> NSImage? {
-        if let cached = cache[id] { return cached }
-        guard let image = NSImage(contentsOf: url(id: id)) else { return nil }
-        image.isTemplate = true
-        cache[id] = image
+    @MainActor static func image(id: String, frame: Int = 1) -> NSImage? {
+        let key = "\(id)#\(frame)"
+        if let cached = cache[key] { return cached }
+        guard let image = NSImage(contentsOf: url(id: id, frame: frame)) else { return nil }
+        cache[key] = image
         return image
     }
 }

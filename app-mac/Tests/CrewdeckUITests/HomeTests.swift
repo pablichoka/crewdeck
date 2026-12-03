@@ -65,26 +65,55 @@ import Testing
 }
 
 @Suite @MainActor struct HomeIdentityTests {
-    @Test func fiveMonigotesAreSingleStrokeSVGs() throws {
+    /// Colores distintos y píxeles semitransparentes de un PNG, y su tamaño.
+    private func inspect(_ url: URL) throws -> (width: Int, height: Int, colors: Set<UInt32>, semi: Int) {
+        let rep = try #require(NSBitmapImageRep(data: try Data(contentsOf: url)), "\(url.lastPathComponent)")
+        var colors = Set<UInt32>()
+        var semi = 0
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                let c = try #require(rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                let a = Int((c.alphaComponent * 255).rounded())
+                if a != 0 && a != 255 { semi += 1 }
+                if a == 255 {
+                    let r = UInt32((c.redComponent * 255).rounded())
+                    let g = UInt32((c.greenComponent * 255).rounded())
+                    let b = UInt32((c.blueComponent * 255).rounded())
+                    colors.insert(r << 16 | g << 8 | b)
+                }
+            }
+        }
+        return (rep.pixelsWide, rep.pixelsHigh, colors, semi)
+    }
+
+    @Test func fiveMonigotesArePixelArtSprites() throws {
         for route in Route.helpers {
-            let url = Monigote.url(id: route.rawValue)
-            let svg = try String(contentsOf: url, encoding: .utf8)
-            #expect(svg.contains("viewBox=\"0 0 120 120\""), "\(route)")
-            #expect(svg.contains("stroke=\"currentColor\"") && svg.contains("stroke-width=\"4\""))
-            #expect(svg.contains("fill=\"none\"") && !svg.contains("<filter"))
-            let image = Monigote.image(id: route.rawValue)
-            #expect(image?.isTemplate == true, "\(route)")
+            for frame in [1, 2] {
+                for (suffix, scale) in [("", 1), ("@4x", 4), ("@8x", 8)] {
+                    let info = try inspect(Monigote.url(id: route.rawValue, frame: frame, scale: suffix))
+                    #expect(info.width == 32 * scale && info.height == 32 * scale, "\(route) \(frame) \(suffix)")
+                    #expect(info.semi == 0, "\(route) \(frame) \(suffix): píxeles semitransparentes")
+                    #expect(info.colors.count >= 3 && info.colors.count <= 8, "\(route) \(frame): \(info.colors.count) colores")
+                }
+            }
+            #expect(Monigote.image(id: route.rawValue) != nil && Monigote.image(id: route.rawValue, frame: 2) != nil)
             #expect(Monigote(route: route, size: 44) != nil)
         }
         #expect(Monigote(route: .home, size: 44) == nil && Monigote(route: .diagnostico, size: 44) == nil)
     }
 
-    @Test func appIconRendersAt1024() throws {
+    @Test func monigoteDrawnSizeIsAnIntegerStepOfTheGrid() {
+        #expect(Monigote.drawnSize(for: 44) == 32 && Monigote.drawnSize(for: 52) == 48)
+        #expect(Monigote.drawnSize(for: 112) == 112 && Monigote.drawnSize(for: 8) == 16)
+    }
+
+    @Test func appIconIsPixelArtAt1024() throws {
+        let info = try inspect(AppIconView.url())
+        #expect(info.width == 1024 && info.height == 1024 && info.semi == 0 && info.colors.count <= 8)
         let renderer = ImageRenderer(content: AppIconView())
         renderer.scale = 1
-        let image = try #require(renderer.nsImage)
-        #expect(image.size == CGSize(width: 1024, height: 1024))
-        #expect(AppIconView.dots.count == 5)
-        #expect(AppIconView.dots.map(\.color) == [Theme.green, Theme.cyan, Theme.magenta, Theme.amber, Theme.violet])
+        #expect(try #require(renderer.nsImage).size == CGSize(width: 1024, height: 1024))
+        let icns = try Data(contentsOf: AppIconView.url().deletingLastPathComponent().appendingPathComponent("AppIcon.icns"))
+        #expect(icns.prefix(4) == Data("icns".utf8))
     }
 }

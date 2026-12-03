@@ -35,24 +35,19 @@ cp "$bin_path/Crewdeck" "$OUT/Contents/MacOS/Crewdeck"
 cp "$crewdeck_bin" "$OUT/Contents/Helpers/crewdeck"
 cp -R "$APP_DIR/Resources/Fonts" "$APP_DIR/Resources/Monigotes" "$OUT/Contents/Resources/"
 rm -f "$OUT/Contents/Resources/Monigotes/.gitkeep"
+rm -r "$OUT/Contents/Resources/Monigotes/src"
 cp "$APP_DIR/Resources/LICENSE-NOTICE.txt" "$REPO/LICENSE" "$OUT/Contents/Resources/"
 sed "s/@VERSION@/$version/g" "$APP_DIR/Resources/Info.plist.in" > "$OUT/Contents/Info.plist"
 plutil -lint "$OUT/Contents/Info.plist"
 
-# --- icono (3.2): vista SwiftUI `AppIconView` → PNG 1024 con brillo → .iconset (sips) → .icns (iconutil)
+# --- icono (3.2): pixel art. AppIcon.icns y icono-1024.png salen de Resources/Monigotes/src/icono.txt
+# (gen-sprites.py, versionados; --check falla si no coinciden con el mapa)
 echo "== icono"
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
-CREWDECK_RESOURCES="$OUT/Contents/Resources" "$bin_path/CrewdeckSnapshots" --icon "$work/icon-1024.png"
-[ "$(sips -g pixelWidth "$work/icon-1024.png" | awk '/pixelWidth/ {print $2}')" = 1024 ] \
+python3 "$SELF/gen-sprites.py" --check
+cp "$APP_DIR/Resources/Icon/AppIcon.icns" "$OUT/Contents/Resources/AppIcon.icns"
+cp -R "$APP_DIR/Resources/Icon" "$OUT/Contents/Resources/"
+[ "$(sips -g pixelWidth "$OUT/Contents/Resources/Icon/icono-1024.png" | awk '/pixelWidth/ {print $2}')" = 1024 ] \
     || { echo "build-app: el icono no mide 1024 px" >&2; exit 1; }
-iconset="$work/AppIcon.iconset"
-mkdir "$iconset"
-for size in 16 32 128 256 512; do
-    sips -z "$size" "$size" "$work/icon-1024.png" --out "$iconset/icon_${size}x${size}.png" > /dev/null
-    sips -z "$((size * 2))" "$((size * 2))" "$work/icon-1024.png" --out "$iconset/icon_${size}x${size}@2x.png" > /dev/null
-done
-iconutil -c icns "$iconset" -o "$OUT/Contents/Resources/AppIcon.icns"
 
 # --- firma ad hoc: primero el ayudante, después el bundle
 echo "== firma"

@@ -110,7 +110,7 @@ struct HelperCard: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                Monigote(id: route.rawValue, accent: route.accent, size: 112)
+                Monigote(id: route.rawValue, accent: route.accent, size: 112, animated: highlighted)
                     .padding(.bottom, 14)
                 HStack(alignment: .firstTextBaseline) {
                     Text(route.title).font(Typography.ui(22, semibold: true)).foregroundStyle(Theme.text)
