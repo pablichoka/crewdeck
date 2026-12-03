@@ -11,6 +11,7 @@ let package = Package(
         .library(name: "CrewdeckUI", targets: ["CrewdeckUI"]),
         .executable(name: "Crewdeck", targets: ["Crewdeck"]),
         .executable(name: "CrewdeckSnapshots", targets: ["CrewdeckSnapshots"]),
+        .executable(name: "CrewdeckScene", targets: ["CrewdeckScene"]),
         .executable(name: "CrewdeckSmoke", targets: ["CrewdeckSmoke"]),
     ],
     targets: [
@@ -20,6 +21,8 @@ let package = Package(
         .target(name: "CrewdeckUI", dependencies: ["CrewdeckKit"]),
         .executableTarget(name: "Crewdeck", dependencies: ["CrewdeckUI", "CrewdeckKit"]),
         .executableTarget(name: "CrewdeckSnapshots", dependencies: ["CrewdeckUI", "CrewdeckKit", "CrewdeckFixtures"]),
+        // Captura la ventana tal y como la crea una escena `Window` de SwiftUI (solo debug; C11).
+        .executableTarget(name: "CrewdeckScene", dependencies: ["CrewdeckUI", "CrewdeckKit", "CrewdeckFixtures"]),
         .executableTarget(name: "CrewdeckSmoke", dependencies: ["CrewdeckKit"]),
         .testTarget(name: "CrewdeckKitTests", dependencies: ["CrewdeckKit", "CrewdeckFixtures"]),
         .testTarget(name: "CrewdeckUITests", dependencies: ["CrewdeckUI", "CrewdeckKit", "CrewdeckFixtures"]),

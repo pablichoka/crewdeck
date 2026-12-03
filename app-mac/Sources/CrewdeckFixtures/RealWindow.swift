@@ -13,7 +13,7 @@ public final class RealWindow {
         host = NSHostingView(rootView: AnyView(AppShell(models: models, route: route).frame(minWidth: 960, minHeight: 640)))
         window = NSWindow(
             contentRect: NSRect(origin: NSPoint(x: 80, y: 80), size: size),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         window.title = "Crewdeck"
         window.appearance = NSAppearance(named: .darkAqua)

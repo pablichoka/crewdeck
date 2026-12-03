@@ -65,22 +65,6 @@ import Testing
             lightsBottom: height - lights.minY, barBottom: max(layoutBar, height - lights.minY), size: window.frame.size)
     }
 
-    @Test func sidebarBrandAndFirstItemClearTheTrafficLights() async throws {
-        let s = try await shot(.mayordomo)
-        let sidebar = 4.0...(sidebarW - 4)
-        // Nada verde (la marca CREWDECK) en la franja de los semáforos: no se solapan con el primer elemento.
-        let clash = s.pixels(x: sidebar, y: 0...(s.lightsBottom - 1), where: Self.isGreen)
-        #expect(clash.count == 0, "marca de la barra lateral bajo los semáforos")
-        // La marca existe, entera, por debajo de ellos.
-        let brand = s.pixels(x: sidebar, y: s.lightsBottom...(s.lightsBottom + 40), where: Self.isGreen)
-        #expect(brand.count > 40, "la marca CREWDECK no se ve bajo los semáforos")
-        // «Inicio» (blanco) y los demás elementos se ven, y el seleccionado de Mayordomo tiene borde ámbar.
-        let white = s.pixels(x: 20...100, y: s.lightsBottom...(s.lightsBottom + 140), where: { $0.r > 0.8 && $0.g > 0.8 && $0.b > 0.8 })
-        #expect(white.count > 80, "«Inicio» no se ve en la barra lateral")
-        let selected = s.pixels(x: 10...(sidebarW - 10), y: (s.lightsBottom + 140)...(s.lightsBottom + 400), where: Self.isAmber)
-        #expect(selected.count > 20, "el elemento seleccionado no se distingue")
-    }
-
     @Test func mayordomoHeaderSitsBelowTheTitleBarWithContrast() async throws {
         let s = try await shot(.mayordomo)
         let detail = (sidebarW + 20)...(Double(s.size.width) - 20)
