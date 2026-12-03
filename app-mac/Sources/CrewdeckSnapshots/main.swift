@@ -280,10 +280,84 @@ func mayordomoSnapshots() async throws {
     named.query = "extraordinariamente"
     try await shots("nombre-largo", named)
 }
+/// Pantalla Agentes en cada estado con carpeta temporal, `crewdeck` falso, sonda falsa y registro inventado:
+/// ni el `config.toml`, ni el registro, ni el `crewdeck` del usuario intervienen.
+@MainActor
+func agentesSnapshots() async throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("crewdeck-agentes-shots-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let bin = dir.appendingPathComponent("Crewdeck.app/Contents/Helpers/crewdeck")
+    try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try "#!/bin/sh\n".write(to: bin, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
+    let now = Int(Date().timeIntervalSince1970)
+    let log = dir.appendingPathComponent("mcp-audit.log")
+    let rows = [
+        (now - 5400, "rejected", "crewdeck_clean_apply", "pv_a1", #"{"reason":"`confirm` debe ser exactamente «APLICAR»"}"#),
+        (now - 3600, "started", "crewdeck_clean_apply", "pv_b2", "{}"),
+        (now - 3590, "finished", "crewdeck_clean_apply", "pv_b2", #"{"outcome":"ok","items":9,"done":7,"skipped":2,"failed":0}"#),
+        (now - 600, "started", "crewdeck_optimize_apply", "pv_c3", "{}"),
+        (now - 590, "finished", "crewdeck_optimize_apply", "pv_c3", #"{"outcome":"error","error_kind":"backend_failed"}"#),
+    ].map { #"{"ts":\#($0.0),"pid":4242,"event":"\#($0.1)","tool":"\#($0.2)","preview_id":"\#($0.3)","detail":\#($0.4)}"# }
+    try (rows.joined(separator: "\n") + "\n").write(to: log, atomically: true, encoding: .utf8)
+
+    func model(binary: Bool, config: String? = nil, audit: Bool = false, probe: any McpProbing) async throws -> AgentesModel {
+        let configURL = dir.appendingPathComponent("config-\(UUID().uuidString)/config.toml")
+        if let config {
+            try FileManager.default.createDirectory(at: configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try config.write(to: configURL, atomically: true, encoding: .utf8)
+        }
+        let model = AgentesModel(
+            locator: Locator(environment: [:], explicitBinary: binary ? bin.path : nil, bundleHelper: nil, home: dir),
+            config: McpConfigFile(url: configURL),
+            auditLog: McpAuditLog(url: audit ? log : dir.appendingPathComponent("vacio.log")), probe: probe)
+        await model.refresh()
+        return model
+    }
+    func shot(_ model: AgentesModel, _ name: String, height: Double = 2100) throws {
+        try render(screenFrame(.agentes, AgentesScreen(model: model)), size: CGSize(width: 1200, height: height), to: "agentes-\(name).png")
+    }
+    let ok = StubMcpProbe(.success(StubMcpProbe.sample(withApply: false)))
+
+    try shot(await model(binary: true, probe: ok), "1-desactivado")
+
+    let confirming = try await model(binary: true, probe: ok)
+    confirming.setAllowApply(true)
+    try shot(confirming, "2-confirmando")
+
+    let enabled = try await model(binary: true, config: "token = \"x\"\n[mcp]\nallow_apply = true\n", audit: true, probe: ok)
+    try shot(enabled, "3-activado-con-aviso")
+
+    try shot(await model(binary: false, probe: ok), "4-binario-ausente", height: 900)
+
+    let busy = try await model(binary: true, probe: StubMcpProbe(.success(StubMcpProbe.sample(withApply: false)), delay: .seconds(3600)))
+    Task { await busy.probe() }
+    try await Task.sleep(for: .milliseconds(100))
+    try shot(busy, "5-probando")
+
+    let done = try await model(binary: true, config: "[mcp]\nallow_apply = true\n", audit: true, probe: StubMcpProbe(.success(StubMcpProbe.sample(withApply: true))))
+    await done.probe()
+    try shot(done, "6-resultado")
+
+    let old = McpProbeError.exited(code: 2, detail: "error: unrecognized subcommand 'mcp'")
+    let failed = try await model(binary: true, probe: StubMcpProbe(.failure(old)))
+    await failed.probe()
+    try shot(failed, "7-resultado-error")
+}
 #endif
 
 @MainActor
 func snapshots() async throws {
+    if CommandLine.arguments.contains("--agentes") {
+#if DEBUG
+        SnapshotMode.isActive = true
+        try await agentesSnapshots()
+        exit(0)
+#else
+        exit(2)
+#endif
+    }
     if CommandLine.arguments.contains("--mayordomo") {
 #if DEBUG
         try await mayordomoSnapshots()
