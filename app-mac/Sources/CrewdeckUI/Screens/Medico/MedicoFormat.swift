@@ -40,6 +40,26 @@ enum MedicoFormat {
     }
 
     static func bytes(_ value: Int?) -> String? { value.map(Bytes.format) }
+
+    /// Textos fijos que Mole manda en inglés (estado de batería, salud, avisos de GPU y Bluetooth).
+    /// Lo que no está en la tabla (nombres de dispositivos, procesos) se deja tal cual.
+    private static let glossary: [String: String] = [
+        "excellent": "Excelente", "good": "Buena", "fair": "Regular", "poor": "Mala", "critical": "Crítica",
+        "normal": "Normal", "service recommended": "Servicio recomendado", "check battery": "Revisar batería",
+        "memory pressure": "presión de memoria", "memory": "memoria", "disk": "disco", "cpu": "CPU",
+        "charged": "cargada", "charging": "cargando", "discharging": "descargando",
+        "finishing charge": "terminando de cargar", "ac power": "conectada a la red",
+        "no gpu metrics available": "Sin métricas de GPU",
+        "install nvidia-smi or use platform-specific metrics": "Instala nvidia-smi o usa métricas de la plataforma",
+        "no bluetooth info": "Sin información de Bluetooth",
+    ]
+
+    /// Traduce un texto de Mole al español; la parte antes y después de «: » se traduce por separado.
+    static func spanish(_ raw: String) -> String {
+        let parts = raw.components(separatedBy: ": ")
+        guard parts.count > 1 else { return glossary[raw.lowercased()] ?? raw }
+        return parts.map { glossary[$0.lowercased()] ?? $0 }.joined(separator: ": ")
+    }
 }
 
 /// Filas de «Equipo»: solo los campos que el contrato da; un `null` no se pinta.

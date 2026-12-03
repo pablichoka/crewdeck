@@ -25,6 +25,29 @@ import Testing
         let renderer = ImageRenderer(content: view)
         #expect(renderer.nsImage != nil)
     }
+
+    @Test func listCutsAtAWholeRowAndCountsTheRest() {
+        let summary = ConfirmSummary.clean(FixturePreview.clean, previewAt: Date(), now: Date())
+        let rows = summary.rows
+        let shown = ConfirmSheet.visibleCount(rows)
+        let heights = rows.map { $0.detail == nil ? CGFloat(30) : 44 }
+        let used = heights.prefix(shown).reduce(0, +)
+        if shown < rows.count {
+            #expect(used + ConfirmSheet.moreHeight <= ConfirmSheet.listBudget)
+            #expect(used + heights[shown] + ConfirmSheet.moreHeight > ConfirmSheet.listBudget)
+        } else {
+            #expect(used <= ConfirmSheet.listBudget)
+        }
+        #expect(shown >= 1)
+    }
+
+    @Test func medicoTranslatesFixedMoleTextsAndKeepsNames() {
+        #expect(MedicoFormat.spanish("Excellent: Memory Pressure") == "Excelente: presión de memoria")
+        #expect(MedicoFormat.spanish("charged") == "cargada")
+        #expect(MedicoFormat.spanish("Good") == "Buena")
+        #expect(MedicoFormat.spanish("No Bluetooth info") == "Sin información de Bluetooth")
+        #expect(MedicoFormat.spanish("Magic Mouse de Pablo") == "Magic Mouse de Pablo")
+    }
 }
 
 @Suite @MainActor struct ActionsScreenTests {

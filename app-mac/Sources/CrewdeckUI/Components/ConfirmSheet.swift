@@ -82,27 +82,53 @@ public struct ConfirmSheet: View {
         }
     }
 
+    /// Alto máximo de la lista; se corta en fila entera y el resto se resume en «+N más».
+    static let listBudget: CGFloat = 240
+    static let moreHeight: CGFloat = 24
+
+    private static func rowHeight(_ row: ConfirmSummary.Row) -> CGFloat { row.detail == nil ? 30 : 44 }
+
+    /// Filas que caben enteras en `listBudget` (con hueco para el indicador si queda alguna fuera).
+    static func visibleCount(_ rows: [ConfirmSummary.Row]) -> Int {
+        let total = rows.reduce(CGFloat(0)) { $0 + rowHeight($1) }
+        if total <= listBudget { return rows.count }
+        var used = moreHeight
+        var count = 0
+        for row in rows {
+            used += rowHeight(row)
+            if used > listBudget { break }
+            count += 1
+        }
+        return count
+    }
+
     private func list(_ rows: [ConfirmSummary.Row], locked: Bool = false) -> some View {
-        ScreenScroll {
-            VStack(spacing: 0) {
-                ForEach(rows) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        if locked { Image(systemName: "lock").foregroundStyle(Theme.warning).font(.system(size: 12)) }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title).font(Typography.body).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
-                            if let detail = row.detail {
-                                Text(detail).font(Typography.mono(11)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
-                            }
+        let shown = Self.visibleCount(rows)
+        return VStack(spacing: 0) {
+            ForEach(rows.prefix(shown)) { row in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if locked { Image(systemName: "lock").foregroundStyle(Theme.warning).font(.system(size: 12)) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(row.title).font(Typography.body).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.middle)
+                        if let detail = row.detail {
+                            Text(detail).font(Typography.mono(11)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
                         }
-                        Spacer(minLength: 8)
-                        if let size = row.size { Text(size).font(Typography.figure).foregroundStyle(Theme.text) }
                     }
-                    .padding(.vertical, 5)
+                    Spacer(minLength: 8)
+                    if let size = row.size { Text(size).font(Typography.figure).foregroundStyle(Theme.text) }
                 }
+                .frame(height: Self.rowHeight(row))
+            }
+            if shown < rows.count {
+                Text("+\(rows.count - shown) más")
+                    .font(Typography.secondary)
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity, minHeight: Self.moreHeight, alignment: .leading)
             }
         }
-        .frame(height: min(rows.reduce(CGFloat(4)) { $0 + ($1.detail == nil ? 30 : 40) }, 240))
         .padding(.horizontal, 10)
+        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.background)
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 6))

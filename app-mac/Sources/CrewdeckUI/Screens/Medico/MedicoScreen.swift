@@ -112,7 +112,7 @@ public struct MedicoScreen: View {
                 MedicoRing(fraction: Double(score) / 100, color: MedicoFormat.healthColor(score), text: "\(score)")
                     .frame(width: 76, height: 76)
                 if let message {
-                    Text(message).font(Typography.secondary).foregroundStyle(Theme.muted)
+                    Text(MedicoFormat.spanish(message)).font(Typography.secondary).foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -128,9 +128,11 @@ public struct MedicoScreen: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if let l1 = cpu.load1, let l5 = cpu.load5, let l15 = cpu.load15 {
                         Text("Carga").font(Typography.secondary).foregroundStyle(Theme.muted)
-                        Text([l1, l5, l15].map { MedicoFormat.decimal($0, digits: 2) }.joined(separator: "  "))
+                        Text([l1, l5, l15].map { MedicoFormat.decimal($0, digits: 2) }.joined(separator: " "))
                             .font(Typography.mono(11.5))
                             .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     Text(cpu.coreCount.map { "\($0) núcleos" } ?? "\(cpu.logicalCpus) CPU lógicas")
                         .font(Typography.secondary)
@@ -262,12 +264,12 @@ public struct MedicoScreen: View {
                                 .font(Typography.mono(14, semibold: true))
                                 .foregroundStyle(Theme.text)
                             if let state = battery.status {
-                                Text(state).font(Typography.secondary).foregroundStyle(Theme.muted)
+                                Text(MedicoFormat.spanish(state)).font(Typography.secondary).foregroundStyle(Theme.muted)
                             }
                         }
                         MedicoBar(fraction: battery.percent / 100, color: accent)
                         let facts = [
-                            battery.health.map { "Salud \($0)" },
+                            battery.health.map { "Salud \(MedicoFormat.spanish($0))" },
                             battery.cycleCount.map { "\($0) ciclos" },
                             battery.capacityPercent.map { "Capacidad \($0) %" },
                         ].compactMap { $0 }
@@ -287,13 +289,13 @@ public struct MedicoScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(gpus.enumerated()), id: \.offset) { _, gpu in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(gpu.name).font(Typography.secondary).foregroundStyle(Theme.text)
+                        Text(MedicoFormat.spanish(gpu.name)).font(Typography.secondary).foregroundStyle(Theme.text)
                         // Con `note`, el uso es el marcador de Mole y no una medida.
                         if gpu.note == nil, let usage = gpu.usagePercent {
                             Text(MedicoFormat.percent(usage)).font(Typography.mono(11.5)).foregroundStyle(Theme.muted)
                         }
                         if let note = gpu.note {
-                            Text(note).font(Typography.mono(11)).foregroundStyle(Theme.muted)
+                            Text(MedicoFormat.spanish(note)).font(Typography.mono(11)).foregroundStyle(Theme.muted)
                         }
                     }
                 }
@@ -306,7 +308,7 @@ public struct MedicoScreen: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(list.enumerated()), id: \.offset) { _, device in
                     HStack {
-                        Text(device.name).font(Typography.secondary).foregroundStyle(Theme.text)
+                        Text(MedicoFormat.spanish(device.name)).font(Typography.secondary).foregroundStyle(Theme.text)
                         Spacer()
                         if let battery = device.battery {
                             Text(battery).font(Typography.mono(11.5)).foregroundStyle(Theme.muted)
