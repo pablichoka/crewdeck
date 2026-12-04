@@ -118,13 +118,51 @@ import Testing
         }
     }
 
-    @Test func appIconIsPixelArtAt1024() throws {
-        let info = try inspect(AppIconView.url())
-        #expect(info.width == 1024 && info.height == 1024 && info.semi == 0 && info.colors.count <= 8)
+    /// U6: el icono es una «C» vectorial de cristal: PNG 1024 con esquinas transparentes, bordes suaves (sin la
+    /// rejilla del pixel art), sin los colores de los cuatro puntos antiguos, `.icns` con las 10 tallas y la vista renderiza.
+    @Test func appIconIsVectorGlassWithoutDots() throws {
+        let rep = try #require(NSBitmapImageRep(data: try Data(contentsOf: AppIconView.url())))
+        #expect(rep.pixelsWide == 1024 && rep.pixelsHigh == 1024 && rep.hasAlpha)
+        func alpha(_ x: Int, _ y: Int) -> CGFloat { rep.colorAt(x: x, y: y)?.alphaComponent ?? -1 }
+        for (x, y) in [(0, 0), (1023, 0), (0, 1023), (1023, 1023), (30, 30), (993, 993)] {
+            #expect(alpha(x, y) == 0, "esquina (\(x),\(y)) no transparente")
+        }
+        #expect(alpha(512, 140) == 1 && alpha(140, 512) == 1)
+        let dots: [(String, (Int, Int, Int))] = [("cian", (0, 229, 255)), ("magenta", (255, 43, 214)),
+                                                  ("ámbar", (255, 176, 0)), ("violeta", (178, 102, 255))]
+        var found: [String: Int] = [:]
+        var distinct = Set<UInt32>()
+        for y in stride(from: 0, to: 1024, by: 4) {
+            for x in stride(from: 0, to: 1024, by: 4) {
+                let c = try #require(rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                guard c.alphaComponent > 0.98 else { continue }
+                let (r, g, b) = (Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
+                distinct.insert(UInt32(r << 16 | g << 8 | b))
+                for (name, d) in dots where abs(r - d.0) + abs(g - d.1) + abs(b - d.2) < 60 { found[name, default: 0] += 1 }
+            }
+        }
+        #expect(found.isEmpty, "colores de los puntos antiguos: \(found)")
+        // Degradados y brillos continuos: el pixel art tenía ≤ 8 colores.
+        #expect(distinct.count > 2000, "solo \(distinct.count) colores: no parece cristal con degradados")
+
         let renderer = ImageRenderer(content: AppIconView())
         renderer.scale = 1
         #expect(try #require(renderer.nsImage).size == CGSize(width: 1024, height: 1024))
+        let small = ImageRenderer(content: AppIconView(size: 32))
+        small.scale = 2
+        #expect(try #require(small.nsImage).size == CGSize(width: 32, height: 32))
+
         let icns = try Data(contentsOf: AppIconView.url().deletingLastPathComponent().appendingPathComponent("AppIcon.icns"))
         #expect(icns.prefix(4) == Data("icns".utf8))
+        var tags = Set<String>()
+        var offset = 8
+        while offset + 8 <= icns.count {
+            let length = icns[offset + 4..<offset + 8].reduce(0) { $0 << 8 | Int($1) }
+            tags.insert(String(decoding: icns[offset..<offset + 4], as: UTF8.self))
+            offset += max(length, 8)
+        }
+        // 16, 16@2x(32), 32, 32@2x(64), 128, 128@2x, 256, 256@2x, 512, 512@2x(1024); iconutil añade un chunk «info».
+        let sizes: Set<String> = ["ic04", "ic05", "ic07", "ic08", "ic09", "ic10", "ic11", "ic12", "ic13", "ic14"]
+        #expect(tags.isSuperset(of: sizes), "\(tags.sorted())")
     }
 }

@@ -141,8 +141,13 @@ struct SidebarRow: View {
                     .font(Typography.body)
                     .foregroundStyle(Theme.text)
                 Spacer()
-                Monigote(id: route.spriteID, accent: route.accent, size: Monigote.miniatureSize, animated: selected || hovered)
-                    .opacity(selected || hovered ? 1 : 0.8)
+                if let sprite = route.spriteID {
+                    Monigote(id: sprite, accent: route.accent, size: Monigote.miniatureSize, animated: selected || hovered)
+                        .opacity(selected || hovered ? 1 : 0.8)
+                } else {
+                    AppIconView(size: Monigote.miniatureSize)
+                        .opacity(selected || hovered ? 1 : 0.8)
+                }
             }
             .padding(.horizontal, 12)
             .frame(height: Sidebar.rowHeight)

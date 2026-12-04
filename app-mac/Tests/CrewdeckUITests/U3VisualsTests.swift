@@ -111,24 +111,26 @@ import Testing
             if let dir = ProcessInfo.processInfo.environment["U3_DUMP"], let png = rep.representation(using: .png, properties: [:]) {
                 try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("hdr-\(route.rawValue).png"))
             }
-            let match = try spriteMatch(route.spriteID, in: rep, origin: 28, size: Monigote.headerSize)
+            let match = try spriteMatch(try #require(route.spriteID), in: rep, origin: 28, size: Monigote.headerSize)
             // Umbral 0,6: `ImageRenderer` mezcla los bordes del sprite; sin monigote la coincidencia es < 0,35 y con el
             // sprite de otro ayudante, < 0,5 (control negativo).
             #expect(match > 0.6, "\(route.rawValue): el monigote no está en la cabecera (coincide \(match))")
             let other = Self.spriteRoutes.first { $0 != route }!
-            let control = try spriteMatch(other.spriteID, in: rep, origin: 28, size: Monigote.headerSize)
+            let control = try spriteMatch(try #require(other.spriteID), in: rep, origin: 28, size: Monigote.headerSize)
             #expect(control < match, "\(route.rawValue): el sprite de \(other.rawValue) coincide más (\(control) ≥ \(match))")
         }
     }
 
     @Test func everyRouteHasItsSpriteFiles() {
         for route in Route.allCases {
-            #expect(Monigote.image(id: route.spriteID) != nil, "\(route.rawValue)")
+            // Inicio no tiene sprite: lleva el logo vectorial.
+            guard let sprite = route.spriteID else { continue }
+            #expect(Monigote.image(id: sprite) != nil, "\(route.rawValue)")
             for scale in ["", "@4x", "@8x"] {
-                #expect(FileManager.default.fileExists(atPath: Monigote.url(id: route.spriteID, scale: scale).path))
+                #expect(FileManager.default.fileExists(atPath: Monigote.url(id: sprite, scale: scale).path))
             }
         }
-        #expect(Route.home.spriteID == "inicio" && Route.diagnostico.spriteID == "diagnostico")
+        #expect(Route.home.spriteID == nil && Route.diagnostico.spriteID == "diagnostico")
         #expect(Monigote.image(id: "diagnostico", frame: 2) != nil)
     }
 

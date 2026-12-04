@@ -40,10 +40,10 @@ cp "$APP_DIR/Resources/LICENSE-NOTICE.txt" "$REPO/LICENSE" "$OUT/Contents/Resour
 sed "s/@VERSION@/$version/g" "$APP_DIR/Resources/Info.plist.in" > "$OUT/Contents/Info.plist"
 plutil -lint "$OUT/Contents/Info.plist"
 
-# --- icono (3.2): pixel art. AppIcon.icns y icono-1024.png salen de Resources/Monigotes/src/icono.txt
-# (gen-sprites.py, versionados; --check falla si no coinciden con el mapa)
+# --- icono (3.2): C vectorial de cristal (AppIconView). AppIcon.icns y icono-1024.png salen de gen-icon.sh y van
+# versionados; --check valida el PNG (1024, esquinas transparentes, sin colores de puntos) y las 10 tallas del .icns.
 echo "== icono"
-python3 "$SELF/gen-sprites.py" --check
+"$SELF/gen-icon.sh" --check
 cp "$APP_DIR/Resources/Icon/AppIcon.icns" "$OUT/Contents/Resources/AppIcon.icns"
 cp -R "$APP_DIR/Resources/Icon" "$OUT/Contents/Resources/"
 [ "$(sips -g pixelWidth "$OUT/Contents/Resources/Icon/icono-1024.png" | awk '/pixelWidth/ {print $2}')" = 1024 ] \
