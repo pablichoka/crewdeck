@@ -26,6 +26,67 @@ enum SceneCapture {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { work() } }
     }
 
+
+    // MARK: U5: hoja de «Desinstalar…» dentro de la ventana real
+
+    /// Carpeta con `.app` falsos (solo `Info.plist`) para el nombre de cada fila de la muestra: así `Desinstalar…`
+    /// sale disponible sin tocar `/Applications`. Todo el flujo corre contra `FixtureRunner`: ni el `crewdeck` real
+    /// ni la Papelera real intervienen, y «Deshacer» no se pulsa.
+    static func fakeAppsFolder() -> String {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("crewdeck-u5-scene-\(UUID().uuidString)")
+        let names = ["App Genérica 3", "App Genérica 42", "App Genérica 2"]
+        for (i, name) in names.enumerated() {
+            let contents = root.appendingPathComponent("\(name).app/Contents")
+            try? FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            let info = ["CFBundleIdentifier": "com.acme.generica\(i)", "CFBundleShortVersionString": "3.\(i)"]
+            try? PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                .write(to: contents.appendingPathComponent("Info.plist"))
+        }
+        return root.path
+    }
+
+    /// Captura lo que hay en pantalla bajo la ventana (la hoja es otra ventana hija: `optionIncludingWindow` no la trae).
+    static func shot(_ window: NSWindow, _ name: String) {
+        let screenHeight = NSScreen.screens.first?.frame.height ?? 0
+        let rect = CGRect(x: window.frame.minX, y: screenHeight - window.frame.maxY, width: window.frame.width, height: window.frame.height)
+        if let image = CGWindowListCreateImage(rect, .optionOnScreenOnly, kCGNullWindowID, [.bestResolution]),
+            let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        {
+            try? png.write(to: out.appendingPathComponent(name))
+            print("\(name) \(image.width)x\(image.height)")
+        } else {
+            print("sin captura de \(name)")
+        }
+    }
+
+    static func uninstallSteps(_ window: NSWindow) {
+        models.home.onNavigate?(.mayordomo)
+        after(2.5) {
+            Task { @MainActor in
+                guard let item = models.mayordomo.visible.first(where: { if case .available = models.mayordomo.availability(of: $0) { true } else { false } }) else {
+                    print("sin fila disponible")
+                    exit(1)
+                }
+                models.mayordomo.selectedKey = models.mayordomo.rows.first { $0.item.id == item.id }?.key
+                after(1) { shot(window, "u5-escena-01-fila-seleccionada.png") }
+                await models.mayordomo.startUninstall(item)
+                after(1.8) {
+                    shot(window, "u5-escena-02-hoja-revision.png")
+                    models.mayordomo.uninstall.confirmText = "DESINSTALAR"
+                    after(1) {
+                        shot(window, "u5-escena-03-hoja-lista.png")
+                        Task { @MainActor in
+                            await models.mayordomo.uninstall.confirm()
+                            after(1.5) {
+                                shot(window, "u5-escena-04-resultado.png")
+                                exit(0)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     static func start() {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         after(4) {

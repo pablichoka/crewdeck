@@ -1016,6 +1016,13 @@ Se aplican en este orden con `patch -p1 -N -f --no-backup-if-mismatch -F<max_fuz
 
 **Primera instalación.** Pasa por el mismo camino y las mismas comprobaciones: tras instalar `crewdeck`, `crewdeck core update` (macOS, sin `--from`) instala el Mole oficial **ya parcheado**; `install.sh --official-mole` hace exactamente eso (por defecto `install.sh --from <dist>` sigue instalando el paquete propio). La app, al detectar que no hay Mole, debe lanzar `crewdeck core update` sin `--from`.
 
+### 12.12 Desinstalar desde Mayordomo (U5)
+
+La app desinstala sin Terminal con `software leftovers` (hoja de confirmación: `exacta`/`probable` marcadas, `compartido` desmarcado
+con aviso, frase `DESINSTALAR`) y `software uninstall --apply` (progreso, cancelación, resultado parcial, «Abrir Papelera» y «Deshacer»
+con las rutas de la Papelera del core). Homebrew solo muestra `brew uninstall --cask`; apps protegidas sin botón; sin Acceso total al
+disco la hoja lo explica y no intenta el apply. Detalle y límites en `docs/uninstall.md`.
+
 ## 13. Referencias
 
 - Borrador: `~/notes/journal/Personal/Apps/Ayudantes (app Mac)/Ayudantes - Plan CLI macOS y Linux con app de escritorio macOS.md`.

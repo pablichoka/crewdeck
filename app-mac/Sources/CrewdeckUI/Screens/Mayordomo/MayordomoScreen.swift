@@ -26,12 +26,12 @@ public struct MayordomoScreen: View {
             if let at = model.loadedAt { FreshnessLine(verb: "Leído", date: at, stale: model.isStale) }
             if let error = model.error { ErrorBanner(error, onRetry: { Task { await model.refresh() } }) }
             if let notice = model.notice { ErrorBanner(notice) }
-            MayordomoTerminalBar(action: model.terminal, accent: accent)
             if model.phase == .loading && model.report == nil {
                 TickingProgressPanel(title: "Leyendo las apps instaladas", start: model.loadingStartedAt ?? Date(), accent: accent)
             }
             if model.report != nil {
                 controls($model.query)
+                if let selected = model.selectedItem { detail(selected) }
                 list
             }
             Spacer(minLength: 0)
@@ -40,6 +40,9 @@ public struct MayordomoScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
         .task { await model.loadIfNeeded() }
+        .sheet(isPresented: Binding(get: { model.uninstall.isOpen }, set: { if !$0 { model.uninstall.dismiss() } })) {
+            UninstallSheet(flow: model.uninstall)
+        }
     }
 
     private func controls(_ query: Binding<String>) -> some View {
@@ -85,6 +88,49 @@ public struct MayordomoScreen: View {
         static let tag: CGFloat = 96
         static let lastUsed: CGFloat = 170
         static let size: CGFloat = 84
+        static let action: CGFloat = 112
+    }
+
+    /// Botón «Desinstalar…» (o el motivo por el que no hay) de una fila o del panel de detalle.
+    @ViewBuilder private func uninstallControl(_ item: SoftwareItem, compact: Bool) -> some View {
+        switch model.availability(of: item) {
+        case .checking:
+            Color.clear
+        case .available:
+            Button("Desinstalar…") { Task { await model.startUninstall(item) } }
+                .buttonStyle(CrewButtonStyle(accent: accent))
+                .disabled(model.uninstall.isOpen)
+        case .protected(let reason):
+            Text(compact ? "Protegida" : reason).font(Typography.secondary).foregroundStyle(Theme.muted)
+                .lineLimit(compact ? 1 : 2).help(reason)
+        case .notFound:
+            Text(compact ? "Sin .app" : MayordomoModel.notFoundText).font(Typography.secondary)
+                .foregroundStyle(Theme.muted).lineLimit(compact ? 1 : 2).help(MayordomoModel.notFoundText)
+        }
+    }
+
+    /// Panel de la fila seleccionada: nombre, versión, ruta, tamaño y «Desinstalar…».
+    private func detail(_ row: MayordomoModel.Row) -> some View {
+        let item = row.item
+        var facts: [String] = [item.source]
+        if let version = model.apps[item.id]?.version { facts.append("versión \(version)") }
+        facts.append(MayordomoModel.sizeText(item.sizeBytes))
+        if let used = MayordomoModel.lastUsedText(item.lastUsed) { facts.append(used) }
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.name).font(Typography.ui(16, semibold: true)).foregroundStyle(Theme.text).lineLimit(1)
+                    .truncationMode(.middle)
+                Text(facts.joined(separator: " · ")).font(Typography.secondary).foregroundStyle(Theme.muted).lineLimit(1)
+                Text(model.apps[item.id]?.path ?? "Sin ruta conocida").font(Typography.mono(11))
+                    .foregroundStyle(Theme.faint).lineLimit(1).truncationMode(.middle)
+            }
+            Spacer(minLength: 12)
+            uninstallControl(item, compact: false).frame(maxWidth: 360, alignment: .trailing)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Theme.surface)
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(accent.opacity(0.7), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
     private var list: some View {
@@ -139,8 +185,13 @@ public struct MayordomoScreen: View {
                 .font(Typography.figure).foregroundStyle(item.sizeBytes == nil ? Theme.muted : Theme.text)
                 .lineLimit(1)
                 .frame(width: Column.size, alignment: .trailing)
+            uninstallControl(item, compact: true)
+                .frame(width: Column.action, alignment: .trailing)
         }
         .padding(.horizontal, 12)
         .frame(height: 34)
+        .background(row.key == model.selectedKey ? accent.opacity(0.12) : Color.clear)
+        .contentShape(Rectangle())
+        .onTapGesture { model.selectedKey = row.key }
     }
 }

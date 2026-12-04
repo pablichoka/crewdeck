@@ -28,6 +28,8 @@ public final class ScreenModels {
         onboarding = OnboardingModel(runner: runner)
         // Cartógrafo explica los análisis parciales con el mismo estado del permiso que Inicio.
         cartografo.onboarding = home.onboarding
+        // Desinstalar mueve a la Papelera: necesita el permiso en el ayudante `crewdeck`, no solo en la app.
+        mayordomo.uninstall.helperAccess = { [onboarding = home.onboarding] in onboarding.helperAccess }
         home.cache = cache
         medico.cache = cache
         cartografo.cache = cache
@@ -155,6 +157,7 @@ struct SidebarRow: View {
                     Monigote(id: sprite, accent: route.accent, size: Monigote.miniatureSize, animated: selected || hovered)
                         .opacity(selected || hovered ? 1 : 0.8)
                 } else {
+                    // Inicio: el logo vectorial de la app (no es pixel art, no se pinta con la rejilla del sprite).
                     AppIconView(size: Monigote.miniatureSize)
                         .opacity(selected || hovered ? 1 : 0.8)
                 }

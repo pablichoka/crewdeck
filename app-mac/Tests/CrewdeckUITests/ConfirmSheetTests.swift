@@ -83,25 +83,6 @@ import Testing
         #expect(trasher.trashed.isEmpty)
     }
 
-    @Test func terminalActionOpensThroughTheFakeOpenerWithoutRunningAnything() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("crewdeck-c5-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let opener = FakeOpener()
-        let action = TerminalAction(
-            launcher: TerminalLauncher(opener: opener, locate: { URL(fileURLWithPath: "/Applications/Crewdeck.app/Contents/Helpers/crewdeck") }, directory: dir))
-        action.open()
-        #expect(action.opened && action.error == nil)
-        #expect(opener.opened.count == 1)
-
-        let broken = TerminalAction(
-            launcher: TerminalLauncher(opener: opener, locate: { throw BridgeError.binaryNotFound(searched: ["/x"]) }, directory: dir))
-        broken.open()
-        #expect(!broken.opened)
-        #expect(broken.error?.style == .fullScreen)
-        #expect(opener.opened.count == 1)
-    }
-
     @Test func homeCardsOpenTheHelperScreen() {
         let models = ScreenModels(runner: FixtureRunner(platform: "macos"))
         var opened: [Route] = []
@@ -135,13 +116,4 @@ final class FakeTrasher: Trasher, @unchecked Sendable {
     var trashed: [URL] { lock.withLock { urls } }
 
     func trash(_ url: URL) throws { lock.withLock { urls.append(url) } }
-}
-
-final class FakeOpener: Opener, @unchecked Sendable {
-    private let lock = NSLock()
-    private var urls: [URL] = []
-
-    var opened: [URL] { lock.withLock { urls } }
-
-    func open(_ url: URL) throws { lock.withLock { urls.append(url) } }
 }

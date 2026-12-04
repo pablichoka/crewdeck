@@ -99,6 +99,7 @@ public struct OnboardingSheet: View {
             }
             .padding(.vertical, 8)
             bullet("Nada se borra sin una vista previa y tu confirmación.")
+            bullet("Mayordomo desinstala apps con sus restos: todo va a la Papelera y se puede deshacer. Hace falta el Acceso total al disco.")
             bullet("Crewdeck nunca usa sudo: lo que pide permisos de administrador se omite y se avisa.")
         }
     }

@@ -130,7 +130,7 @@ func withSheet<V: View>(_ screen: V, _ summary: ConfirmSummary, accent: Color) -
     }
 }
 
-/// Estados de R12: Barrendero, Mecánico, Papelera del Cartógrafo y Terminal del Mayordomo, con el `crewdeck`
+/// Estados de R12: Barrendero, Mecánico, Papelera del Cartógrafo y lista del Mayordomo, con el `crewdeck`
 /// falso `destructive.sh` y fakes. Nada real.
 @MainActor
 func actionSnapshots() async throws {
@@ -185,11 +185,11 @@ func actionSnapshots() async throws {
         }
     }
 
-    // Mayordomo con el botón de Terminal (lista ya cargada, sin `ScrollView`).
+    // Mayordomo con la lista ya cargada (sin `ScrollView`).
     let butler = MayordomoModel(runner: FixtureRunner(platform: platform))
     butler.staticRender = true
     await butler.refresh()
-    try render(screenFrame(.mayordomo, MayordomoScreen(model: butler)), size: size, to: "mayordomo-terminal.png")
+    try render(screenFrame(.mayordomo, MayordomoScreen(model: butler)), size: size, to: "mayordomo-lista-r12.png")
 
     // Progreso de `--apply`: sin «Cancelar». Va el último: la tarea de `--apply` no termina.
     let sweeping = BarrenderoModel(runner: HangingApplyRunner(inner: stub(0)), lock: DestructiveLock())
@@ -452,8 +452,288 @@ func u4Snapshots() async throws {
     try render(screenFrame(.cartografo, CartografoScreen(model: old)), size: size, to: "u4-cartografo-cache-obsoleta.png")
 }
 
+#if DEBUG
+// MARK: U5: hoja de «Desinstalar…» del Mayordomo en todos sus estados
+
+/// `crewdeck` de capturas: devuelve los JSON de `leftovers` y `uninstall` que se le den, o se queda esperando.
+struct U5SnapRunner: CrewdeckRunning {
+    var leftovers: String
+    var uninstall: String?
+    var hangLeftovers = false
+    var hangUninstall = false
+
+    func run<T: Decodable & Sendable>(_ command: Command, as type: T.Type) async throws -> Outcome<T> {
+        switch command {
+        case .softwareLeftovers:
+            if hangLeftovers { try await Task.sleep(for: .seconds(3600)) }
+            return Outcome(data: try Contract.decoder.decode(SoftwareLeftovers.self, from: Data(leftovers.utf8)) as! T, exitCode: 0)
+        case .softwareUninstall:
+            if hangUninstall { try await Task.sleep(for: .seconds(3600)) }
+            guard let uninstall else {
+                throw BridgeError.cli(
+                    kind: "needs_privileges",
+                    message: "sin permiso para mover «Foo.app» a la Papelera (Operation not permitted (os error 1))", exitCode: 3)
+            }
+            return Outcome(data: try Contract.decoder.decode(SoftwareUninstall.self, from: Data(uninstall.utf8)) as! T, exitCode: 0)
+        default:
+            throw BridgeError.launchFailed("no es de U5")
+        }
+    }
+
+    func cancel(_ command: Command) async {}
+}
+
+struct U5Detector: DiskAccessDetecting {
+    let value: DiskAccess
+    func detect() -> DiskAccess { value }
+}
+
+/// Papelera falsa: devolver no toca el disco.
+struct U5NullRestorer: Restoring {
+    func restore(from trash: URL, to original: URL) throws {}
+}
+
+typealias U5Row = (String, String, Bool, Int)
+typealias U5Moved = (String, String, String, String?, String?)
+
+/// Informe de restos: `(ruta, confianza, marcado, tamaño)`.
+func u5Leftovers(
+    name: String = "Foo", running: Bool = false, cask: Bool = false, excluded: Bool = true, items: [U5Row]
+) -> String {
+    let rows = items.map {
+        "{\"path\":\"\($0.0)\",\"size_bytes\":\($0.3),\"category\":\"caches\",\"confidence\":\"\($0.1)\",\"preselected\":\($0.2)}"
+    }.joined(separator: ",")
+    let brew =
+        cask
+        ? "{\"token\":\"foo\",\"path\":\"/opt/homebrew/Caskroom/foo\",\"uninstall_command\":\"brew uninstall --cask foo\"}" : "null"
+    let skipped =
+        excluded
+        ? "[{\"path\":\"/Users/user/Library/Cookies\",\"reason\":\"no se pudo leer (Operation not permitted (os error 1)); ¿falta el Acceso total al disco?\"}]"
+        : "[]"
+    return """
+        {"app":{"bundle_id":"com.acme.foo","name":"\(name)","path":"/Applications/\(name).app","size_bytes":447900982,"running":\(running)},
+         "leftovers":[\(rows)],"excluded":\(skipped),"homebrew_cask":\(brew),"receipts":[],"preselected_bytes":0}
+        """
+}
+
+func u5UninstallJSON(_ rows: [U5Moved], freed: Int) -> String {
+    let items = rows.map { row -> String in
+        let trash = row.3.map { "\"\($0)\"" } ?? "null"
+        let detail = row.4.map { "\"\($0)\"" } ?? "null"
+        return
+            "{\"path\":\"\(row.0)\",\"role\":\"\(row.1)\",\"confidence\":null,\"category\":null,\"size_bytes\":4096,\"status\":\"\(row.2)\",\"trash_path\":\(trash),\"detail\":\(detail)}"
+    }.joined(separator: ",")
+    return """
+        {"mode":"applied","app":{"bundle_id":"com.acme.foo","name":"Foo","path":"/Applications/Foo.app","size_bytes":447900982,"running":false},
+         "items":[\(items)],"freed_bytes":\(freed),"homebrew_cask":null}
+        """
+}
+
+@MainActor
+func u5Flow(_ runner: any CrewdeckRunning, access: DiskAccess = .granted, claimed: Bool = false) -> UninstallFlow {
+    let defaults = UserDefaults(suiteName: "io.github.pablichoka.crewdeck.snapshots.u5.\(UUID().uuidString)")!
+    let memory = DiskAccessMemory(defaults: defaults)
+    if claimed { memory.claimGranted() }
+    return UninstallFlow(
+        runner: runner, lock: DestructiveLock(), restorer: U5NullRestorer(), home: "/Users/user",
+        detector: U5Detector(value: access), memory: memory)
+}
+
+@MainActor
+func u5Target(_ name: String = "Foo", source: String = "App", version: String? = "8.4.1", bundle: String = "com.acme.foo")
+    -> UninstallTarget
+{
+    UninstallTarget(
+        name: name, source: source,
+        app: AppRef(path: "/Applications/\(name).app", bundleId: bundle, version: version, displayName: name))
+}
+
+/// La hoja en una `NSWindow` real (con `ScrollView` y `TextField` de AppKit), centrada sobre negro.
+@MainActor
+func u5Sheet(_ flow: UninstallFlow, to name: String, height: CGFloat = 640) async throws {
+    let view = ZStack {
+        Theme.background
+        UninstallSheet(flow: flow, actions: .none)
+    }
+    try await renderWindow(view, size: CGSize(width: 760, height: height), to: name)
+}
+
+@MainActor
+func u5Snapshots() async throws {
+    let cache = "/Users/user/Library/Caches"
+    let real = FixtureRunner(platform: platform)
+    let one: [U5Row] = [("\(cache)/com.acme.foo", "exacta", true, 3_096_885_123)]
+
+    // 1. Leyendo los restos.
+    let loading = u5Flow(U5SnapRunner(leftovers: u5Leftovers(items: []), hangLeftovers: true))
+    let load = Task { await loading.begin(u5Target()) }
+    while loading.phase != .loading { try await Task.sleep(for: .milliseconds(20)) }
+    try await u5Sheet(loading, to: "u5-01-leyendo-restos.png", height: 300)
+    load.cancel()
+
+    // 2. Revisión con la muestra real (Android Studio): exactos y probables marcados, compartidos sin marcar.
+    let studio = u5Target("Android Studio", version: "2025.1.2", bundle: "com.google.android.studio")
+    let review = u5Flow(real)
+    await review.begin(studio)
+    try await u5Sheet(review, to: "u5-02-revision-android-studio.png", height: 700)
+
+    // 3. Lista para confirmar (texto escrito) y con los compartidos marcados a mano.
+    review.confirmText = "DESINSTALAR"
+    review.setGroup(.compartido, selected: true)
+    try await u5Sheet(review, to: "u5-03-listo-con-compartido-marcado.png", height: 700)
+
+    // 4. App en ejecución: botón deshabilitado.
+    let running = u5Flow(
+        U5SnapRunner(
+            leftovers: u5Leftovers(
+                running: true,
+                items: [
+                    ("\(cache)/com.acme.foo", "exacta", true, 3_096_885_123),
+                    ("/Users/user/Library/Application Support/Foo", "probable", true, 27_783_655_814),
+                ])))
+    await running.begin(u5Target())
+    running.confirmText = "DESINSTALAR"
+    try await u5Sheet(running, to: "u5-04-app-en-ejecucion.png", height: 620)
+
+    // 5. Sin Acceso total al disco (pedir) y macOS lo olvidó (reparar).
+    let ask = u5Flow(real, access: .denied)
+    await ask.begin(u5Target())
+    try await u5Sheet(ask, to: "u5-05-sin-permiso-pedir.png", height: 400)
+    let repair = u5Flow(real, access: .denied, claimed: true)
+    await repair.begin(u5Target())
+    try await u5Sheet(repair, to: "u5-06-sin-permiso-reparar.png", height: 420)
+
+    // 6. App de Homebrew (el comando, solo como información) y app sin restos.
+    let brew = u5Flow(
+        U5SnapRunner(
+            leftovers: u5Leftovers(
+                name: "LibreOffice", cask: true,
+                items: [("/Users/user/Library/Application Support/LibreOffice", "probable", true, 357_390)])))
+    await brew.begin(u5Target("LibreOffice", source: "Homebrew", version: "26.2.1"))
+    brew.confirmText = "DESINSTALAR"
+    try await u5Sheet(brew, to: "u5-07-homebrew.png", height: 640)
+    let empty = u5Flow(U5SnapRunner(leftovers: u5Leftovers(excluded: false, items: [])))
+    await empty.begin(u5Target())
+    try await u5Sheet(empty, to: "u5-08-sin-restos.png", height: 420)
+
+    // 7. App protegida (Apple): sin botón y con el motivo.
+    let apple = u5Flow(real)
+    await apple.begin(u5Target("Numbers", version: "14.4", bundle: "com.apple.iWork.Numbers"))
+    try await u5Sheet(apple, to: "u5-09-app-protegida.png", height: 300)
+
+    // 8. 340 restos y nombres larguísimos: lista con scroll acotado y resumen.
+    let many: [U5Row] = (0..<340).map { i in
+        let shared = i % 9 == 0
+        let name =
+            i % 25 == 0
+            ? "com.acme.foo.una-cache-con-un-nombre-extraordinariamente-largo-que-no-cabe-en-la-fila-\(i)"
+            : "com.acme.foo.cache-\(i)"
+        return ("\(cache)/\(name)", shared ? "compartido" : (i % 4 == 0 ? "probable" : "exacta"), !shared, 100_000 + i * 1000)
+    }
+    let longName = "Una app con un nombre larguísimo que tampoco cabe en el título de la hoja"
+    let long = u5Flow(U5SnapRunner(leftovers: u5Leftovers(name: longName, items: many)))
+    await long.begin(u5Target(longName))
+    try await u5Sheet(long, to: "u5-10-340-restos.png", height: 760)
+
+    // 9. Moviendo (progreso).
+    let applying = u5Flow(U5SnapRunner(leftovers: u5Leftovers(items: one), uninstall: nil, hangUninstall: true))
+    await applying.begin(u5Target())
+    applying.confirmText = "DESINSTALAR"
+    let run = Task { await applying.confirm() }
+    while applying.phase != .applying { try await Task.sleep(for: .milliseconds(20)) }
+    try await u5Sheet(applying, to: "u5-11-moviendo.png", height: 300)
+    run.cancel()
+
+    // 10. Resultado completo, con «Abrir Papelera» y «Deshacer».
+    let moved: [U5Moved] = [
+        ("/Applications/Foo.app", "app", "done", "/Users/user/.Trash/Foo.app", nil),
+        ("\(cache)/com.acme.foo", "leftover", "done", "/Users/user/.Trash/com.acme.foo", nil),
+        ("/Users/user/Library/Application Support/Foo", "leftover", "done", "/Users/user/.Trash/Foo", nil),
+    ]
+    let done = u5Flow(U5SnapRunner(leftovers: u5Leftovers(items: one), uninstall: u5UninstallJSON(moved, freed: 31_328_671_919)))
+    await done.begin(u5Target())
+    done.confirmText = "DESINSTALAR"
+    await done.confirm()
+    try await u5Sheet(done, to: "u5-12-resultado-completo.png", height: 460)
+
+    // 11. Resultado parcial: un resto falló.
+    let partialItems: [U5Moved] = [
+        ("/Applications/Foo.app", "app", "done", "/Users/user/.Trash/Foo.app", nil),
+        (
+            "\(cache)/com.acme.foo", "leftover", "failed", nil,
+            "sin permiso para moverlo a la Papelera (Operation not permitted (os error 1))"
+        ),
+        ("/Users/user/Library/Application Support/Foo", "leftover", "done", "/Users/user/.Trash/Foo", nil),
+    ]
+    let partial = u5Flow(U5SnapRunner(leftovers: u5Leftovers(items: one), uninstall: u5UninstallJSON(partialItems, freed: 27_783_659_910)))
+    await partial.begin(u5Target())
+    partial.confirmText = "DESINSTALAR"
+    await partial.confirm()
+    try await u5Sheet(partial, to: "u5-13-resultado-parcial.png", height: 640)
+
+    // 12. El núcleo devuelve «necesita privilegios» al mover: vuelve a la hoja con el motivo exacto, sin llamarlo sudo.
+    let denied = u5Flow(U5SnapRunner(leftovers: u5Leftovers(items: one), uninstall: nil))
+    await denied.begin(u5Target())
+    denied.confirmText = "DESINSTALAR"
+    await denied.confirm()
+    try await u5Sheet(denied, to: "u5-14-sin-privilegios-al-mover.png", height: 700)
+
+    // 13. Tras «Deshacer» (el restaurador es falso: nada real se toca).
+    let undone = u5Flow(U5SnapRunner(leftovers: u5Leftovers(items: one), uninstall: u5UninstallJSON(moved, freed: 31_328_671_919)))
+    await undone.begin(u5Target())
+    undone.confirmText = "DESINSTALAR"
+    await undone.confirm()
+    await undone.undo()
+    try await u5Sheet(undone, to: "u5-15-tras-deshacer.png", height: 460)
+
+    // 14. Pantalla Mayordomo: filas con «Desinstalar…», protegidas y sin .app; fila seleccionada con su panel.
+    let apps = FileManager.default.temporaryDirectory.appendingPathComponent("crewdeck-u5-apps-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: apps) }
+    let butler = MayordomoModel(
+        runner: FixtureRunner(platform: platform, overrides: [.software: "software-real"]), uninstall: u5Flow(real))
+    butler.appRoots = [apps.path]
+    await butler.refresh()
+    for (i, item) in (butler.report?.items ?? []).enumerated() where i % 4 != 3 {
+        let contents = apps.appendingPathComponent("\(item.name).app/Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let letters = String(item.name.filter(\.isLetter))
+        let info: [String: String] = [
+            "CFBundleIdentifier": i % 5 == 0 ? "com.apple.\(letters)" : "com.acme.\(letters)",
+            "CFBundleShortVersionString": "\(i + 1).0",
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
+    }
+    await butler.refresh()
+    func firstRow(_ match: (MayordomoModel.Availability) -> Bool) -> String? {
+        butler.rows.first { match(butler.availability(of: $0.item)) }?.key
+    }
+    butler.selectedKey = firstRow { if case .available = $0 { true } else { false } }
+    let size = CGSize(width: 1200, height: 900)
+    butler.staticRender = true
+    SnapshotMode.isActive = true
+    try render(screenFrame(.mayordomo, MayordomoScreen(model: butler)), size: size, to: "u5-16-mayordomo-lista.png")
+    butler.staticRender = false
+    SnapshotMode.isActive = false
+    try await renderWindow(screenFrame(.mayordomo, MayordomoScreen(model: butler)), size: size, to: "u5-17-mayordomo-ventana.png")
+    butler.selectedKey = firstRow { if case .protected = $0 { true } else { false } }
+    try await renderWindow(screenFrame(.mayordomo, MayordomoScreen(model: butler)), size: size, to: "u5-18-mayordomo-fila-protegida.png")
+    butler.selectedKey = firstRow { $0 == .notFound }
+    try await renderWindow(screenFrame(.mayordomo, MayordomoScreen(model: butler)), size: size, to: "u5-19-mayordomo-fila-sin-app.png")
+}
+
+#endif
 @MainActor
 func snapshots() async throws {
+    if CommandLine.arguments.contains("--u5") {
+#if DEBUG
+        SnapshotMode.isActive = true
+        try await u5Snapshots()
+        exit(0)
+#else
+        exit(2)
+#endif
+    }
     if CommandLine.arguments.contains("--u4") {
 #if DEBUG
         SnapshotMode.isActive = true

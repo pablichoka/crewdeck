@@ -36,8 +36,16 @@ public final class MayordomoModel {
     public var query = "" {
         didSet { if query != oldValue { recompute() } }
     }
-    /// «Abrir el desinstalador en Terminal…» (I-08).
-    public var terminal = TerminalAction()
+    /// Desinstalar dentro de la app: restos, hoja de confirmación, Papelera y «Deshacer».
+    public let uninstall: UninstallFlow
+    /// Carpetas donde se buscan los `.app` (las pruebas ponen una temporal).
+    @ObservationIgnored public var appRoots = AppCatalog.defaultRoots
+    /// `.app` de cada fila (`item.id`), buscado por nombre tras cargar la lista.
+    public private(set) var apps: [String: AppRef] = [:]
+    /// Ya se buscaron los `.app`: hasta entonces los botones esperan.
+    public private(set) var appsIndexed = false
+    /// Fila seleccionada (`key`): su panel de detalle sale encima de la lista.
+    public var selectedKey: String?
     /// Solo para las capturas: `id` de la fila cuya burbuja se muestra sin ratón.
     public var forcedHoverID: String?
     /// Solo para las capturas: `ImageRenderer` no dibuja `ScrollView` ni `TextField`.
@@ -50,8 +58,55 @@ public final class MayordomoModel {
     /// Alguna app trae `last_used`: si ninguna lo trae, la pantalla no reserva la columna.
     public private(set) var hasLastUsed = false
 
-    public init(runner: any CrewdeckRunning) {
+    public init(runner: any CrewdeckRunning, uninstall: UninstallFlow? = nil) {
         self.runner = runner
+        self.uninstall = uninstall ?? UninstallFlow(runner: runner)
+        self.uninstall.onFinished = { [weak self] in await self?.refresh() }
+    }
+
+    // MARK: Desinstalar
+
+    /// Qué se puede hacer con una fila.
+    public enum Availability: Equatable {
+        /// Aún se están buscando los `.app`.
+        case checking
+        case available(AppRef)
+        /// App de Apple u otra que Crewdeck no toca, con el motivo.
+        case protected(String)
+        /// No se encontró su `.app` en `/Applications` ni en `~/Applications`.
+        case notFound
+    }
+
+    public func availability(of item: SoftwareItem) -> Availability {
+        guard appsIndexed else { return .checking }
+        guard let ref = apps[item.id] else { return .notFound }
+        if let reason = ref.protectionReason { return .protected(reason) }
+        return .available(ref)
+    }
+
+    public static let notFoundText =
+        "Crewdeck no encontró el .app de esta fila en /Applications ni en ~/Applications, así que no puede desinstalarla."
+
+    public var selectedItem: Row? { rows.first { $0.key == selectedKey } }
+
+    /// Busca el `.app` de cada fila (lectura de carpetas y de `Info.plist`, fuera del hilo principal).
+    private func indexApps() async {
+        let roots = appRoots
+        let items = report?.items ?? []
+        let found = await Task.detached { () -> [String: AppRef] in
+            let catalog = AppCatalog(roots: roots)
+            var map: [String: AppRef] = [:]
+            for item in items { if let ref = catalog.resolve(name: item.name) { map[item.id] = ref } }
+            return map
+        }.value
+        apps = found
+        appsIndexed = true
+    }
+
+    /// «Desinstalar…»: lee los restos y abre la hoja.
+    public func startUninstall(_ item: SoftwareItem) async {
+        guard case .available(let ref) = availability(of: item) else { return }
+        await uninstall.begin(UninstallTarget(name: item.name, source: item.source, app: ref))
     }
 
     public var total: Int? { report?.totalBytes }
@@ -96,6 +151,7 @@ public final class MayordomoModel {
         if let cached = cache?.load(SoftwareReport.self, screen: .mayordomo) {
             report = cached.value
             loadedAt = cached.savedAt
+            await indexApps()
             return
         }
         await refresh()
@@ -120,6 +176,8 @@ public final class MayordomoModel {
             cache?.store(outcome.data, screen: .mayordomo)
             error = nil
             notice = ErrorPresentation.notice(forReportExitCode: outcome.exitCode)
+            if selectedItem == nil { selectedKey = nil }
+            await indexApps()
         } catch let bridge as BridgeError {
             error = ErrorPresentation.make(bridge, for: .software)
         } catch {

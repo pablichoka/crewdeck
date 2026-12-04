@@ -67,6 +67,10 @@ public enum ResponseDecoder {
         switch code {
         case 0: return true
         case 3: return command.isApply
+        // Desinstalar con algún resto fallido: informe parcial con salida 1 (contracts/v1.md §5.6).
+        case 1:
+            if case .softwareUninstall = command { return true }
+            return false
         case 8, 9: return command == .doctor
         default: return false
         }

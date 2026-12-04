@@ -3,7 +3,7 @@ import CrewdeckKit
 import Foundation
 import Testing
 
-// Acciones destructivas (R12): candado, cierre protegido, agrupación del Mecánico, hoja, Papelera y Terminal.
+// Acciones destructivas (R12): candado, cierre protegido, agrupación del Mecánico, hojay Papelera.
 // Todo con fakes: nada toca la Papelera ni abre Terminal de verdad.
 
 final class FakeTrasher: Trasher, @unchecked Sendable {
@@ -25,18 +25,6 @@ final class FakeTrasher: Trasher, @unchecked Sendable {
     }
 }
 
-final class FakeOpener: Opener, @unchecked Sendable {
-    private let lock = NSLock()
-    private var urls: [URL] = []
-    var failure: (any Error)?
-
-    var opened: [URL] { lock.withLock { urls } }
-
-    func open(_ url: URL) throws {
-        lock.withLock { urls.append(url) }
-        if let failure { throw failure }
-    }
-}
 
 @Suite @MainActor struct ActionsLockTests {
     @Test func secondDestructiveIsRejectedWhileTheFirstHoldsTheLock() {
@@ -236,89 +224,5 @@ final class FakeOpener: Opener, @unchecked Sendable {
         #expect(trasher.trashed.isEmpty)
         #expect(trash.notice?.message.contains("Barrendero") == true)
         #expect(lock.holder == "Barrendero")
-    }
-}
-
-@Suite struct ActionsTerminalTests {
-    private static let helper = "/Applications/Crewdeck.app/Contents/Helpers/crewdeck"
-
-    private func scratch() throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("crewdeck-c5-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
-
-    @Test func writesTheExactCommandFileAndHandsItToTheOpener() throws {
-        let dir = try scratch()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let opener = FakeOpener()
-        let launcher = TerminalLauncher(opener: opener, locate: { URL(fileURLWithPath: Self.helper) }, directory: dir)
-        let file = try launcher.launch()
-        #expect(opener.opened == [file])
-        #expect(file.deletingLastPathComponent().path == dir.path)
-        #expect(file.pathExtension == "command")
-        let text = try String(contentsOf: file, encoding: .utf8)
-        #expect(text == "#!/bin/bash\nrm -f -- \"$0\"\nexec '/Applications/Crewdeck.app/Contents/Helpers/crewdeck' software\n")
-        #expect(!text.contains("--json"))
-        let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int
-        #expect(mode == 0o700)
-    }
-
-    @Test func theCommandFileDeletesItselfWhenItRuns() throws {
-        // Se ejecuta el script generado, pero con un ayudante de prueba (`/usr/bin/true`), nunca el `crewdeck` real.
-        let dir = try scratch()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let launcher = TerminalLauncher(opener: FakeOpener(), locate: { URL(fileURLWithPath: "/usr/bin/true") }, directory: dir)
-        let file = try launcher.launch()
-        #expect(FileManager.default.fileExists(atPath: file.path))
-        let shell = Process()
-        shell.executableURL = URL(fileURLWithPath: "/bin/bash")
-        shell.arguments = [file.path]
-        try shell.run()
-        shell.waitUntilExit()
-        #expect(shell.terminationStatus == 0)
-        #expect(!FileManager.default.fileExists(atPath: file.path))
-    }
-
-    @Test func pathsWithSpacesAndQuotesStayInsideTheQuotes() {
-        let nasty = "/tmp/My Apps/it's \"x\" $(touch pwn) `id`/crewdeck"
-        #expect(TerminalLauncher.script(helper: nasty)
-            == "#!/bin/bash\nrm -f -- \"$0\"\nexec '/tmp/My Apps/it'\\''s \"x\" $(touch pwn) `id`/crewdeck' software\n")
-    }
-
-    @Test func theShellReadsTheQuotedPathBackUnchanged() throws {
-        // No ejecuta el .command: pide a `sh` que imprima la ruta ya citada y comprueba que no se interpretó nada.
-        for path in ["/tmp/a b/c", "/tmp/it's", "/tmp/\"q\" $HOME `id` $(id); echo hacked", "/tmp/\\n/\\\\"] {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            process.arguments = ["-c", "printf %s \(TerminalLauncher.quote(path))"]
-            let out = Pipe()
-            process.standardOutput = out
-            try process.run()
-            let data = out.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            #expect(String(decoding: data, as: UTF8.self) == path)
-        }
-    }
-
-    @Test func failureToOpenRemovesTheFileAndReports() throws {
-        let dir = try scratch()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let opener = FakeOpener()
-        struct Boom: Error {}
-        opener.failure = Boom()
-        let launcher = TerminalLauncher(opener: opener, locate: { URL(fileURLWithPath: Self.helper) }, directory: dir)
-        #expect(throws: TerminalError.self) { try launcher.launch() }
-        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).isEmpty)
-    }
-
-    @Test func missingCrewdeckIsAnErrorAndOpensNothing() throws {
-        let dir = try scratch()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let opener = FakeOpener()
-        let launcher = TerminalLauncher(
-            opener: opener, locate: { throw BridgeError.binaryNotFound(searched: ["/x"]) }, directory: dir)
-        #expect(throws: BridgeError.binaryNotFound(searched: ["/x"])) { try launcher.launch() }
-        #expect(opener.opened.isEmpty)
     }
 }

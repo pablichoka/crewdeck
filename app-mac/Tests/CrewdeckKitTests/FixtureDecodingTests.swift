@@ -29,6 +29,7 @@ import Testing
             "software": data(SoftwareReport.self), "manual-software-empty": data(SoftwareReport.self),
             "software-real": data(SoftwareReport.self), "software-long": data(SoftwareReport.self),
             "software-edge": data(SoftwareReport.self),
+            "software-leftovers": data(SoftwareLeftovers.self), "software-uninstall": data(SoftwareUninstall.self),
             "core-status": data(CoreStatus.self), "manual-core-status-installed": data(CoreStatus.self),
             "doctor": data(DoctorReport.self), "manual-doctor-errors": data(DoctorReport.self),
             "manual-core-update": data(CoreUpdate.self), "manual-core-rollback": data(CoreRollback.self),

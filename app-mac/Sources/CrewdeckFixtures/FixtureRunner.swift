@@ -35,6 +35,8 @@ public struct FixtureRunner: CrewdeckRunning {
         case .clean(let apply): return apply ? "clean-applied" : "clean"
         case .optimize(let apply): return apply ? "optimize-applied" : "optimize"
         case .software: return "software"
+        case .softwareLeftovers: return "software-leftovers"
+        case .softwareUninstall: return "software-uninstall"
         case .coreStatus: return "core-status"
         case .doctor: return "doctor"
         }
