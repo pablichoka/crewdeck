@@ -34,7 +34,7 @@ public struct AgentesScreen: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Monigote(id: "agentes", accent: accent, size: 48, animated: true)
+            Monigote(id: "agentes", accent: accent, size: Monigote.headerSize)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Route.agentes.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
                 Text(Route.agentes.summary).font(Typography.secondary).foregroundStyle(Theme.muted)

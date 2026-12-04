@@ -28,7 +28,7 @@ public struct CartografoScreen: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(24)
+        .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
         .sheet(isPresented: Binding(get: { model.trash.pending != nil }, set: { if !$0 { model.trash.dismiss() } })) {
@@ -40,7 +40,8 @@ public struct CartografoScreen: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
+                Monigote(id: "cartografo", accent: accent, size: Monigote.headerSize)
                 Text("Cartógrafo").font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
                 Spacer()
                 Button("↑ Subir") { Task { await model.goUp() } }

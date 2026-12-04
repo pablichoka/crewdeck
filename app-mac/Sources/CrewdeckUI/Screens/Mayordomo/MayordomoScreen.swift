@@ -13,7 +13,8 @@ public struct MayordomoScreen: View {
     public var body: some View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
+                Monigote(id: "mayordomo", accent: accent, size: Monigote.headerSize)
                 Text("Mayordomo").font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
                 Spacer()
                 if let total = model.total {
@@ -32,7 +33,7 @@ public struct MayordomoScreen: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(24)
+        .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
         .task { await model.loadIfNeeded() }

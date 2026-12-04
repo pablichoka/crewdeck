@@ -133,7 +133,7 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Monigote(id: route.rawValue, accent: accent, size: 44)
+            Monigote(id: route.rawValue, accent: accent, size: Monigote.headerSize)
             Text(route.title).font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
             Spacer()
             if flow.phase == .previewed || flow.phase == .reported {

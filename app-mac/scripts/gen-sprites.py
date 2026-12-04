@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "Resources"
 SRC = ROOT / "Monigotes" / "src"
 GRID = 32
-HELPERS = ["medico", "cartografo", "barrendero", "mayordomo", "mecanico", "agentes"]
+HELPERS = ["medico", "cartografo", "barrendero", "mayordomo", "mecanico", "agentes", "diagnostico"]
 
 
 def parse(path):
@@ -71,6 +71,9 @@ def outputs():
             for suffix, scale in (("", 1), ("@4x", 4), ("@8x", 8)):
                 files[ROOT / "Monigotes" / f"{stem}{suffix}.png"] = png(frame, scale)
     icon = parse(SRC / "icono.txt")[0]
+    # Inicio no tiene ayudante: su monigote (barra lateral) es el icono de la app.
+    for suffix, scale in (("", 1), ("@4x", 4), ("@8x", 8)):
+        files[ROOT / "Monigotes" / f"inicio{suffix}.png"] = png(icon, scale)
     files[ROOT / "Icon" / "icono-1024.png"] = png(icon, 32)
     files[ROOT / "Icon" / "AppIcon.icns"] = icns(icon)
     return files

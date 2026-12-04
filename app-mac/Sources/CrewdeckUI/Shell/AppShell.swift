@@ -75,7 +75,8 @@ public struct RouteContent: View {
     }
 }
 
-/// Barra lateral de 220 pt (3.5): marca, Inicio, cinco ayudantes con su punto de neón y Diagnóstico abajo.
+/// Barra lateral de 220 pt (3.5): marca, Inicio, cinco ayudantes, Agentes y Diagnóstico abajo; cada fila lleva su
+/// monigote en miniatura a la derecha (U3).
 /// Sin `List`: así también se dibuja con `ImageRenderer` en las capturas.
 public struct Sidebar: View {
     @Binding var selection: Route
@@ -91,6 +92,8 @@ public struct Sidebar: View {
         _selection = selection
         self.glass = glass
     }
+    /// Alto de cada fila: el monigote en miniatura (32 pt) con 6 pt de aire arriba y abajo.
+    public static let rowHeight: CGFloat = 44
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -115,26 +118,35 @@ public struct Sidebar: View {
     }
 
     private func row(_ route: Route) -> some View {
-        let selected = selection == route
-        return Button {
-            selection = route
-        } label: {
+        SidebarRow(route: route, selected: selection == route, glass: glass) { selection = route }
+    }
+}
+
+/// Fila de la barra lateral: título a la izquierda y, a la derecha, el monigote de la sección en miniatura
+/// (32 pt, sin suavizado). Sin punto de color: el sprite ya lleva el acento (brillo de neón) y el punto repetía
+/// la misma información. Seleccionada: fondo, borde y brillo del acento y monigote animado; con el cursor
+/// encima: fondo suave y monigote animado; en reposo el monigote va atenuado. El atajo de teclado vive en el
+/// tooltip y en `keyboardShortcut`, no en la fila.
+struct SidebarRow: View {
+    let route: Route
+    let selected: Bool
+    let glass: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 10) {
-                Circle()
-                    .fill(Route.helpers.contains(route) || route == .home || route == .agentes ? route.accent : Theme.muted)
-                    .frame(width: 8, height: 8)
-                    .neonGlow(selected ? route.accent : .clear)
                 Text(route.title)
                     .font(Typography.body)
                     .foregroundStyle(Theme.text)
                 Spacer()
-                Text(route.shortcutLabel)
-                    .font(Typography.mono(11))
-                    .foregroundStyle(Theme.faint)
+                Monigote(id: route.spriteID, accent: route.accent, size: Monigote.miniatureSize, animated: selected || hovered)
+                    .opacity(selected || hovered ? 1 : 0.8)
             }
             .padding(.horizontal, 12)
-            .frame(height: 36)
-            .background(selected ? Theme.surface2.opacity(glass ? 0.6 : 1) : Color.clear)
+            .frame(height: Sidebar.rowHeight)
+            .background(rowBackground)
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? route.accent : .clear, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
@@ -150,8 +162,15 @@ public struct AppShell: View {
     @State private var route: Route
     @State private var models: ScreenModels
 
+        .onHover { hovered = $0 }
     public init(runner: any CrewdeckRunning) {
         _route = State(initialValue: .home)
+        .help("\(route.title) · \(route.shortcutLabel)")
+    }
+
+    private var rowBackground: Color {
+        if selected { return Theme.surface2.opacity(glass ? 0.6 : 1) }
+        return hovered ? Theme.surface2.opacity(glass ? 0.35 : 0.6) : .clear
         _models = State(initialValue: ScreenModels(runner: runner))
     }
 

@@ -78,7 +78,7 @@ public struct MedicoScreen: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Monigote(id: "medico", accent: accent, size: 44)
+            Monigote(id: "medico", accent: accent, size: Monigote.headerSize)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Route.medico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
                 Text(Route.medico.summary).font(Typography.secondary).foregroundStyle(Theme.muted)

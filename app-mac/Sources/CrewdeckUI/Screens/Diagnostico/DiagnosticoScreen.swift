@@ -41,7 +41,8 @@ public struct DiagnosticoScreen: View {
     // MARK: Cabecera y resumen
 
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
+            Monigote(id: "diagnostico", accent: Theme.muted, size: Monigote.headerSize)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Route.diagnostico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
                 Text(Route.diagnostico.summary).font(Typography.secondary).foregroundStyle(Theme.muted)

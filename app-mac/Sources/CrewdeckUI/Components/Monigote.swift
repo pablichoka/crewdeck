@@ -8,6 +8,11 @@ import SwiftUI
 public struct Monigote: View {
     /// Lado de la rejilla del sprite, en píxeles.
     public static let grid: CGFloat = 32
+    /// Tamaño del monigote en la cabecera de cada pantalla (48 pt: 1,5 pt por píxel del sprite en retina).
+    public static let headerSize: CGFloat = 48
+    /// Tamaño del monigote en miniatura de la barra lateral (32 pt: 2 píxeles de pantalla por píxel del sprite en
+    /// retina y 1:1 en 1x; cabe en la fila de 44 pt).
+    public static let miniatureSize: CGFloat = 32
 
     let id: String
     let accent: Color
