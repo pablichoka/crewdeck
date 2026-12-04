@@ -431,6 +431,19 @@ func snapshots() async throws {
         try render(frame, size: CGSize(width: 1200, height: 780), to: "home-\(access == .granted ? "con" : "sin")-acceso.png")
     }
     try render(gallery(), size: CGSize(width: 900, height: 640), to: "componentes.png")
+    // Barra indeterminada congelada en varias fases (U3): entra por la izquierda, cruza, sale del todo y reentra.
+    let phases: [(Double, String)] = [(0, "t=0 (fuera, izquierda)"), (0.1, "entrando"), (0.3, "tramo 1/3"), (0.45, "centro"), (0.6, "tramo 2/3"), (0.8, "saliendo"), (0.9, "fuera, derecha"), (0.97, "pista vacía")]
+    try render(
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(phases, id: \.0) { phase, label in
+                HStack(spacing: 14) {
+                    Text(label).font(Typography.mono(11)).foregroundStyle(Theme.muted).frame(width: 170, alignment: .leading)
+                    IndeterminateBar(accent: Theme.amber, frozenPhase: phase)
+                }
+            }
+        }
+        .padding(24).background(Theme.background).preferredColorScheme(.dark),
+        size: CGSize(width: 700, height: 300), to: "barra-fases.png")
     try await onboardingSnapshots()
     try await actionSnapshots()
     try render(AppIconView(), size: CGSize(width: 1024, height: 1024), scale: 0.5, to: "icono.png")
