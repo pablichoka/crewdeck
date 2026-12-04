@@ -126,10 +126,10 @@ struct SceneApp: App {
     var body: some Scene {
         Window("Crewdeck", id: "main") {
             AppShell(models: SceneCapture.models, route: .home)
-                .frame(minWidth: 960, minHeight: 640)
+                .frame(minWidth: WindowSizing.minimum.width, minHeight: WindowSizing.minimum.height)
                 .preferredColorScheme(.dark)
         }
-        .defaultSize(width: 1200, height: 780)
+        .defaultSize(WindowSizing.defaultSize())
     }
 }
 #else

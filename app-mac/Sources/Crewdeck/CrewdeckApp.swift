@@ -32,12 +32,14 @@ struct CrewdeckApp: App {
     }
 
     var body: some Scene {
-        // Una sola ventana (3.5): mínimo 960 × 640, inicial 1200 × 780; SwiftUI recuerda tamaño y posición.
+        // Una sola ventana (3.5): mínimo 960 × 640; el tamaño inicial deja ver sin desplazar la pantalla más alta
+        // (`WindowSizing`, acotado al área visible de la pantalla); SwiftUI recuerda después el tamaño y la
+        // posición que fije el usuario (`NSWindow Frame main`) y ese valor guardado manda sobre el inicial.
         Window("Crewdeck", id: "main") {
             AppShell(runner: runner)
-                .frame(minWidth: 960, minHeight: 640)
+                .frame(minWidth: WindowSizing.minimum.width, minHeight: WindowSizing.minimum.height)
                 .preferredColorScheme(.dark)
         }
-        .defaultSize(width: 1200, height: 780)
+        .defaultSize(WindowSizing.defaultSize())
     }
 }
