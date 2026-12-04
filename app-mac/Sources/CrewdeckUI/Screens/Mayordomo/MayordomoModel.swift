@@ -17,6 +17,9 @@ public final class MayordomoModel {
     }
 
     public let runner: any CrewdeckRunning
+    /// Caché de disco y su caducidad (`nil` en pruebas que no la usan).
+    @ObservationIgnored public var cache: ResultCache?
+    @ObservationIgnored public var ttl = CacheTTL()
 
     public private(set) var report: SoftwareReport? {
         didSet { recompute() }
@@ -87,9 +90,21 @@ public final class MayordomoModel {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "es_ES"))
     }
 
-    /// Carga la lista una vez; `refresh()` la repite.
+    /// Carga la lista una vez: primero la guardada en disco (sin lanzar nada); si no hay, la lee. `refresh()` la repite.
     public func loadIfNeeded() async {
-        if report == nil { await refresh() }
+        guard report == nil else { return }
+        if let cached = cache?.load(SoftwareReport.self, screen: .mayordomo) {
+            report = cached.value
+            loadedAt = cached.savedAt
+            return
+        }
+        await refresh()
+    }
+
+    /// El resultado guardado supera su caducidad: se avisa, no se vuelve a leer solo.
+    public var isStale: Bool {
+        guard let loadedAt else { return false }
+        return ttl.isStale(loadedAt, screen: .mayordomo)
     }
 
     /// Repite la lectura de la pantalla (⌘R).
@@ -102,6 +117,7 @@ public final class MayordomoModel {
             let outcome = try await runner.run(.software, as: SoftwareReport.self)
             report = outcome.data
             loadedAt = Date()
+            cache?.store(outcome.data, screen: .mayordomo)
             error = nil
             notice = ErrorPresentation.notice(forReportExitCode: outcome.exitCode)
         } catch let bridge as BridgeError {

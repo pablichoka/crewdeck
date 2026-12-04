@@ -14,6 +14,8 @@ public final class HomeModel {
     public private(set) var coreError: Presentacion?
     public private(set) var isLoading = false
     public var showOnboarding = false
+    /// Caché de disco: se pinta al instante el último estado de Mole y se relee al abrir (es barato).
+    @ObservationIgnored public var cache: ResultCache?
 
     /// Abre la pantalla de un ayudante. Lo conecta quien tiene la navegación (`AppShell`); sin conectar,
     /// las tarjetas no hacen nada y se navega con la barra lateral.
@@ -33,6 +35,9 @@ public final class HomeModel {
     /// guía si es la primera vez.
     public func start() async {
         onboarding.checkAccess()
+        // La sonda del ayudante corre `doctor` (unos 2 s): no retrasa el resto.
+        Task { [onboarding] in await onboarding.checkHelperAccess() }
+        if core == nil, let cached = cache?.load(CoreStatus.self, screen: .home) { core = cached.value }
         await refresh()
         if onboarding.isFirstRun { showOnboarding = true }
     }
@@ -45,6 +50,7 @@ public final class HomeModel {
         do {
             core = try await runner.run(command, as: CoreStatus.self).data
             coreError = nil
+            if let core { cache?.store(core, screen: .home) }
         } catch let error as BridgeError {
             core = nil
             coreError = ErrorPresentation.make(error, for: command)

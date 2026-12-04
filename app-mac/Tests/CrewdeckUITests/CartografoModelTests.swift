@@ -66,9 +66,13 @@ func fixtureDirectory(replacing name: String, _ transform: (String) -> String) t
         #expect(runner.calls.count == 4 && runner.calls.last == .analyze(path: "/Users/user"))
     }
 
-    @Test func partialScanIsAWarning() async throws {
+    @Test func partialScanIsAWarningWhenSomethingRecoverableIsMissing() async throws {
         let dir = try fixtureDirectory(replacing: "analyze.json") {
-            $0.replacingOccurrences(of: "\"overview\":false,\"scan_status\":\"complete\"", with: "\"overview\":false,\"scan_status\":\"partial\"")
+            $0.replacingOccurrences(
+                of: "\"overview\":false,\"scan_status\":\"complete\"",
+                with:
+                    "\"overview\":false,\"unread\":[{\"path\":\"/Users/user/Downloads/x\",\"reason\":\"error\",\"detail\":null}],\"scan_status\":\"partial\""
+            )
         }
         let model = CartografoModel(runner: FixtureRunner(directory: dir))
         await model.open("/Users/user/Downloads")

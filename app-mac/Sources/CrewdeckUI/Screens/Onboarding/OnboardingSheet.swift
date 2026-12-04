@@ -121,12 +121,17 @@ public struct OnboardingSheet: View {
             .foregroundStyle(Theme.muted)
             accessStatus
             Text(
-                "En Ajustes del Sistema, Privacidad y seguridad, Acceso completo al disco: activa Crewdeck o añádelo con +."
+                DiskAccessText.steps(model.advice == .none ? .ask : model.advice)
+                    ?? "En Ajustes del Sistema, Privacidad y seguridad, Acceso completo al disco: activa Crewdeck o añádelo con +."
             )
             .font(Typography.secondary)
             .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Button("Abrir Ajustes") { model.openSettings() }.buttonStyle(CrewButtonStyle())
+                if model.access != .granted && model.advice != .repair {
+                    Button("Ya lo he dado") { model.claimGranted() }.buttonStyle(CrewButtonStyle(accent: Theme.muted))
+                }
                 Button("Comprobar de nuevo") { model.checkAccess() }.buttonStyle(CrewButtonStyle(accent: Theme.muted))
             }
         }
@@ -137,6 +142,7 @@ public struct OnboardingSheet: View {
             switch model.access {
             case .granted: ("Acceso concedido", Theme.ok, "checkmark.circle")
             case .denied: ("Sin acceso todavía", Theme.warning, "exclamationmark.triangle")
+            case .unknown: ("No se pudo comprobar", Theme.muted, "questionmark.circle")
             case nil: ("Comprobando", Theme.muted, "ellipsis.circle")
             }
         HStack(spacing: 8) {

@@ -35,6 +35,11 @@ public final class CartografoModel {
     }
 
     public let runner: any CrewdeckRunning
+    /// Caché de disco y su caducidad (`nil` en pruebas que no la usan).
+    @ObservationIgnored public var cache: ResultCache?
+    @ObservationIgnored public var ttl = CacheTTL()
+    /// Estado del Acceso Completo al Disco (lo comparte con Inicio); decide cómo se explica un análisis parcial.
+    @ObservationIgnored public var onboarding: OnboardingModel?
     /// Carpeta del botón «Analizar mi carpeta personal».
     public var homeDirectory = NSHomeDirectory()
     public var finder: any FinderRevealing = WorkspaceFinder()
@@ -60,18 +65,87 @@ public final class CartografoModel {
     public var current: Analysis? { currentPath.flatMap { analyses[$0] } }
     public var isLoading: Bool { if case .loading = phase { return true } else { return false } }
 
-    /// `scan_status` parcial → aviso; no disponible → peligro (3.7).
+    /// `scan_status` parcial → aviso (solo si falta algo recuperable); no disponible → peligro (3.7).
     public var scanNotice: Presentacion? {
         switch current?.data.scanStatus {
         case .partial?:
-            return Presentacion(
-                style: .banner, severity: .warning,
-                message: "El análisis quedó incompleto: hay carpetas que no se pudieron leer, así que los tamaños pueden ser mayores.")
+            guard let partial else { return nil }
+            return Presentacion(style: .banner, severity: partial.severity, message: partial.message)
         case .unavailable?:
             return Presentacion(style: .banner, severity: .danger, message: "No hay datos de esta carpeta.")
         default:
             return nil
         }
+    }
+
+    /// Por qué el análisis actual está incompleto y qué carpetas faltan.
+    public struct Partial: Equatable {
+        public enum Kind: Equatable {
+            /// Faltan carpetas protegidas y la sonda dice que no hay Acceso Completo al Disco.
+            case needsAccess
+            /// Hay Acceso Completo al Disco, pero macOS sigue protegiendo carpetas (son del sistema): no es culpa del permiso.
+            case systemProtected
+            /// Errores puntuales: reintentar suele bastar.
+            case retryable
+            /// Mole dijo «parcial» pero no se encontró ninguna carpeta ilegible (algo cambió durante el análisis).
+            case unexplained
+        }
+        public let kind: Kind
+        /// Las carpetas que faltan por motivo recuperable o de sistema (sin las que no existen).
+        public let folders: [Unread]
+        /// Las que no existen o son de otro usuario: no se arreglan y no se avisan.
+        public let ignored: Int
+
+        public var severity: Presentacion.Severity {
+            switch kind {
+            case .needsAccess, .retryable: return .warning
+            case .systemProtected, .unexplained: return .info
+            }
+        }
+
+        public var message: String {
+            let n = folders.count
+            let count = n == 1 ? "1 carpeta" : "\(n) carpetas"
+            switch kind {
+            case .needsAccess:
+                return "El análisis quedó incompleto: macOS no deja leer \(count) porque falta el Acceso Completo al Disco. Los tamaños pueden ser mayores."
+            case .systemProtected:
+                return "\(count.prefix(1).uppercased() + count.dropFirst()) siguen protegidas por macOS aunque Crewdeck tiene Acceso Completo al Disco: son carpetas del sistema y no se pueden leer."
+            case .retryable:
+                return "El análisis quedó incompleto: \(count) dieron un error al leerlas. Reintentar solo esas suele bastar."
+            case .unexplained:
+                return "Mole marcó el análisis como incompleto, pero no hay ninguna carpeta ilegible: probablemente algo cambió mientras se analizaba. Vuelve a analizar si te importa el tamaño exacto."
+            }
+        }
+
+        /// Hay algo que un reintento parcial puede arreglar.
+        public var canRetry: Bool { kind != .unexplained && !folders.isEmpty }
+    }
+
+    /// `nil` si el análisis es completo o solo faltan carpetas que no existen o son de otro usuario.
+    public var partial: Partial? {
+        guard let data = current?.data, data.scanStatus == .partial else { return nil }
+        let fda = onboarding?.access
+        let relevant = data.unread.filter { $0.reason == .permission || $0.reason == .error }
+        let ignored = data.unread.count - relevant.count
+        if data.unread.isEmpty { return Partial(kind: .unexplained, folders: [], ignored: 0) }
+        if relevant.isEmpty { return nil }
+        let blocked = relevant.contains { $0.reason == .permission }
+        let kind: Partial.Kind =
+            blocked ? (fda == .granted ? .systemProtected : .needsAccess) : .retryable
+        return Partial(kind: kind, folders: relevant, ignored: ignored)
+    }
+
+    /// Chip de estado: un análisis «parcial» solo por carpetas inexistentes cuenta como completo.
+    public var displayStatus: ScanStatus? {
+        guard let status = current?.data.scanStatus else { return nil }
+        return status == .partial && partial == nil ? .complete : status
+    }
+
+    /// El resultado en pantalla supera su caducidad: se avisa, no se vuelve a analizar solo.
+    public var isStale: Bool {
+        guard let at = current?.at else { return false }
+        return ttl.isStale(at, screen: .cartografo)
     }
 
     public var breadcrumbs: [Crumb] {
@@ -111,11 +185,16 @@ public final class CartografoModel {
 
     public func analyzeHome() async { await open(homeDirectory) }
 
-    /// Abre una ruta; si ya se analizó en esta sesión no se repite (`force` la repite).
+    /// Abre una ruta; si ya se analizó en esta sesión o hay un resultado guardado en disco no se repite
+    /// (`force` la repite).
     public func open(_ path: String, force: Bool = false) async {
         guard !isLoading else { return }
+        if !force, analyses[path] == nil, let cached = cache?.load(Analyze.self, screen: .cartografo, path: path) {
+            analyses[path] = Analysis(data: cached.value, at: cached.savedAt)
+        }
         if !force, analyses[path] != nil {
             show(path)
+            if let cache { cache.store(path, screen: .cartografo) }
             return
         }
         let command = Command.analyze(path: path)
@@ -124,12 +203,58 @@ public final class CartografoModel {
         do {
             let outcome = try await runner.run(command, as: Analyze.self)
             analyses[path] = Analysis(data: outcome.data, at: Date())
+            persist(path)
             show(path)
         } catch let bridge as BridgeError {
             fail(path, ErrorPresentation.make(bridge, for: command))
         } catch {
             fail(path, ErrorPresentation.make(.launchFailed("\(error)"), for: command))
         }
+    }
+
+    /// Al abrir la pantalla: la última carpeta analizada, tal como se guardó, sin lanzar nada.
+    public func restoreLast() {
+        guard currentPath == nil, let cache,
+            let last = cache.load(String.self, screen: .cartografo),
+            let cached = cache.load(Analyze.self, screen: .cartografo, path: last.value)
+        else { return }
+        analyses[last.value] = Analysis(data: cached.value, at: cached.savedAt)
+        show(last.value)
+    }
+
+    private func persist(_ path: String) {
+        guard let cache, let analysis = analyses[path] else { return }
+        cache.store(analysis.data, screen: .cartografo, path: path, params: "analyze", savedAt: analysis.at)
+        cache.store(path, screen: .cartografo)
+    }
+
+    public struct RetryProgress: Equatable, Sendable {
+        public let done: Int
+        public let total: Int
+    }
+
+    /// Cuántas carpetas lleva el reintento en curso y de cuántas (`nil` si no hay ninguno).
+    public private(set) var retryProgress: RetryProgress?
+
+    /// «Reintentar solo lo que falló»: reanaliza únicamente las carpetas no leídas del análisis actual y suma el
+    /// resultado al que ya hay, sin repetir el resto. Una que vuelva a fallar sigue en la lista.
+    public func retryUnread() async {
+        guard !isLoading, retryProgress == nil, let path = currentPath, let analysis = analyses[path] else { return }
+        let targets = analysis.data.retryableUnread
+        guard !targets.isEmpty else { return }
+        var results: [String: Analyze] = [:]
+        retryProgress = RetryProgress(done: 0, total: targets.count)
+        defer { retryProgress = nil }
+        for (index, target) in targets.enumerated() {
+            if let sub = try? await runner.run(.analyze(path: target.path), as: Analyze.self).data {
+                results[target.path] = sub
+            }
+            retryProgress = RetryProgress(done: index + 1, total: targets.count)
+        }
+        // El usuario pudo moverse de carpeta mientras tanto: se fusiona en la que se analizó.
+        guard let base = analyses[path] else { return }
+        analyses[path] = Analysis(data: base.data.merging(retried: results), at: base.at)
+        persist(path)
     }
 
     public func goUp() async {

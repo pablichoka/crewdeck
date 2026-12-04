@@ -17,6 +17,8 @@ public final class DestructiveFlow {
 
         /// Nombre en el candado y en los avisos.
         public var owner: String { self == .clean ? "Barrendero" : "Mecánico" }
+
+        var cacheScreen: CacheScreen { self == .clean ? .barrendero : .mecanico }
     }
 
     public enum Phase: Equatable, Sendable { case idle, previewing, previewed, applying, reported }
@@ -26,6 +28,10 @@ public final class DestructiveFlow {
     public let lock: DestructiveLock
     /// Reloj inyectable (pruebas).
     public var now: @MainActor () -> Date = { Date() }
+    /// Caché de disco de la vista previa (`nil` en pruebas que no la usan).
+    @ObservationIgnored public var cache: ResultCache?
+    /// La vista previa viene de la caché: sirve para mirar, no para `--apply` hasta revisar de nuevo.
+    public private(set) var previewFromCache = false
 
     public private(set) var phase: Phase = .idle
     public private(set) var preview: ActionReport?
@@ -59,7 +65,7 @@ public final class DestructiveFlow {
         }
     }
 
-    public var canApply: Bool { phase == .previewed && !applyItems.isEmpty }
+    public var canApply: Bool { phase == .previewed && !previewFromCache && !applyItems.isEmpty }
 
     public var summary: ConfirmSummary? {
         guard let preview else { return nil }
@@ -70,6 +76,17 @@ public final class DestructiveFlow {
     }
 
     // MARK: Lectura
+
+    /// Al abrir la pantalla: muestra la última vista previa guardada, sin lanzar nada. No sirve para aplicar.
+    public func restoreCached() {
+        guard phase == .idle, preview == nil,
+            let cached = cache?.load(ActionReport.self, screen: helper.cacheScreen)
+        else { return }
+        preview = cached.value
+        previewAt = cached.savedAt
+        previewFromCache = true
+        phase = .previewed
+    }
 
     public func loadPreview() async {
         guard phase == .idle || phase == .previewed || phase == .reported else { return }
@@ -84,6 +101,8 @@ public final class DestructiveFlow {
             let outcome = try await runner.run(command, as: ActionReport.self)
             preview = outcome.data
             previewAt = now()
+            previewFromCache = false
+            cache?.store(outcome.data, screen: helper.cacheScreen)
             report = nil
             reportExit = 0
             phase = .previewed
@@ -129,6 +148,8 @@ public final class DestructiveFlow {
             report = outcome.data
             reportExit = outcome.exitCode
             notice = ErrorPresentation.notice(forReportExitCode: outcome.exitCode)
+            // Lo que se guardó como vista previa ya no es verdad: Mole acaba de aplicarlo.
+            cache?.remove(screen: helper.cacheScreen)
             preview = nil
             previewAt = nil
             phase = .reported

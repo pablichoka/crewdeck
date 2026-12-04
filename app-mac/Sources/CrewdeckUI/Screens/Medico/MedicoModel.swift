@@ -16,6 +16,8 @@ public final class MedicoModel {
     }
 
     public let runner: any CrewdeckRunning
+    /// Caché de disco: pinta al instante el último informe al abrir (después se relee; es barato).
+    @ObservationIgnored public var cache: ResultCache?
     public private(set) var status: Status?
     public private(set) var history: [Sample] = []
     public private(set) var error: Presentacion?
@@ -29,10 +31,17 @@ public final class MedicoModel {
     /// `sleep` es el reloj: en las pruebas se inyecta uno que no espera.
     public init(
         runner: any CrewdeckRunning,
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async throws -> Void = MedicoModel.systemSleep
     ) {
         self.runner = runner
         self.sleep = sleep
+    }
+
+    /// El reloj real del temporizador. Una función suelta (no un cierre dentro del valor por defecto del `init`):
+    /// con el cierre embebido el compilador generaba un `swift_task_dealloc` fuera de orden al cancelarse `run()`.
+    public static let systemSleep: @Sendable (Duration) async throws -> Void = { duration in
+        let nanos = duration.components.seconds * 1_000_000_000 + duration.components.attoseconds / 1_000_000_000
+        try await Task.sleep(nanoseconds: UInt64(max(nanos, 0)))
     }
 
     /// Solo se refresca solo con la pantalla visible, la app activa y sin pausa manual.
@@ -47,6 +56,12 @@ public final class MedicoModel {
         if !isPaused { await refresh() }
     }
 
+    /// Al abrir la pantalla: el último informe guardado, sin lanzar nada. No entra en la gráfica.
+    public func restoreCached() {
+        guard status == nil, let cached = cache?.load(Status.self, screen: .medico) else { return }
+        status = cached.value
+    }
+
     /// Una lectura (⌘R). No se solapa con otra en curso. Ante un error conserva el último informe.
     public func refresh() async {
         guard !isLoading else { return }
@@ -57,6 +72,7 @@ public final class MedicoModel {
             let report = try await runner.run(command, as: Status.self).data
             status = report
             error = nil
+            cache?.store(report, screen: .medico)
             append(report)
         } catch let bridge as BridgeError {
             error = ErrorPresentation.make(bridge, for: command)

@@ -368,8 +368,101 @@ func realWindowSnapshots() async throws {
     }
 }
 
+/// U4: hoja del Acceso Completo al Disco (pedir y reparar) y Cartógrafo con caché («analizado hace 26 minutos») y con
+/// el aviso parcial mejorado (sin permiso, con permiso, completo). Datos de muestra: nada del Mac real.
+@MainActor
+func u4Snapshots() async throws {
+    let folder = Kind(category: "folder", label: nil, extension: nil)
+    let home = NSHomeDirectory()
+    func dir(_ name: String, _ gb: Double, _ status: ScanStatus = .complete) -> Entry {
+        Entry(name: name, path: "\(home)/\(name)", sizeBytes: Int(gb * 1e9), isDir: true, scanStatus: status, kind: folder)
+    }
+    let partial = Analyze(
+        path: home, overview: false, scanStatus: .partial, totalBytes: Int(370.4e9), totalFiles: 701_551,
+        entries: [
+            dir("Library", 212.0, .partial), dir("Developer", 64.2), dir("Documents", 38.5), dir("Movies", 21.7),
+            dir(".hermes", 14.6), dir("Downloads", 9.3), dir("Music", 0.03, .partial),
+        ],
+        largeFiles: [],
+        unread: [
+            Unread(path: "\(home)/Library/Mail", reason: .permission),
+            Unread(path: "\(home)/Library/Messages", reason: .permission),
+            Unread(path: "\(home)/Library/Safari", reason: .permission),
+            Unread(path: "\(home)/Library/Containers/com.apple.Notes", reason: .permission),
+            Unread(path: "\(home)/Music/Music", reason: .permission),
+            Unread(path: "\(home)/Library/Caches/roto", reason: .missing),
+        ])
+    let dirCache = FileManager.default.temporaryDirectory.appendingPathComponent("crewdeck-u4-snap-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: dirCache) }
+    let cache = ResultCache(directory: dirCache, coreVersion: "snapshots")
+    cache.store(partial, screen: .cartografo, path: home, savedAt: Date().addingTimeInterval(-26 * 60))
+    cache.store(home, screen: .cartografo)
+
+    func onboarding(_ access: DiskAccess, claimed: Bool = false) -> OnboardingModel {
+        let name = "io.github.pablichoka.crewdeck.snapshots.u4.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        let model = OnboardingModel(runner: FixtureRunner(platform: platform), detector: FakeDetector(result: access), defaults: defaults)
+        model.checkAccess()
+        if claimed { model.claimGranted() }
+        return model
+    }
+    func cartografo(_ access: DiskAccess, _ data: Analyze? = nil, ago: TimeInterval = 26 * 60) -> CartografoModel {
+        let model = CartografoModel(runner: FixtureRunner(platform: platform))
+        let store = ResultCache(directory: dirCache, coreVersion: "snapshots")
+        if let data {
+            store.store(data, screen: .cartografo, path: home, savedAt: Date().addingTimeInterval(-ago))
+            store.store(home, screen: .cartografo)
+        }
+        model.cache = store
+        model.onboarding = onboarding(access)
+        model.homeDirectory = home
+        model.staticRender = true
+        model.restoreLast()
+        return model
+    }
+    let size = CGSize(width: 1200, height: 780)
+
+    // Hoja de FDA: primera vez (pedir) y «ya lo di» con la sonda en denegado (reparar).
+    let ask = onboarding(.denied)
+    ask.go(to: .diskAccess)
+    try render(OnboardingSheet(model: ask), size: OnboardingSheet.size, to: "u4-fda-hoja-pedir.png")
+    let repair = onboarding(.denied, claimed: true)
+    repair.go(to: .diskAccess)
+    try render(OnboardingSheet(model: repair), size: OnboardingSheet.size, to: "u4-fda-hoja-reparar.png")
+    let helper = onboarding(.granted)
+    let report = try Contract.decoder.decode(
+        DoctorReport.self,
+        from: Data(#"{"summary":{"ok":0,"warn":1,"error":0,"skipped":0},"checks":[{"id":"full_disk_access","status":"warn","detail":null,"hint":null}]}"#.utf8))
+    helper.applyHelper(report)
+    try render(DiskAccessNotice(model: helper).padding(20).background(Theme.background).preferredColorScheme(.dark), size: CGSize(width: 900, height: 190), to: "u4-fda-aviso-ayudante.png")
+
+    // Cartógrafo con caché y aviso parcial: sin permiso, con permiso concedido y completo/obsoleto.
+    let sin = cartografo(.denied)
+    try render(screenFrame(.cartografo, CartografoScreen(model: sin)), size: CGSize(width: 1200, height: 1100), to: "u4-cartografo-parcial-sin-permiso.png")
+    let con = cartografo(.granted)
+    try render(screenFrame(.cartografo, CartografoScreen(model: con)), size: CGSize(width: 1200, height: 1100), to: "u4-cartografo-parcial-con-permiso.png")
+    let complete = Analyze(
+        path: home, overview: false, scanStatus: .complete, totalBytes: Int(372.1e9), totalFiles: 703_900,
+        entries: partial.entries.map { Entry(name: $0.name, path: $0.path, sizeBytes: $0.sizeBytes, isDir: true, scanStatus: .complete, kind: folder) },
+        largeFiles: [])
+    let fresh = cartografo(.granted, complete, ago: 26 * 60)
+    try render(screenFrame(.cartografo, CartografoScreen(model: fresh)), size: size, to: "u4-cartografo-cache-analizado-hace-26-min.png")
+    let old = cartografo(.granted, complete, ago: 30 * 3600)
+    try render(screenFrame(.cartografo, CartografoScreen(model: old)), size: size, to: "u4-cartografo-cache-obsoleta.png")
+}
+
 @MainActor
 func snapshots() async throws {
+    if CommandLine.arguments.contains("--u4") {
+#if DEBUG
+        SnapshotMode.isActive = true
+        try await u4Snapshots()
+        exit(0)
+#else
+        exit(2)
+#endif
+    }
     if CommandLine.arguments.contains("--ventana-real") {
 #if DEBUG
         try await realWindowSnapshots()

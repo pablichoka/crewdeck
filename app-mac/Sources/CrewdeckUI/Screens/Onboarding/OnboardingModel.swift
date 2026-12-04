@@ -3,36 +3,6 @@ import CrewdeckKit
 import Foundation
 import Observation
 
-/// Estado del Acceso Completo al Disco (3.11).
-public enum DiskAccess: Sendable, Equatable {
-    case granted
-    case denied
-}
-
-/// Detecta el Acceso Completo al Disco. Va detrás de un protocolo para probar los dos casos sin tocar TCC.
-public protocol DiskAccessDetecting: Sendable {
-    func detect() -> DiskAccess
-}
-
-/// Heurística de 3.11: intentar abrir en lectura `~/Library/Application Support/com.apple.TCC/TCC.db`, que
-/// TCC protege. Si se abre, hay acceso; con cualquier error se da por denegado. Pendiente de validar en una
-/// cuenta real (R14).
-public struct TCCDiskAccessDetector: DiskAccessDetecting {
-    public let path: String
-
-    public init(
-        path: String = NSHomeDirectory() + "/Library/Application Support/com.apple.TCC/TCC.db"
-    ) {
-        self.path = path
-    }
-
-    public func detect() -> DiskAccess {
-        guard let handle = FileHandle(forReadingAtPath: path) else { return .denied }
-        try? handle.close()
-        return .granted
-    }
-}
-
 /// Modelo del primer arranque (3.11): hoja de tres pasos que se puede reabrir desde Diagnóstico.
 @Observable @MainActor
 public final class OnboardingModel {
@@ -48,39 +18,44 @@ public final class OnboardingModel {
         }
     }
 
-    public static let settingsURL = URL(
-        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
+    public static let settingsURL = DiskAccessText.settingsURL
     public static let doneKey = "crewdeck.onboarding.done"
 
     public let runner: any CrewdeckRunning
     public private(set) var step: Step = .about
     /// `nil` hasta la primera comprobación.
     public private(set) var access: DiskAccess?
+    /// Lo que dice la sonda del ayudante `crewdeck` (`doctor`); `nil` si aún no se ha mirado.
+    public private(set) var helperAccess: DiskAccess?
+    /// Qué mostrar según la sonda y lo recordado (concedido antes, «ya lo di»).
+    public private(set) var advice: DiskAccessAdvice = .none
     public private(set) var core: CoreStatus?
     public private(set) var coreError: Presentacion?
     public private(set) var isLoadingCore = false
 
     private let detector: any DiskAccessDetecting
     private let defaults: UserDefaults
+    private let memory: DiskAccessMemory
     private let openURL: @MainActor (URL) -> Void
 
     public init(
         runner: any CrewdeckRunning,
-        detector: any DiskAccessDetecting = TCCDiskAccessDetector(),
+        detector: any DiskAccessDetecting = FolderDiskAccessDetector(),
         defaults: UserDefaults = .standard,
         openURL: @escaping @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
     ) {
         self.runner = runner
         self.detector = detector
         self.defaults = defaults
+        memory = DiskAccessMemory(defaults: defaults)
         self.openURL = openURL
     }
 
     /// La hoja sale sola solo la primera vez.
     public var isFirstRun: Bool { !defaults.bool(forKey: Self.doneKey) }
 
-    /// Banner de cada arranque: el permiso puede perderse al reinstalar (1.4.7).
-    public var needsAccessBanner: Bool { access == .denied }
+    /// Banner de cada arranque: solo mientras la sonda diga que no hay acceso (o el ayudante no lo herede).
+    public var needsAccessBanner: Bool { advice != .none }
 
     public var isFirstStep: Bool { step == .about }
     public var isLastStep: Bool { step == .mole }
@@ -90,6 +65,28 @@ public final class OnboardingModel {
 
     public func checkAccess() {
         access = detector.detect()
+        advice = memory.advice(app: access ?? .unknown, helper: helperAccess)
+    }
+
+    /// «Ya lo he dado»: se recuerda, y si la sonda sigue diciendo que no se enseña cómo repararlo.
+    public func claimGranted() {
+        memory.claimGranted()
+        advice = memory.advice(app: access ?? .unknown, helper: helperAccess)
+    }
+
+    /// Sonda del ayudante: la comprobación `full_disk_access` de `doctor` corre dentro de `crewdeck`.
+    public func checkHelperAccess() async {
+        guard let outcome = try? await runner.run(.doctor, as: DoctorReport.self) else { return }
+        applyHelper(outcome.data)
+    }
+
+    public func applyHelper(_ report: DoctorReport) {
+        switch report.checks.first(where: { $0.id == "full_disk_access" })?.status {
+        case .ok?: helperAccess = .granted
+        case .warn?: helperAccess = .denied
+        default: helperAccess = nil
+        }
+        advice = memory.advice(app: access ?? .unknown, helper: helperAccess)
     }
 
     public func openSettings() {

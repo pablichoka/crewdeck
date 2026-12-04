@@ -104,6 +104,7 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Theme.background)
+            .task { flow.restoreCached() }
             .sheet(
                 isPresented: Binding(get: { flow.isConfirming }, set: { if !$0 { flow.dismissSheet() } })
             ) {
@@ -124,6 +125,13 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
                     header
                     if let error = flow.error { ErrorBanner(error, onRetry: { Task { await flow.retry() } }) }
                     if let notice = flow.notice { ErrorBanner(notice) }
+                    if flow.previewFromCache && flow.phase == .previewed {
+                        ErrorBanner(
+                            Presentacion(
+                                style: .banner, severity: .info,
+                                message:
+                                    "Resultado guardado de la última revisión. Pulsa «Revisar de nuevo» para poder aplicarlo."))
+                    }
                     body(for: flow.phase)
                 }
                 .padding(28)

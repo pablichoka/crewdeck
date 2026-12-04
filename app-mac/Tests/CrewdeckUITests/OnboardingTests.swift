@@ -103,14 +103,79 @@ struct FakeDiskDetector: DiskAccessDetecting {
         #expect(onboarding.coreError?.style == .fullScreen)
     }
 
-    @Test func realDetectorSeparatesReadableFromUnreadable() throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("tcc-\(UUID().uuidString).db")
-        try Data("x".utf8).write(to: file)
-        defer { try? FileManager.default.removeItem(at: file) }
-        #expect(TCCDiskAccessDetector(path: file.path).detect() == .granted)
-        #expect(TCCDiskAccessDetector(path: file.path + ".no-existe").detect() == .denied)
-        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
-        #expect(TCCDiskAccessDetector(path: file.path).detect() == .denied)
+    @Test func realDetectorSeparatesGrantedDeniedAndUnknown() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("fda-\(UUID().uuidString)")
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: home.appendingPathComponent("Library/Safari").path)
+            try? FileManager.default.removeItem(at: home)
+        }
+        let probe = FolderDiskAccessDetector(home: home.path)
+        // Ninguna carpeta protegida que probar: no se sabe (ni se avisa ni se da por concedido).
+        #expect(probe.detect() == .unknown)
+        let safari = home.appendingPathComponent("Library/Safari")
+        try FileManager.default.createDirectory(at: safari, withIntermediateDirectories: true)
+        #expect(probe.detect() == .granted)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: safari.path)
+        #expect(probe.detect() == .denied)
+    }
+
+    // MARK: Memoria del permiso (U4)
+
+    @Test func aGrantedProbeIsRememberedAndNeverNagsAgain() {
+        let store = defaults()
+        let first = model(.granted, store: store)
+        first.checkAccess()
+        #expect(first.advice == .none && !first.needsAccessBanner)
+        #expect(DiskAccessMemory(defaults: store).probeEverGranted)
+        // Mismo arranque siguiente con la sonda en «concedido»: ni hoja ni aviso.
+        let second = model(.granted, store: store)
+        second.checkAccess()
+        #expect(!second.needsAccessBanner)
+    }
+
+    @Test func deniedAfterAnEarlierGrantExplainsHowToRepairInsteadOfAskingAsNew() {
+        let store = defaults()
+        model(.granted, store: store).checkAccess()
+        let lost = model(.denied, store: store)
+        lost.checkAccess()
+        #expect(lost.advice == .repair)
+        #expect(DiskAccessText.steps(.repair)?.contains("quita Crewdeck") == true)
+        #expect(DiskAccessText.steps(.repair)?.contains("vuélvelo a añadir") == true)
+    }
+
+    @Test func iAlreadyGaveItIsRememberedButAProbeDeniedStillShowsTheRepairText() {
+        let store = defaults()
+        let user = model(.denied, store: store)
+        user.checkAccess()
+        #expect(user.advice == .ask)
+        user.claimGranted()
+        #expect(user.advice == .repair && user.needsAccessBanner)
+        #expect(DiskAccessMemory(defaults: store).userClaimedGranted)
+    }
+
+    @Test func unknownProbeNeitherNagsNorGrants() {
+        let unknown = model(.unknown)
+        unknown.checkAccess()
+        #expect(unknown.advice == .none && !unknown.needsAccessBanner)
+        #expect(!DiskAccessMemory(defaults: defaults()).probeEverGranted)
+    }
+
+    @Test func helperThatDoesNotInheritTheGrantIsFlagged() throws {
+        let onboarding = model(.granted)
+        onboarding.checkAccess()
+        func report(_ status: String) throws -> DoctorReport {
+            let json = """
+                {"summary":{"ok":0,"warn":0,"error":0,"skipped":0},"checks":[{"id":"full_disk_access","status":"\(status)","detail":null,"hint":null}]}
+                """
+            return try Contract.decoder.decode(DoctorReport.self, from: Data(json.utf8))
+        }
+        onboarding.applyHelper(try report("warn"))
+        #expect(onboarding.helperAccess == .denied && onboarding.advice == .repairHelper)
+        onboarding.applyHelper(try report("ok"))
+        #expect(onboarding.helperAccess == .granted && onboarding.advice == .none)
+        onboarding.applyHelper(try report("skipped"))
+        #expect(onboarding.helperAccess == nil && onboarding.advice == .none)
     }
 }
 

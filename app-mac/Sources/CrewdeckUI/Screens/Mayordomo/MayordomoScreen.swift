@@ -20,7 +20,10 @@ public struct MayordomoScreen: View {
                 if let total = model.total {
                     Text("Total \(Bytes.format(total))").font(Typography.mono(16, semibold: true)).foregroundStyle(Theme.text)
                 }
+                Button("Actualizar ⌘R") { Task { await model.refresh() } }
+                    .buttonStyle(CrewButtonStyle(accent: accent)).disabled(model.phase == .loading)
             }
+            if let at = model.loadedAt { FreshnessLine(verb: "Leído", date: at, stale: model.isStale) }
             if let error = model.error { ErrorBanner(error, onRetry: { Task { await model.refresh() } }) }
             if let notice = model.notice { ErrorBanner(notice) }
             MayordomoTerminalBar(action: model.terminal, accent: accent)

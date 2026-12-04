@@ -19,6 +19,18 @@ public final class DiagnosticoModel {
     public private(set) var coreError: Presentacion?
     public private(set) var isLoading = false
     public var showOnboarding = false
+    /// Caché de disco: «Borrar caché».
+    @ObservationIgnored public var cache: ResultCache?
+    public private(set) var cacheBytes = 0
+    public private(set) var cacheMessage: String?
+
+    public func refreshCacheSize() { cacheBytes = cache?.totalBytes ?? 0 }
+
+    public func clearCache() {
+        let removed = cache?.clear() ?? 0
+        cacheBytes = cache?.totalBytes ?? 0
+        cacheMessage = removed == 0 ? "No había nada guardado" : "Caché borrada (\(removed) \(removed == 1 ? "fichero" : "ficheros"))"
+    }
 
     private let copy: @MainActor (String) -> Void
 
@@ -44,6 +56,7 @@ public final class DiagnosticoModel {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
+        onboarding.checkAccess()
         async let doctor = load(.doctor, as: DoctorReport.self)
         async let status = load(.coreStatus(offline: true), as: CoreStatus.self)
         switch await doctor {
@@ -51,6 +64,7 @@ public final class DiagnosticoModel {
             report = outcome.data
             reportExitCode = outcome.exitCode
             doctorError = nil
+            onboarding.applyHelper(outcome.data)
         case .failure(let error):
             report = nil
             doctorError = ErrorPresentation.make(error, for: .doctor)

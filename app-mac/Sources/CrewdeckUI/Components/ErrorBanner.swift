@@ -40,6 +40,7 @@ public struct ErrorBanner: View {
                 Text(presentacion.message)
                     .font(Typography.body)
                     .foregroundStyle(Theme.text)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let hint = presentacion.hint {
                     Text(hint)
                         .font(Typography.mono(12))

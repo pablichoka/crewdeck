@@ -31,6 +31,7 @@ public struct CartografoScreen: View {
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
+        .task { model.restoreLast() }
         .sheet(isPresented: Binding(get: { model.trash.pending != nil }, set: { if !$0 { model.trash.dismiss() } })) {
             CartografoTrashSheet(model: model)
         }
@@ -49,7 +50,7 @@ public struct CartografoScreen: View {
                     .disabled(model.parentPath == nil || model.isLoading)
                 Button("Elegir carpeta…") { choose() }
                     .buttonStyle(CrewButtonStyle(accent: accent)).disabled(model.isLoading)
-                Button("Volver a analizar ⌘R") { Task { await model.refresh() } }
+                Button("Actualizar ⌘R") { Task { await model.refresh() } }
                     .buttonStyle(CrewButtonStyle(accent: accent)).disabled(model.currentPath == nil || model.isLoading)
             }
             if !model.breadcrumbs.isEmpty {
@@ -85,7 +86,11 @@ public struct CartografoScreen: View {
     private func content(_ analysis: CartografoModel.Analysis) -> some View {
         let data = analysis.data
         summary(analysis)
-        if let notice = model.scanNotice { ErrorBanner(notice) }
+        if model.partial != nil {
+            CartografoPartialPanel(model: model, accent: accent)
+        } else if let notice = model.scanNotice {
+            ErrorBanner(notice)
+        }
         TreemapView(
             items: data.entries.map {
                 TreemapItem(id: $0.path, name: $0.name, sizeBytes: $0.sizeBytes, isDir: $0.isDir, category: $0.kind.category)
@@ -105,8 +110,8 @@ public struct CartografoScreen: View {
             if let files = data.totalFiles {
                 Text("\(files) ficheros").font(Typography.secondary).foregroundStyle(Theme.muted)
             }
-            statusChip(data.scanStatus)
-            Text(Self.ago(analysis.at)).font(Typography.secondary).foregroundStyle(Theme.muted)
+            statusChip(model.displayStatus ?? data.scanStatus)
+            FreshnessLine(verb: "Analizado", date: analysis.at, stale: model.isStale)
         }
     }
 
@@ -117,14 +122,6 @@ public struct CartografoScreen: View {
         case .unavailable: ("No disponible", Theme.danger)
         }
         return Text(text).font(Typography.label).foregroundStyle(color)
-    }
-
-    private static func ago(_ date: Date) -> String {
-        if abs(date.timeIntervalSinceNow) < 60 { return "analizado hace un momento" }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "es_ES")
-        formatter.unitsStyle = .full
-        return "analizado " + formatter.localizedString(for: date, relativeTo: Date())
     }
 
     private func tabs(_ data: Analyze) -> some View {

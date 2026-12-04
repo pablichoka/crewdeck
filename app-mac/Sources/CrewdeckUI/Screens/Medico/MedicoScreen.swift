@@ -25,6 +25,7 @@ public struct MedicoScreen: View {
         .background(Theme.background)
         .task {
             model.setVisible(true)
+            model.restoreCached()
             await model.refresh()
             await model.run()
         }

@@ -15,7 +15,8 @@ public final class ScreenModels {
     public let onboarding: OnboardingModel
 
     /// `agentes`: por defecto el modelo real (no lanza nada hasta abrir la pantalla); pruebas y capturas pasan uno con falsos.
-    public init(runner: any CrewdeckRunning, agentes: AgentesModel? = nil) {
+    /// `cache`: la de disco (solo la app real; pruebas y capturas no la usan salvo que se la pasen).
+    public init(runner: any CrewdeckRunning, agentes: AgentesModel? = nil, cache: ResultCache? = nil) {
         self.agentes = agentes ?? AgentesModel()
         home = HomeModel(runner: runner)
         medico = MedicoModel(runner: runner)
@@ -25,6 +26,15 @@ public final class ScreenModels {
         mecanico = MecanicoModel(runner: runner)
         diagnostico = DiagnosticoModel(runner: runner)
         onboarding = OnboardingModel(runner: runner)
+        // Cartógrafo explica los análisis parciales con el mismo estado del permiso que Inicio.
+        cartografo.onboarding = home.onboarding
+        home.cache = cache
+        medico.cache = cache
+        cartografo.cache = cache
+        barrendero.flow.cache = cache
+        mayordomo.cache = cache
+        mecanico.flow.cache = cache
+        diagnostico.cache = cache
     }
 
     /// Las tarjetas de Inicio abren la pantalla del ayudante.
@@ -176,7 +186,7 @@ public struct AppShell: View {
 
     public init(runner: any CrewdeckRunning) {
         _route = State(initialValue: .home)
-        _models = State(initialValue: ScreenModels(runner: runner))
+        _models = State(initialValue: ScreenModels(runner: runner, cache: ResultCache.live()))
     }
 
     /// Pruebas y capturas: mismos modelos ya cargados y ruta inicial elegida.

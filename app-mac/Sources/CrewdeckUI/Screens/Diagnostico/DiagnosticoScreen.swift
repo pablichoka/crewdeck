@@ -20,7 +20,9 @@ public struct DiagnosticoScreen: View {
                     ErrorBanner(notice)
                 }
                 if let summary = model.report?.summary { summaryRow(summary) }
+                if model.onboarding.needsAccessBanner { DiskAccessNotice(model: model.onboarding) }
                 moleCard
+                cacheCard
                 if let checks = model.report?.checks { checksCard(checks) }
                 if model.report == nil, model.doctorError == nil {
                     Text("Comprobando Crewdeck y Mole")
@@ -107,6 +109,26 @@ public struct DiagnosticoScreen: View {
                 }
             }
         }
+    }
+
+    // MARK: Caché
+
+    private var cacheCard: some View {
+        panel("CACHÉ DE RESULTADOS") {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(
+                    "Crewdeck guarda el último resultado de cada pantalla en ~/Library/Caches/Crewdeck para enseñarlo al abrir sin volver a analizar. Se borra sola a los 30 días."
+                )
+                .font(Typography.secondary).foregroundStyle(Theme.muted)
+                HStack(spacing: 12) {
+                    Button("Borrar caché") { model.clearCache() }
+                        .buttonStyle(CrewButtonStyle(accent: Theme.muted))
+                    Text(model.cacheMessage ?? "Ocupa \(Bytes.format(model.cacheBytes))")
+                        .font(Typography.secondary).foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .onAppear { model.refreshCacheSize() }
     }
 
     // MARK: Comprobaciones

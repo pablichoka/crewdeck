@@ -23,7 +23,9 @@ public struct HomeScreen: View {
                     .foregroundStyle(Theme.muted)
                     .padding(.top, 6)
                     .padding(.bottom, 24)
-                if model.onboarding.needsAccessBanner { accessBanner.padding(.bottom, 18) }
+                if model.onboarding.needsAccessBanner {
+                    DiskAccessNotice(model: model.onboarding).padding(.bottom, 18)
+                }
                 grid
                 footer.padding(.top, 18)
             }
@@ -77,24 +79,6 @@ public struct HomeScreen: View {
             Button("Guía de primer arranque") { model.showOnboarding = true }
                 .buttonStyle(CrewButtonStyle(accent: Theme.muted))
         }
-    }
-
-    private var accessBanner: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warning)
-            Text("Crewdeck no tiene Acceso Completo al Disco: el análisis y la limpieza se quedarán cortos.")
-                .font(Typography.secondary)
-                .foregroundStyle(Theme.text)
-            Spacer(minLength: 12)
-            Button("Abrir Ajustes") { model.onboarding.openSettings() }
-                .buttonStyle(CrewButtonStyle(accent: Theme.warning))
-            Button("Comprobar") { model.onboarding.checkAccess() }
-                .buttonStyle(CrewButtonStyle(accent: Theme.muted))
-        }
-        .padding(12)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.warning.opacity(0.6), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
