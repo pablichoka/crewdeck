@@ -1,6 +1,48 @@
 # Cómo actualizar Mole
 
-Es el lado de **desarrollo** (en el Mac, con Docker): preparar, aceptar, empaquetar y publicar. El lado de **cada máquina** (`crewdeck core update`) está en `contracts/core-package.md` y en la sección 12 de `docs/plan.md`.
+Hay dos caminos y conviene no confundirlos:
+
+| | Para quién | Qué hace |
+|---|---|---|
+| **`crewdeck core update`** (macOS, origen por defecto `github:tw93/Mole`) | Cada máquina, uso normal | Baja la **última release oficial de tw93/Mole**, comprueba el SHA256 de los binarios, **le aplica la serie de parches de Crewdeck en la propia máquina** (`patches/macos/`, embebida en el binario `crewdeck`), la prueba e instala conservando `previous`. Sin el repo y sin Docker; necesita red y `patch` (viene con macOS). Detalle: «Actualizar desde la release oficial» más abajo y 12.11 de `docs/plan.md` / `contracts/core-package.md`. |
+| **`scripts/update-mole.sh` + paquete propio firmado** | El mantenedor (en el Mac, con Docker) y las máquinas sin red o sin `patch` | Preparar, aceptar, empaquetar y publicar un Mole parcheado ya compilado (el resto de este documento); las máquinas lo reciben con `crewdeck core update --from <carpeta\|URL>` o desde `github:<dueño>/crewdeck`. |
+
+Nunca se instala un Mole oficial **sin parchear**: el contrato v1 depende de los parches (emisor `--json` de `clean` y `optimize`, guarda de `mo update`). Si un parche no aplica contra una release nueva, el cliente no instala nada y sigue con la versión parcheada anterior.
+
+## Actualizar desde la release oficial (en cada máquina, macOS)
+
+```
+crewdeck core update --check        # solo consulta (1 petición a la API); no baja ni instala nada
+crewdeck core update                # última release oficial + parches + prueba de humo; atómico
+crewdeck core update --version V1.74.0   # un tag concreto (también uno más antiguo que el instalado)
+crewdeck core update --reinstall    # vuelve a construir desde la release oficial (p. ej. al pasar de un paquete propio 1.75.0-cd1 al construido aquí)
+crewdeck core rollback              # vuelve a `previous`
+crewdeck core status                # origen (github:tw93/Mole), versión 1.75.0+cd1, parches y si hay una más nueva
+```
+
+- El origen sale de `--from` > `core_source` de `~/.config/crewdeck/config.toml` > `github:tw93/Mole` (macOS). Para usar el paquete propio: `--from <carpeta|URL>` o `core_source = "github:<dueño>/crewdeck"`.
+- La versión se muestra como `<Mole>+cd<N>` (`1.75.0+cd1`): versión oficial más el nivel de la serie de parches (`level` en `patches/macos/series.json`; `1.75.0-cd1` en nombres de directorio y en el JSON).
+- La primera instalación hace lo mismo: tras copiar `crewdeck`, `crewdeck core update` instala el Mole oficial ya parcheado (`install.sh --official-mole` lo encadena). `install.sh --from <dist>` sin esa opción sigue instalando el paquete propio.
+- Límite de la API de GitHub sin token: 60 peticiones/hora. `status` y `--check` gastan 1; `update`, unas 4. Con el límite agotado el mensaje dice a qué hora se restablece; `CREWDECK_GITHUB_TOKEN` o `~/.config/crewdeck/github-token` lo amplían (12.5).
+- Linux: la release oficial no trae binarios Linux, así que este camino no existe allí (`core_package_not_found`); en Linux se usa el paquete propio.
+
+### Cuándo usar el paquete propio
+
+Sin red o con red restringida, sin `patch`, en Linux, para instalar una versión probada y firmada por el mantenedor, o cuando una release nueva todavía no tiene su serie de parches regenerada (el camino oficial se niega y el paquete propio sigue sirviendo).
+
+### Cuando un parche no aplica a una release nueva
+
+`crewdeck core update` sale con 6 (`core_incompatible`) diciendo qué parche falló y contra qué versión de Mole; no cambia nada. El mantenedor:
+
+```
+scripts/update-mole.sh patches [<tag>]   # sin tag, el último V<x>.<y>.<z>; clona en target/update-mole/patches-<tag>/ y aplica la serie parche a parche
+```
+
+Sale con 0 si toda la serie aplica (limpia o con desplazamiento), y con **20** si alguno no: deja el clon con los parches anteriores ya confirmados y los rechazos en `*.rej`, y explica cómo regenerar el parche (`git diff HEAD > patches/macos/<n>.patch`), subir `level`, anotar el tag y su commit en `tested` y copiar la serie a `vendor/patches/macos/` (un test comprueba que son idénticas). Después, `cargo test -p crewdeck-core --test pkg_upstream` y la prueba real con `HOME` de scratch. Es el mismo comando que `check` recomienda cuando hay un tag nuevo de macOS.
+
+### Pruebas
+
+`core/tests/pkg_upstream.rs`: API de GitHub falsa en 127.0.0.1 con zip, binaries y `SHA256SUMS` de ejemplo y una serie de parches generada con `diff -u`. Cubre instalación limpia desde cero, actualización 1.75.0 → 1.76.0 con un parche que aplica con desplazamiento, fuzz hasta el límite y no más, parche en conflicto, smoke que falla (`clean_json`, sondeos `sudo -n` sí y escalada no), hash incorrecto, tag movido, arquitectura equivocada y Linux, límite de la API y sin red, descarga cortada, zip y tar maliciosos, ya al día, más antigua y rollback.
 
 Lo hace `scripts/update-mole.sh` (P-13). Solo necesita `git`, `docker`, `jq`, `curl` y `sha256sum` o `shasum`; en macOS, además, `perl` y `script(1)`, que ya trae el sistema. Sus piezas están en `scripts/update-mole/`.
 
@@ -8,7 +50,7 @@ Lo hace `scripts/update-mole.sh` (P-13). Solo necesita `git`, `docker`, `jq`, `c
 
 - Antes de cada versión de Crewdeck, o cuando quieras traer arreglos de Mole. `scripts/update-mole.sh check` dice si hay algo nuevo; solo lee y tarda segundos.
 - **Nunca con `mo update`** (tampoco `--nightly`). El Mole de Crewdeck lleva parches (el bloqueo de sudo, la guarda de P-18 y el recorte que se marque) y vive en `~/.local/share/crewdeck/mole-<ver>/`. En Linux `mo update` se niega a actuar fuera de `~/.local/share/mole` (H-22, H-34); en macOS no se negaría (H-36) y lo impide el parche de P-18. Es a propósito: si actuara, pondría el Mole oficial sin el bloqueo de sudo.
-- Quien usa Crewdeck recibe el Mole nuevo con **`crewdeck core update`** en cada máquina, cuando el paquete esté publicado (origen por defecto, D-15) o copiado a mano (`--from <carpeta>`). Nunca compila en la máquina de destino.
+- Quien usa Crewdeck recibe el Mole nuevo con **`crewdeck core update`** en cada máquina: en macOS, directamente de la release oficial de tw93/Mole con los parches aplicados allí (sección anterior); con el paquete propio publicado (D-15) o copiado a mano (`--from <carpeta>`) en Linux y cuando se prefiera. Nunca compila en la máquina de destino.
 - No hay tarea programada. Si algún día se quiere un aviso periódico, sería una tarea aparte con su autorización.
 
 ## Comandos
@@ -18,6 +60,7 @@ scripts/update-mole.sh check                                                  # 
 scripts/update-mole.sh linux [<ref>] [--quick] [--patches <dir>] [--build-rev <N>]   # sin ref: último V*-linux
 scripts/update-mole.sh macos [<ref>] [--patches <dir>] [--build-rev <N>]             # sin ref: último V* de main (sin -linux ni -windows)
 scripts/update-mole.sh accept <linux|macos> <ref> [--allow-untagged] [--yes]
+scripts/update-mole.sh patches [<tag>]                                        # la serie de patches/macos/ contra una release oficial; sale con 20 si un parche no aplica
 ```
 
 - `<ref>`: tag, rama (`linux`, `main`) o commit (7 a 40 hex).

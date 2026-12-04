@@ -225,6 +225,7 @@ T-01 a T-12 del borrador siguen, con estos cambios:
 | P-16 (nueva) | **`crewdeck doctor`**: lista fija de comprobaciones (12.9) que reutiliza funciones de `pkg` (manifest, árbol, compatibilidad, origen) y del backend (resolución de `mo`, entorno P-08, mapeo de `status`). Sin red salvo `--online`. Códigos 0 (todo bien), 8 (avisos), 9 (algún error). | U-08. |
 | P-17 (nueva) | **Origen de paquetes**: `--from` > `core_source` en `config.toml` > origen por defecto compilado (`github:<dueño>/crewdeck`, vacío hasta A-05). Formas admitidas: carpeta, `file://`, `https://`, `http://` solo hacia `localhost`/`127.0.0.1`/`[::1]`, y `github:<dueño>/<repo>`. Token de GitHub opcional, solo desde `CREWDECK_GITHUB_TOKEN` o `~/.config/crewdeck/github-token` (600); Crewdeck no guarda ni pide contraseñas ni tokens (12.4, 12.5). | U-09, H-38. |
 | P-18 (nueva, la confirma R1) | **Guarda contra `mo update` en macOS**: `vendor/patches/macos/0001-no-self-update.patch`, primeras líneas de `update_mole` (`lib/manage/update.sh`): si existe `.crewdeck-manifest.json` en la raíz del árbol, `log_error "Managed by Crewdeck: use crewdeck core update"` y `exit 1`, antes de cualquier red o escritura. Opcionalmente la misma condición en `check_for_updates` (sin consultas de red desde el árbol de Crewdeck). En Linux no hace falta (H-22), pero `doctor` comprueba la guarda en los dos SO. | H-36: sin ella, `mo update` lanzado a mano desde `current` sustituiría el Mole parcheado. Es una protección como P-08 b, no un recorte (D-12); si R1 encuentra que no aplica, lo dice con datos y se decide. |
+| P-19 (U1, 04-12-2026) | **`crewdeck core update` en macOS apunta por defecto a las releases oficiales de `tw93/Mole` y parchea en el cliente.** Baja la última release (código y `binaries-darwin-<arch>.tar.gz`), comprueba el SHA256 de los binarios contra el `SHA256SUMS` de la release, ancla el zip al commit probado, aplica la serie `patches/macos/` (embebida en el binario, con orden y metadatos en `series.json`) con `patch` y fuzz máximo 1, arma el árbol, lo prueba (la prueba de humo de 12.8 más `mo clean --dry-run --json` con `HOME` de scratch) e instala atómicamente conservando `previous`. Si un parche no aplica o la prueba falla, no se instala nada y se sigue con la versión parcheada anterior (`scripts/update-mole.sh patches [<tag>]` reproduce el conflicto). **Nunca se instala un Mole oficial sin parchear**, ni en `core update` ni en la primera instalación. Versión `1.75.0+cd1` (`-cd1` en nombres de directorio). El paquete propio firmado sigue siendo el origen alternativo (`--from`/`core_source`); Linux no cambia. Detalle en 12.11. | El usuario pidió actualizar desde las releases oficiales; el contrato v1 depende de los parches (emisor `--json`, guarda de `mo update`), así que se parchean en el cliente en vez de publicar un binario propio. Con V1.75.0 el árbol sale idéntico al paquete propio salvo los binarios Go, que son los oficiales. |
 
 ### 3.3 Pendientes
 
@@ -964,6 +965,56 @@ Todas en `debian:bookworm` arm64, como usuario no root `u` con `NOPASSWD:ALL` y 
 | 12 | Sin root y sin sudo en todo: `/tmp/sudo.calls` tras 1 a 11; `crewdeck core update` como root; `install.sh --uninstall` | Registro vacío; `run_as_root`; `<datos>` y `~/.local/bin/crewdeck` eliminados, `crd` solo si era su enlace |
 
 **macOS sin Rust (A-01 sin conceder):** lo cubre R8 sin `crewdeck`: paquete macOS generado en Docker; en el Mac, desempaquetado en el scratch de la tarjeta, `shasum -a 256 -c` contra el manifiesto, `codesign -dv` de los dos binarios Go (solo lectura: se espera firma ad hoc del enlazador de Go, a confirmar), y `mo --version`, `status --json` y `analyze --json <carpeta de prueba>` con `MO_NO_OPLOG=1` y el `sudo` falso delante; si P-18 se adopta, `grep` de la guarda en `lib/manage/update.sh`. Los escenarios 1 a 12 en macOS quedan `pendiente (A-01)`.
+
+### 12.11 Origen oficial `github:tw93/Mole` y parches en el cliente (U1, P-19)
+
+Desde U1 el origen por defecto en **macOS** es `github:tw93/Mole`: `crewdeck core update` baja la última release oficial de Mole y le aplica **en esa máquina** la serie de parches de Crewdeck. El paquete propio firmado (12.2 a 12.6) sigue existiendo como origen alternativo (ver «Cuándo usar cada uno»). En Linux no cambia nada: la release oficial no trae binarios Linux y `github:tw93/Mole` allí es `core_package_not_found` («en Linux usa el paquete propio»).
+
+**Origen.** Orden de siempre (`--from` > `core_source` de `config.toml` > por defecto); el valor por defecto en macOS es `github:tw93/Mole` (en los demás sistemas, el compilado con `CREWDECK_DEFAULT_SOURCE`). `github:tw93/Mole` (sin importar mayúsculas) es el único origen que activa este camino. `<api>` = `https://api.github.com` o `CREWDECK_GITHUB_API` (pruebas).
+
+**Qué baja** (solo macOS, `arch` = `arm64` o `amd64` según `aarch64`/`x86_64`):
+
+| Pieza | Cómo | Verificación |
+|---|---|---|
+| Lista de releases | `GET <api>/repos/tw93/Mole/releases?per_page=30`; elige la más nueva estable (no borrador ni prerelease) con tag exacto `V<x>.<y>.<z>` (se ignoran `-linux`, `-windows`); con `--version V1.75.0` (o `1.75.0`) elige ese tag | Una sola petición también en `core status` y `core update --check` |
+| `SHA256SUMS` | asset de la release | Fuente de los hashes de los binarios (no está firmado: TLS) |
+| `binaries-darwin-<arch>.tar.gz` | asset; contiene solo `analyze-darwin-<arch>` y `status-darwin-<arch>` | SHA256 contra `SHA256SUMS`; cualquier otra entrada, enlace o ruta con `..` → `core_integrity_failed` |
+| zip del código | `GET <api>/repos/tw93/Mole/zipball/<tag>` (redirige a codeload) | El zip no figura en `SHA256SUMS`: se ancla al **commit** (comentario del zip, 40 hex) que `series.json` registra en `tested` para ese tag (si no coincide: tag movido, aborta); se comprueba que `VERSION=` del script `mole` es la del tag; su SHA256 queda en el manifiesto |
+
+Límites: zip 64 MB comprimido y 256 MB descomprimido, 20 000 entradas; tar de binarios 64 MB y 16 entradas. Del zip solo se extraen `mole`, `mo`, `LICENSE`, `bin/`, `lib/` y `tests/` (los parches tocan algún `tests/*.bats`); rutas con `enclosed_name` (sin absolutas ni `..`), nunca se crea un enlace (un enlace simbólico dentro de lo que se instala es `core_integrity_failed`; los de fuera, como `.agents/skills/`, se ignoran sin tocarlos).
+
+**Parches.** La serie vive en el repo, en `patches/macos/` (`0001-no-self-update.patch`, `0002-json-events.patch` y `series.json`) y se embebe en el binario con `include_bytes!`, así que funciona sin el repo. `series.json`:
+
+```json
+{ "format": 1, "os": "macos", "level": 1, "min_crewdeck": "0.1.0", "max_fuzz": 1,
+  "tested": [ { "tag": "V1.75.0", "commit": "9c8d45cf…" } ],
+  "patches": [ { "name": "0001-no-self-update.patch", "covers": "P-18 …", "contract": "…" } ] }
+```
+
+`level` es el `N` de `cd<N>`; sube cuando cambia algún parche sin cambiar Mole. `tested` son las versiones contra las que se probó y su commit. Orden y metadatos (qué cubre cada parche y qué contrato v1 sostiene) están ahí. Los parches de `patches/macos/` son **idénticos** a `vendor/patches/macos/` (los que `build-mole.sh` aplica al paquete propio); un test lo comprueba. Solo hay serie para macOS: los parches de Linux tocan Go y shell y se siguen aplicando al compilar el paquete propio.
+
+Se aplican en este orden con `patch -p1 -N -f --no-backup-if-mismatch -F<max_fuzz>` sobre una copia en `.staging/`. Se admite desplazamiento de líneas (lo normal entre versiones) y fuzz solo hasta `max_fuzz` (1; el valor por defecto de `patch` es 2, que acepta contextos que ya no significan lo mismo). Si un parche no aplica → `core_incompatible` con el nombre del parche, la versión de Mole y el rechazo de `patch`; nada se instala, `current` y `previous` quedan como estaban y el CLI y la app siguen con la versión parcheada anterior. **Nunca se ejecuta ni se instala un Mole sin parchear.** El comando del mantenedor es `scripts/update-mole.sh patches [<tag>]` (reproduce el conflicto en `target/update-mole/patches-<tag>/` y explica cómo regenerar el parche).
+
+**Árbol instalado.** Igual que el paquete propio de macOS: `mole`, `mo`, `bin/` (los `*.sh` del zip y los dos binarios oficiales renombrados `bin/analyze-go` y `bin/status-go`, sin tocar), `lib/`, `LICENSE`, `CREWDECK-NOTICE.md` y `.crewdeck-manifest.json`; modos 644 o 755. (Con V1.75.0, `mole`, `mo`, `lib/`, `bin/*.sh` y `LICENSE` salen **idénticos byte a byte** a los del paquete propio `1.75.0-cd1`; solo cambian los binarios Go, que aquí son los oficiales.)
+
+**Versión.** `<versión de Mole>-cd<N>` en el nombre del árbol y en `version` (`1.75.0-cd1`; el `+` no vale en nombres de directorio); en pantalla (`core status`, `core update`, mensajes) se muestra `1.75.0+cd1`. El orden es el de siempre (12.4) con `N` = `build_rev`; `update` sin `--version` no baja a una versión más antigua que la instalada, y con la misma versión y nivel dice `already_current` (con `--reinstall` se vuelve a construir desde la release oficial, p. ej. para pasar de un paquete propio `1.75.0-cd1` al construido en esa máquina; el árbol de igual nombre se sustituye solo tras pasar la prueba de humo).
+
+**Manifiesto.** Es un `manifest.json` normal (12.3) construido en la máquina: `mole` (versión, `ref` = tag, `commit` del zip), `build_rev` = nivel, `patches` con el SHA256 de cada parche aplicado, `archive` = el zip (nombre `Mole-<tag>-source.zip`, SHA256, tamaño), `files` de todo el árbol, `built_at` = hora de instalación y, además, `upstream`: `{ "source": "github:tw93/Mole", "tag", "patch_level", "patched_by" (versión de crewdeck), "assets": [ { "name", "sha256", "size", "listed" } ] }` (`listed` = figura en `SHA256SUMS`). Campo opcional: los paquetes propios no lo llevan.
+
+**Prueba de humo.** La de 12.8 (`version`, `status_json`, `analyze_json`, `sudo_blocked`, `update_guard`) más `clean_json`: `mo clean --dry-run --json` con `HOME` de scratch sale con el emisor v1 (`emitter_version`, `command: clean`, `mode: preview`) y cumple el mapeo `ActionReport`. En macOS Mole sondea `sudo -n …` al preparar `clean`: esos sondeos (`-n`, no preguntan ni escalan, el falso sale con 1) se admiten; cualquier otra llamada a `sudo` falla la prueba. Si falla, aborta sin tocar lo instalado. `core rollback` usa la prueba de 12.8 sin `clean_json`.
+
+**Contrato.** `Installed.origin` (`"github:tw93/Mole"`; ausente en paquetes propios), `Smoke.clean_json` (`true` en este origen; ausente si no se probó). `signature` = `unsigned` (la release oficial no tiene firma minisign; `doctor core_signature` lo da por bueno con detalle de tag, SHA256 y nivel de parches, sin `warn`). `core update --check` (solo lectura, una petición) devuelve el `core_status` con `available` rellenado.
+
+**Cuándo usar cada origen.**
+
+| Origen | Cuándo | Qué hace |
+|---|---|---|
+| `github:tw93/Mole` (por defecto en macOS) | Uso normal con red | Última release oficial + parches en el cliente, SHA256 de los binarios, prueba de humo, sin firma minisign |
+| Paquete propio (`--from <carpeta\|URL>`, `core_source`, `github:<dueño>/crewdeck`; `install.sh --from`) | Sin red o red restringida, máquina sin `patch`, mini PC Linux, versión probada y firmada por el mantenedor, o cuando un parche aún no aplica a la última release | Mole parcheado ya compilado, firma minisign si hay clave, instalación idéntica entre máquinas |
+
+**Errores.** Sin red o API caída → `core_source_unavailable`; límite de 60 peticiones/hora sin token → `core_source_unavailable` con la hora de reinicio (token: 12.5; este camino hace 1 petición en `status`/`--check` y unas 4 en `update`); release o binarios de esta arquitectura ausentes, o Linux → `core_package_not_found`; hash, tag movido, archivo inseguro, tar o zip raros → `core_integrity_failed`; parche que no aplica o `patch` ausente → `core_incompatible`; prueba de humo → `core_smoke_failed`. En todos, sin cambios en `<datos>` (el `.staging/` se borra).
+
+**Primera instalación.** Pasa por el mismo camino y las mismas comprobaciones: tras instalar `crewdeck`, `crewdeck core update` (macOS, sin `--from`) instala el Mole oficial **ya parcheado**; `install.sh --official-mole` hace exactamente eso (por defecto `install.sh --from <dist>` sigue instalando el paquete propio). La app, al detectar que no hay Mole, debe lanzar `crewdeck core update` sin `--from`.
 
 ## 13. Referencias
 
