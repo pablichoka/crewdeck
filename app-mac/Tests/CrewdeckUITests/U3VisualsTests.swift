@@ -147,7 +147,9 @@ import Testing
     /// Diagnóstico (lista de comprobaciones) son páginas largas que desplazan por diseño: se miden y se excluyen.
     private static let mustFit: [Route] = [.home, .medico, .cartografo, .barrendero, .mayordomo, .mecanico]
 
-    @Test func defaultWindowFitsEveryNormalScreenAndTheLaptop() async throws {
+    /// Lo que se garantiza: la ventana por defecto es `mín(deseado, visible)` y el tamaño deseado alcanza para el
+    /// contenido más alto. Lo que NO se garantiza: sin desplazamiento en pantallas bajas (decisión en `docs/plan.md`).
+    @Test func defaultWindowIsTheSmallerOfPreferredAndVisibleAndOnlyBigScreensAvoidScrolling() async throws {
         _ = Fonts.register()
         let models = ScreenModels(runner: FixtureRunner(platform: "macos"))
         await models.home.refresh()
@@ -173,14 +175,19 @@ import Testing
         }
         #expect(tallest > 900, "la medición ya no ve Médico (\(tallest))")
 
-        // En una pantalla de 1440 × 900 (visible ≈ 1440 × 875) la ventana cabe entera.
+        // Portátil de 1440 × 900 (visible ≈ 1440 × 875): la ventana es mín(deseado, visible) y CABE en la pantalla...
         let laptop = CGSize(width: 1440, height: 875)
         let small = WindowSizing.defaultSize(visible: laptop)
+        #expect(small == CGSize(width: WindowSizing.preferred.width, height: laptop.height))
         #expect(small.width <= laptop.width && small.height <= laptop.height)
-        // En una con 1079 pt visibles (MacBook Pro 16" por defecto) ya no hay desplazamiento en ninguna pantalla.
+        // ...pero NO evita el desplazamiento de Médico: el contenido necesita más que el área visible (se acepta).
+        #expect(small.height < tallest + WindowSizing.titlebarHeight, "si esto falla, el portátil ya no desplaza: actualiza docs/plan.md")
+        // Sin desplazamiento solo si el área visible ≥ contenido más alto + barra de título (≈ 1065 pt).
         let big = WindowSizing.defaultSize(visible: CGSize(width: 1728, height: 1079))
         #expect(big.height >= tallest + WindowSizing.titlebarHeight)
         #expect(big.width >= WindowSizing.minimum.width)
+        let justShort = WindowSizing.defaultSize(visible: CGSize(width: 1728, height: tallest + WindowSizing.titlebarHeight - 1))
+        #expect(justShort.height < tallest + WindowSizing.titlebarHeight)
     }
 
     @Test func defaultSizeNeverBelowMinimumNorAboveVisible() {

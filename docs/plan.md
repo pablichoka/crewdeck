@@ -1023,6 +1023,22 @@ con aviso, frase `DESINSTALAR`) y `software uninstall --apply` (progreso, cancel
 con las rutas de la Papelera del core). Homebrew solo muestra `brew uninstall --cask`; apps protegidas sin botón; sin Acceso total al
 disco la hoja lo explica y no intenta el apply. Detalle y límites en `docs/uninstall.md`.
 
+### 12.13 Tamaño de ventana, Inicio y revisión de U1 a U5 (F2)
+
+- **Tamaño de la ventana (decisión del controlador, no se rediseña el layout).** El tamaño por defecto es `mín(1200 × 1072, área
+  visible)` por eje, sin bajar de 960 × 640 (`WindowSizing`): garantiza que la ventana cabe en la pantalla, **no** que no haya
+  scroll. **Sin scroll solo si el área visible ≥ ~1065 pt** (Médico: 1013 pt de contenido + 52 pt de barra de título); si no,
+  scroll. En un portátil de 1440 × 900 (≈ 875 pt visibles) Médico desplaza ~190 pt y se acepta. **Agentes y Diagnóstico
+  desplazan por diseño** (páginas largas). Lo que el
+  usuario fije a mano manda (`NSWindow Frame main`).
+- **Inicio lleva el logo vectorial, no un monigote** (lo pidió el usuario en U6): `Route.home.spriteID == nil`. Los demás
+  apartados de la barra lateral y las cabeceras de pantalla sí llevan monigote.
+- **Capturas obsoletas.** `u3/escena/escena-home.png` y `escena-mayordomo.png` del paquete de validación (muestran «?» y el botón
+  de Terminal) se renombraron `ANTIGUA-*` con un `LEEME-ANTIGUAS.md`; no valen como prueba.
+- **Tag de Mole no probado** (U1): exige `--allow-untested-tag <tag>` y su smoke corre con `HOME` de scratch, `sudo` falso y sin
+  red en macOS (`docs/update-mole.md`). **Restos de desinstalar** (U2/U5): frontera tras el bundle id, genéricos y prefijos de
+  proveedor `compartido`, cancelación con informe parcial y comprobaciones antes de cada ítem (`docs/uninstall.md`).
+
 ## 13. Referencias
 
 - Borrador: `~/notes/journal/Personal/Apps/Ayudantes (app Mac)/Ayudantes - Plan CLI macOS y Linux con app de escritorio macOS.md`.
