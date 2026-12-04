@@ -1,0 +1,18 @@
+# Datos de la búsqueda de restos (`software leftovers`/`uninstall`), compilados dentro del binario.
+#
+# `generic_names`: nombres de carpeta tan corrientes que no identifican a una app. Si el único
+# vínculo de un resto con la app es uno de estos nombres (en minúsculas, igual al nombre completo de
+# la app o de su carpeta), el resto se ofrece como `compartido` y nunca va preseleccionado. Las
+# coincidencias por bundle id (`exacta`) no pasan por aquí. Añade o quita nombres a mano.
+
+schema_version = 1
+
+generic_names = [
+  "app", "apps", "application", "assets", "base", "browser", "cache", "caches", "calendar",
+  "client", "common", "config", "contacts", "core", "data", "default", "desktop", "documents",
+  "downloader", "editor", "engine", "files", "helper", "helpers", "installer", "launcher",
+  "library", "log", "logs", "mail", "main", "media", "messages", "music", "notes", "photos",
+  "player", "plugin", "plugins", "preferences", "reader", "resources", "server", "service",
+  "services", "settings", "setup", "shared", "store", "support", "sync", "temp", "tmp", "tool",
+  "tools", "update", "updater", "user", "users", "video", "videos", "viewer", "widget", "widgets",
+]

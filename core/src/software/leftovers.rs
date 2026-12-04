@@ -13,10 +13,38 @@ use super::{
     Receipt,
 };
 use crate::error::Error;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
+
+const LEFTOVERS_DATA: &str = include_str!("../../data/leftovers.toml");
+
+/// Nombres genéricos de `core/data/leftovers.toml` (única fuente; ver su cabecera).
+fn generic_names() -> &'static HashSet<String> {
+    static SET: OnceLock<HashSet<String>> = OnceLock::new();
+    SET.get_or_init(|| {
+        #[derive(serde::Deserialize)]
+        struct Data {
+            generic_names: Vec<String>,
+        }
+        // El fichero va compilado dentro: `tests::generic_names_load` caza un fichero roto.
+        toml::from_str::<Data>(LEFTOVERS_DATA)
+            .map(|d| {
+                d.generic_names
+                    .into_iter()
+                    .map(|n| n.to_ascii_lowercase())
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
+#[cfg(test)]
+pub(super) fn generic_names_for_tests() -> &'static HashSet<String> {
+    generic_names()
+}
 
 #[derive(Debug, Clone)]
 pub struct AppInfo {
@@ -189,18 +217,32 @@ pub fn is_running(app: &Path) -> Result<bool, Error> {
 }
 
 /// Datos de la app ya en minúsculas (macOS no distingue mayúsculas en nombres de fichero).
-struct Matcher {
-    id: String,
-    names: Vec<String>,
-    vendor: Option<String>,
+pub(super) struct Matcher {
+    pub(super) id: String,
+    pub(super) names: Vec<String>,
+    pub(super) vendor: Option<String>,
 }
 
-type Rule = fn(&str, &Matcher) -> Option<Confidence>;
+pub(super) type Rule = fn(&str, &Matcher) -> Option<Confidence>;
+
+/// Frontera tras el bundle id. El resto del nombre vale solo si está vacío o es `.` seguido de
+/// uno o más componentes (`[a-z0-9_-]+`, separados por `.`): `.plist`, `.savedstate`, `.helper`,
+/// `.widget`… Un componente tras un punto es la jerarquía DNS inversa del propio bundle
+/// (`com.acme.foo.helper` cuelga de `com.acme.foo`). Cualquier otro carácter pegado al id
+/// (`com.acme.foo2`, `com.acme.foox`, `com.acme.foo-pro`, `com.acme.foo_pro`) es OTRO id.
+fn bounded(rest: &str) -> bool {
+    match rest.strip_prefix('.') {
+        None => rest.is_empty(),
+        Some(c) => c.split('.').all(|s| {
+            !s.is_empty()
+                && s.chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+        }),
+    }
+}
 
 fn id_or_dotted(n: &str, m: &Matcher) -> bool {
-    n == m.id
-        || n.strip_prefix(m.id.as_str())
-            .is_some_and(|r| r.starts_with('.'))
+    n.strip_prefix(m.id.as_str()).is_some_and(bounded)
 }
 
 fn exact_id(n: &str, m: &Matcher) -> Option<Confidence> {
@@ -213,8 +255,16 @@ fn exact_plist(n: &str, m: &Matcher) -> Option<Confidence> {
     let stem = n.strip_suffix(".plist")?;
     id_or_dotted(stem, m).then_some(Confidence::Exacta)
 }
-fn exact_contains(n: &str, m: &Matcher) -> Option<Confidence> {
-    n.contains(&m.id).then_some(Confidence::Exacta)
+/// Group Containers: `<id>…`, `group.<id>…` o `<TEAMID>.<id>…`: como mucho UN componente
+/// alfanumérico delante del id y la misma frontera detrás.
+fn exact_group(n: &str, m: &Matcher) -> Option<Confidence> {
+    let hit = id_or_dotted(n, m)
+        || n.split_once('.').is_some_and(|(lead, rest)| {
+            !lead.is_empty()
+                && lead.chars().all(|c| c.is_ascii_alphanumeric())
+                && id_or_dotted(rest, m)
+        });
+    hit.then_some(Confidence::Exacta)
 }
 fn exact_state(n: &str, m: &Matcher) -> Option<Confidence> {
     (n == format!("{}.savedstate", m.id)).then_some(Confidence::Exacta)
@@ -222,25 +272,39 @@ fn exact_state(n: &str, m: &Matcher) -> Option<Confidence> {
 fn exact_cookies(n: &str, m: &Matcher) -> Option<Confidence> {
     (n == format!("{}.binarycookies", m.id)).then_some(Confidence::Exacta)
 }
+/// LaunchAgents: `<id>[.componente…].plist`, misma frontera que el resto.
 fn exact_agent(n: &str, m: &Matcher) -> Option<Confidence> {
-    (n.ends_with(".plist") && n.starts_with(&m.id)).then_some(Confidence::Exacta)
+    exact_plist(n, m)
 }
-/// Por nombre: probable si es el de la app, compartido si es el del proveedor.
+
+/// `probable` si el nombre completo de la app identifica la carpeta; `compartido` si es un
+/// nombre genérico (`generic_names`): no identifica a la app y nunca se preselecciona.
+fn named(n: &str) -> Confidence {
+    if generic_names().contains(n) {
+        Confidence::Compartido
+    } else {
+        Confidence::Probable
+    }
+}
+
+/// Por nombre: el nombre completo de la app como nombre exacto de carpeta; compartido si es el
+/// del proveedor.
 fn by_name(n: &str, m: &Matcher) -> Option<Confidence> {
     if m.names.iter().any(|x| x.len() >= 3 && n == x) {
-        Some(Confidence::Probable)
+        Some(named(n))
     } else if m.vendor.as_deref() == Some(n) {
         Some(Confidence::Compartido)
     } else {
         None
     }
 }
+/// `<Nombre>.<UUID>.plist` (ByHost): el nombre completo y un único componente detrás.
 fn by_name_plist(n: &str, m: &Matcher) -> Option<Confidence> {
     let stem = n.strip_suffix(".plist")?;
-    m.names
-        .iter()
-        .any(|x| x.len() >= 3 && stem.starts_with(&format!("{x}.")))
-        .then_some(Confidence::Probable)
+    m.names.iter().find_map(|x| {
+        let rest = stem.strip_prefix(x.as_str())?.strip_prefix('.')?;
+        (x.len() >= 3 && !rest.is_empty() && !rest.contains('.')).then(|| named(x))
+    })
 }
 
 fn support(n: &str, m: &Matcher) -> Option<Confidence> {
@@ -253,10 +317,10 @@ fn byhost(n: &str, m: &Matcher) -> Option<Confidence> {
     exact_plist(n, m).or_else(|| by_name_plist(n, m))
 }
 
-struct Dir {
-    rel: &'static str,
-    category: &'static str,
-    rule: Rule,
+pub(super) struct Dir {
+    pub(super) rel: &'static str,
+    pub(super) category: &'static str,
+    pub(super) rule: Rule,
 }
 
 const fn dir(rel: &'static str, category: &'static str, rule: Rule) -> Dir {
@@ -267,9 +331,9 @@ const fn dir(rel: &'static str, category: &'static str, rule: Rule) -> Dir {
     }
 }
 
-const DIRS: [Dir; 14] = [
+pub(super) const DIRS: [Dir; 14] = [
     dir("Containers", "containers", exact_prefix),
-    dir("Group Containers", "group_containers", exact_contains),
+    dir("Group Containers", "group_containers", exact_group),
     dir("Preferences", "preferences", exact_plist),
     dir("Preferences/ByHost", "preferences", byhost),
     dir("Caches", "caches", prefixed_or_name),
@@ -343,7 +407,7 @@ pub fn leftovers(loc: &Locations, app: &AppInfo) -> Result<LeftoversReport, Erro
             if found.get(&path).is_some_and(|p| p.confidence <= confidence) {
                 continue;
             }
-            if confidence == Confidence::Compartido {
+            if m.vendor.as_deref() == Some(lname.as_str()) {
                 // Dentro de la carpeta del proveedor, lo que lleva el nombre de la app
                 // (`Google/AndroidStudio2024.1`) sí es probable de esa app.
                 vendor_children(&path, &m, d.category, &lib_real, &mut found);
@@ -383,8 +447,9 @@ pub fn leftovers(loc: &Locations, app: &AppInfo) -> Result<LeftoversReport, Erro
     })
 }
 
-/// Hijos de una carpeta de proveedor cuyo nombre empieza por el de la app (sin espacios ni
-/// guiones, mínimo 4 letras) → `probable`. No sigue enlaces.
+/// Hijos de una carpeta de proveedor (`Google/…`). Nunca se preseleccionan: `probable` solo si el
+/// nombre (sin espacios ni guiones, mínimo 4 letras, no genérico) es IGUAL al nombre completo de
+/// la app; si solo empieza por él (`AndroidStudio2024.1`) es `compartido`. No sigue enlaces.
 fn vendor_children(
     vendor_dir: &Path,
     m: &Matcher,
@@ -412,13 +477,21 @@ fn vendor_children(
         {
             continue;
         }
+        let confidence = if want
+            .iter()
+            .any(|w| &name == w && named(w) == Confidence::Probable)
+        {
+            Confidence::Probable
+        } else {
+            Confidence::Compartido
+        };
         found.insert(
             path.clone(),
             Leftover {
                 size_bytes: size_of(&path),
                 category: category.to_string(),
-                confidence: Confidence::Probable,
-                preselected: true,
+                confidence,
+                preselected: confidence != Confidence::Compartido,
                 path: path.display().to_string(),
             },
         );

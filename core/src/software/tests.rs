@@ -738,7 +738,7 @@ fn sigterm_and_sigint_become_exit_codes_143_and_130() {
 }
 
 #[test]
-fn vendor_folder_children_named_after_the_app_are_probable() {
+fn vendor_folder_children_are_shared_unless_named_exactly_like_the_app() {
     let fx = Fx::new("vendorkids");
     let app = fx.app(
         "Android Studio",
@@ -746,24 +746,250 @@ fn vendor_folder_children_named_after_the_app_are_probable() {
         "Android Studio",
     );
     fx.dir_with(&fx.lib("Application Support/Google/AndroidStudio2024.1"), 8);
+    fx.dir_with(&fx.lib("Application Support/Google/Android Studio"), 8);
     fx.dir_with(&fx.lib("Application Support/Google/Chrome"), 8);
     fx.dir_with(&fx.lib("Caches/Google/AndroidStudio2024.1"), 2);
     let r = fx.leftovers(&app);
-    let mut probable = paths(&r, Confidence::Probable);
-    probable.sort();
+    // Solo el nombre completo (sin espacios) es probable; el prefijo con versión, compartido.
     assert_eq!(
-        probable,
-        [
-            "Application Support/Google/AndroidStudio2024.1",
-            "Caches/Google/AndroidStudio2024.1"
-        ]
+        paths(&r, Confidence::Probable),
+        ["Application Support/Google/Android Studio"]
     );
     let mut shared = paths(&r, Confidence::Compartido);
     shared.sort();
-    assert_eq!(shared, ["Application Support/Google", "Caches/Google"]);
+    assert_eq!(
+        shared,
+        [
+            "Application Support/Google",
+            "Application Support/Google/AndroidStudio2024.1",
+            "Caches/Google",
+            "Caches/Google/AndroidStudio2024.1",
+        ]
+    );
+    for l in &r.leftovers {
+        assert_eq!(
+            l.preselected,
+            l.confidence != Confidence::Compartido,
+            "{}",
+            l.path
+        );
+    }
     // Chrome sigue dentro de la carpeta compartida, nunca ofrecido por separado.
     assert!(r
         .leftovers
         .iter()
         .all(|l| !l.path.ends_with("Google/Chrome")));
+}
+
+fn found(r: &LeftoversReport) -> Vec<String> {
+    let mut v: Vec<String> = r
+        .leftovers
+        .iter()
+        .map(|l| l.path.rsplit("Library/").next().unwrap().to_string())
+        .collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn ids_that_merely_start_like_the_app_are_not_its_leftovers() {
+    let fx = Fx::new("boundary");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    for rel in [
+        "Containers/com.acme.foobar2",
+        "Containers/com.acme.foobarx.Widget",
+        "Containers/com.acme.foobar-pro",
+        "Caches/com.acme.foobar_pro",
+        "Group Containers/ABCDE.com.acme.foobar2",
+        "Group Containers/group.com.acme.foobarx",
+        "Group Containers/ABCDE.com.acme.foobar-pro",
+        "Group Containers/XYZ.QRS.com.acme.foobar",
+        "Group Containers/xcom.acme.foobar",
+        "Application Scripts/com.acme.foobar2",
+        "HTTPStorages/com.acme.foobar-pro",
+    ] {
+        fx.dir_with(&fx.lib(rel), 1);
+    }
+    for rel in [
+        "LaunchAgents/com.acme.foobar2.plist",
+        "LaunchAgents/com.acme.foobarx.helper.plist",
+        "LaunchAgents/com.acme.foobar-pro.plist",
+        "LaunchAgents/com.acme.foobar..plist",
+        "Preferences/com.acme.foobar2.plist",
+        "Preferences/ByHost/com.acme.foobar2.ABC.plist",
+    ] {
+        fx.file(&fx.lib(rel), 1);
+    }
+    // Y lo que sí es suyo, con la frontera bien puesta.
+    for rel in [
+        "Group Containers/group.com.acme.foobar",
+        "Group Containers/ABCDE.com.acme.foobar.shared",
+        "Group Containers/com.acme.foobar",
+    ] {
+        fx.dir_with(&fx.lib(rel), 1);
+    }
+    for rel in [
+        "LaunchAgents/com.acme.foobar.plist",
+        "LaunchAgents/com.acme.foobar.helper.plist",
+    ] {
+        fx.file(&fx.lib(rel), 1);
+    }
+    let r = fx.leftovers(&app);
+    assert_eq!(
+        found(&r),
+        [
+            "Group Containers/ABCDE.com.acme.foobar.shared",
+            "Group Containers/com.acme.foobar",
+            "Group Containers/group.com.acme.foobar",
+            "LaunchAgents/com.acme.foobar.helper.plist",
+            "LaunchAgents/com.acme.foobar.plist",
+        ]
+    );
+    assert!(r
+        .leftovers
+        .iter()
+        .all(|l| l.confidence == Confidence::Exacta && l.preselected));
+}
+
+#[test]
+fn ids_with_hyphens_and_dots_keep_their_boundary() {
+    let fx = Fx::new("hyphen");
+    let app = fx.app("Foo Bar Pro", "com.acme.foo-bar", "Foo Bar Pro");
+    for rel in [
+        "Containers/com.acme.foo",
+        "Containers/com.acme.foo-bar2",
+        "Containers/com.acme.foo-bar-pro",
+        "Containers/com.acme.foo.bar",
+        "Containers/com.acme.foo-bar.Widget",
+        "Containers/com.acme.foo-bar",
+    ] {
+        fx.dir_with(&fx.lib(rel), 1);
+    }
+    let r = fx.leftovers(&app);
+    assert_eq!(
+        found(&r),
+        [
+            "Containers/com.acme.foo-bar",
+            "Containers/com.acme.foo-bar.Widget"
+        ]
+    );
+    // El id corto no arrastra al largo: «foo-bar» no es «foo».
+    let short = fx.app("Foo", "com.acme.foo", "Foo");
+    let r = fx.leftovers(&short);
+    assert_eq!(
+        found(&r),
+        ["Containers/com.acme.foo", "Containers/com.acme.foo.bar"]
+    );
+}
+
+/// Propiedad: para cualquier carácter pegado al id (alfanumérico, `-`, `_`), delante o detrás,
+/// ninguna regla de ninguna carpeta lo toma por resto; y `.componente` sí.
+#[test]
+fn neighbour_ids_never_match_for_any_glued_character() {
+    let glued: Vec<char> = ('a'..='z')
+        .chain('A'..='Z')
+        .chain('0'..='9')
+        .chain(['-', '_'])
+        .collect();
+    for id in ["com.acme.foobar", "com.foo.bar", "io.x.y-z", "com.acme.a"] {
+        let fx = Fx::new(&format!("prop-{}", id.replace('.', "")));
+        let app = fx.app("Zq Unrelated", id, "Zq Unrelated");
+        let mut own = Vec::new();
+        for c in &glued {
+            for name in [
+                format!("{id}{c}"),
+                format!("{id}{c}x.helper"),
+                format!("{c}{id}"),
+            ] {
+                for dir in [
+                    "Containers",
+                    "Caches",
+                    "Logs",
+                    "HTTPStorages",
+                    "Application Scripts",
+                ] {
+                    fx.dir_with(&fx.lib(&format!("{dir}/{name}")), 1);
+                }
+                fx.dir_with(&fx.lib(&format!("Group Containers/TEAM1.{name}")), 1);
+                fx.dir_with(&fx.lib(&format!("Group Containers/group.{name}")), 1);
+                for dir in ["Preferences", "LaunchAgents", "Preferences/ByHost"] {
+                    fx.file(&fx.lib(&format!("{dir}/{name}.plist")), 1);
+                }
+                fx.dir_with(
+                    &fx.lib(&format!("Saved Application State/{name}.savedState")),
+                    1,
+                );
+            }
+        }
+        for rel in [
+            format!("Containers/{id}.ext"),
+            format!("Group Containers/TEAM1.{id}.shared"),
+            format!("LaunchAgents/{id}.helper.plist"),
+        ] {
+            fx.dir_with(&fx.lib(&rel), 1);
+            own.push(rel);
+        }
+        own.sort();
+        let r = fx.leftovers(&app);
+        assert_eq!(found(&r), own, "id {id}");
+    }
+}
+
+#[test]
+fn generic_names_are_shared_and_never_preselected() {
+    let fx = Fx::new("generic");
+    // La app se llama «Helper» (y «Music» de nombre visible): ninguno identifica nada.
+    let app = fx.app("Helper", "com.acme.helperapp", "Music");
+    for rel in [
+        "Application Support/Helper",
+        "Caches/Music",
+        "Logs/helper",
+        "Application Support/com.acme.helperapp",
+    ] {
+        fx.dir_with(&fx.lib(rel), 1);
+    }
+    fx.file(&fx.lib("Preferences/ByHost/Music.ABC123.plist"), 1);
+    let r = fx.leftovers(&app);
+    assert_eq!(
+        paths(&r, Confidence::Exacta),
+        ["Application Support/com.acme.helperapp"]
+    );
+    let mut shared = paths(&r, Confidence::Compartido);
+    shared.sort();
+    assert_eq!(
+        shared,
+        [
+            "Application Support/Helper",
+            "Caches/Music",
+            "Logs/helper",
+            "Preferences/ByHost/Music.ABC123.plist",
+        ]
+    );
+    assert!(paths(&r, Confidence::Probable).is_empty());
+    assert!(r
+        .leftovers
+        .iter()
+        .filter(|l| l.confidence == Confidence::Compartido)
+        .all(|l| !l.preselected));
+}
+
+#[test]
+fn byhost_name_match_needs_the_full_name_and_one_component() {
+    let fx = Fx::new("byhost");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.file(&fx.lib("Preferences/ByHost/Foo Bar.XYZ.plist"), 1);
+    fx.file(&fx.lib("Preferences/ByHost/Foo Bar.a.b.plist"), 1);
+    fx.file(&fx.lib("Preferences/ByHost/Foo Barista.XYZ.plist"), 1);
+    let r = fx.leftovers(&app);
+    assert_eq!(found(&r), ["Preferences/ByHost/Foo Bar.XYZ.plist"]);
+    assert_eq!(r.leftovers[0].confidence, Confidence::Probable);
+}
+
+#[test]
+fn generic_names_list_is_loaded_from_the_data_file() {
+    let names = leftovers::generic_names_for_tests();
+    for n in ["helper", "music", "mail"] {
+        assert!(names.contains(n), "{n}");
+    }
+    assert!(!names.contains("spotify"));
 }
