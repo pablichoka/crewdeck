@@ -16,6 +16,14 @@ pub fn try_available(
     src: &source::Source,
     installed: Option<&Manifest>,
 ) -> Result<Available, Error> {
+    if src.is_upstream() {
+        return super::upstream::available(
+            env,
+            src,
+            installed,
+            &super::patches::Series::embedded(),
+        );
+    }
     let origin = Origin::open(env, src, None)?;
     let name = match origin.version_hint() {
         Some(_) => origin

@@ -52,6 +52,30 @@ impl FileEntry {
     }
 }
 
+/// Una pieza bajada de la release oficial y comprobada contra su `SHA256SUMS`.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct UpstreamAsset {
+    pub name: String,
+    pub sha256: String,
+    pub size: u64,
+    /// `true` si su SHA256 figura en el `SHA256SUMS` de la release (los binarios); el zip del
+    /// código fuente no figura y solo se registra.
+    pub listed: bool,
+}
+
+/// De dónde sale un árbol construido en esta máquina a partir de la release oficial de Mole.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct UpstreamInfo {
+    /// `github:tw93/Mole`.
+    pub source: String,
+    pub tag: String,
+    /// El `N` de `<versión>+cd<N>` (nivel de la serie de parches aplicada).
+    pub patch_level: u64,
+    /// Versión de Crewdeck que parcheó y probó el árbol.
+    pub patched_by: String,
+    pub assets: Vec<UpstreamAsset>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct Manifest {
     pub format: u32,
@@ -70,6 +94,9 @@ pub struct Manifest {
     pub files: Vec<FileEntry>,
     #[serde(default)]
     pub built_at: String,
+    /// Solo en árboles hechos desde la release oficial (U1); los paquetes propios no lo llevan.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub upstream: Option<UpstreamInfo>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -136,6 +163,11 @@ fn semver(s: &str) -> Vec<u64> {
     let mut v: Vec<u64> = core.split('.').map(|p| p.parse().unwrap_or(0)).collect();
     v.resize(v.len().max(3), 0);
     v
+}
+
+/// `a >= b` como versiones `x.y.z`.
+pub fn semver_ge(a: &str, b: &str) -> bool {
+    semver(a) >= semver(b)
 }
 
 /// Orden de versiones (12.4): versión de Mole, luego con tag antes que sin tag, luego

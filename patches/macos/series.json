@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "os": "macos",
+  "level": 1,
+  "min_crewdeck": "0.1.0",
+  "max_fuzz": 1,
+  "upstream": "https://github.com/tw93/Mole",
+  "tested": [
+    { "tag": "V1.75.0", "commit": "9c8d45cfa256df5fdce8c804e28b6b486bd6efaf" }
+  ],
+  "patches": [
+    {
+      "name": "0001-no-self-update.patch",
+      "covers": "P-18: `mo update` sale con 1 en un árbol gestionado (con .crewdeck-manifest.json) antes de tocar red o disco; sin él pisaría el árbol con el Mole oficial sin parchear.",
+      "contract": "contracts/core-package.md 12.6 (guarda de mo update); smoke update_guard"
+    },
+    {
+      "name": "0002-json-events.patch",
+      "covers": "Emisor `--json` de `mo clean` y `mo optimize` (emitter_version 1).",
+      "contract": "contracts/v1.md 5.3 (ActionReport); smoke clean_json"
+    }
+  ]
+}

@@ -5,6 +5,7 @@
 use super::manifest::Manifest;
 use super::util::TempDir;
 use crate::backend::mole::{analyze_json, mole_command, run_captured, status_json};
+use crate::backend::mole_map::action;
 use crate::contract::Smoke;
 use crate::error::Error;
 use std::os::unix::fs::PermissionsExt;
@@ -13,6 +14,8 @@ use std::time::Duration;
 
 /// Máximo por orden de la prueba.
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
+/// `clean --dry-run` con `HOME` vacío tarda unos 12 s en un Mac real.
+const CLEAN_TIMEOUT: Duration = Duration::from_secs(180);
 
 fn step_fail(step: &str, detail: impl Into<String>) -> Error {
     Error::CoreSmokeFailed {
@@ -63,6 +66,21 @@ impl Recorder {
 
     fn calls(&self) -> String {
         std::fs::read_to_string(&self.calls).unwrap_or_default()
+    }
+
+    /// Como `assert_silent`, pero admite los sondeos `sudo -n …` que hace Mole en macOS al
+    /// preparar `clean` (`-n -v`, `-n lsof …`): `-n` no pregunta ni escala nunca y el falso
+    /// sale con 1, así que Mole concluye «sin privilegios» (`needs_privileges`). Cualquier otra
+    /// llamada a `sudo` sigue siendo un fallo.
+    fn assert_only_probes(&self, step: &str) -> Result<(), Error> {
+        let c = self.calls();
+        match c
+            .lines()
+            .find(|l| !l.trim().is_empty() && !l.starts_with("-n "))
+        {
+            None => Ok(()),
+            Some(l) => Err(step_fail(step, format!("Mole llamó a sudo: {l}"))),
+        }
     }
 
     fn assert_silent(&self, step: &str) -> Result<(), Error> {
@@ -182,19 +200,50 @@ pub fn probe_nosudo(tree: &Path, m: &Manifest) -> Result<(), Error> {
     check_sudo_blocked(tree, m, &rec)
 }
 
-/// Los cinco pasos, en este orden; el primero que falla corta.
-pub fn run(tree: &Path, m: &Manifest) -> Result<Smoke, Error> {
+/// `mo clean --dry-run --json` con `HOME` de scratch (vacío, dentro del directorio del
+/// registrador) sale con el emisor v1 del contrato (`emitter_version`, `command`, `mode`) y sin
+/// escalar con `sudo` (solo se admiten sondeos `-n`). Es la prueba de que los parches de Crewdeck siguen dando la salida JSON.
+pub fn check_clean(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Error> {
+    let home = rec.dir.path().join("home");
+    std::fs::create_dir_all(&home)
+        .map_err(|e| Error::Internal(format!("{}: {e}", home.display())))?;
+    let mut cmd = mole_command(&mo_path(tree, m), &rec.shim_dir());
+    cmd.env("HOME", &home)
+        .args(["clean", "--dry-run", "--json"]);
+    let cap =
+        run_captured(cmd, CLEAN_TIMEOUT).map_err(|e| step_fail("clean_json", e.to_string()))?;
+    if cap.stdout.trim_ascii().is_empty() {
+        return Err(step_fail(
+            "clean_json",
+            format!(
+                "`mo clean --dry-run --json` no imprimió nada (salida {:?}): ¿falta el parche del emisor JSON?",
+                cap.status.code()
+            ),
+        ));
+    }
+    action::map(&cap.stdout, "clean", crate::contract::Mode::Preview)
+        .map_err(|e| step_fail("clean_json", e.to_string()))?;
+    rec.assert_only_probes("clean_json")
+}
+
+/// Los cinco pasos, en este orden; el primero que falla corta. Con `deep` (instalación desde la
+/// release oficial) se añade `check_clean`.
+pub fn run(tree: &Path, m: &Manifest, deep: bool) -> Result<Smoke, Error> {
     let rec = Recorder::new()?;
     check_version(tree, m, &rec)?;
     check_status(tree, m, &rec)?;
     check_analyze(tree, m, &rec)?;
     check_sudo_blocked(tree, m, &rec)?;
     check_update_guard(tree, m)?;
+    if deep {
+        check_clean(tree, m, &rec)?;
+    }
     Ok(Smoke {
         version: true,
         status_json: true,
         analyze_json: true,
         sudo_blocked: true,
         update_guard: true,
+        clean_json: deep.then_some(true),
     })
 }

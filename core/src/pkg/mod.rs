@@ -1,16 +1,20 @@
 //! `crewdeck core` (12.8): instala, actualiza, revierte y consulta el Mole de esta máquina a
-//! partir de paquetes ya compilados. Nada compila, nada usa sudo, `mo update` ni la release
-//! oficial de Mole, y si algo falla antes del cambio, `current` y `previous` quedan como estaban.
+//! partir de paquetes ya compilados, o (macOS, origen `github:tw93/Mole`) de la release oficial
+//! de Mole con la serie de parches de Crewdeck aplicada aquí. Nada compila, nada usa sudo ni
+//! `mo update`, y si algo falla antes del cambio, `current` y `previous` quedan como estaban.
 //!
 //! Reparto: `source` (de dónde viene), `verify` (firma y SHA256), `manifest` (12.3 y
-//! compatibilidad), `smoke` (prueba de humo), `install` (update), `rollback`, `status`.
+//! compatibilidad), `upstream` y `patches` (release oficial + parches, U1), `smoke` (prueba de
+//! humo), `install` (update), `rollback`, `status`.
 
 pub mod install;
 pub mod manifest;
+pub mod patches;
 pub mod rollback;
 pub mod smoke;
 pub mod source;
 pub mod status;
+pub mod upstream;
 pub mod util;
 pub mod verify;
 
@@ -92,9 +96,16 @@ impl Env {
             pubkey: option_env!("CREWDECK_CORE_PUBKEY")
                 .filter(|k| !k.is_empty())
                 .map(str::to_string),
-            default_source: option_env!("CREWDECK_DEFAULT_SOURCE")
-                .filter(|s| !s.is_empty())
-                .map(str::to_string),
+            // macOS: la release oficial de Mole, parcheada aquí (U1). El origen compilado
+            // (`CREWDECK_DEFAULT_SOURCE`, el paquete firmado propio) sigue disponible con
+            // `--from` o `core_source`, y es el de los demás sistemas.
+            default_source: if Platform::current().os == "macos" {
+                Some(source::UPSTREAM.to_string())
+            } else {
+                option_env!("CREWDECK_DEFAULT_SOURCE")
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            },
         })
     }
 
@@ -187,6 +198,7 @@ impl Tree {
             path: self.dir.to_string_lossy().into_owned(),
             signature: self.meta.signature.clone(),
             installed_at: self.meta.installed_at.clone(),
+            origin: m.upstream.as_ref().map(|u| u.source.clone()),
         }
     }
 }

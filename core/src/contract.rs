@@ -521,6 +521,10 @@ pub struct Available {
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct CoreStatus {
     pub platform: Platform,
+    /// Origen cuando no es un paquete firmado de Crewdeck: `github:tw93/Mole` (release oficial
+    /// con los parches de Crewdeck aplicados en esta máquina). Ausente en los paquetes propios.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
     pub installed: Option<Installed>,
     pub previous: Option<Installed>,
     pub source: Option<CoreSource>,
@@ -565,6 +569,10 @@ pub struct CoreRollback {
 pub enum CheckStatus {
     Ok,
     Warn,
+    /// `mo clean --dry-run --json` con `HOME` de scratch cumple el contrato v1. Solo lo prueba
+    /// la instalación desde la release oficial de Mole.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clean_json: Option<bool>,
     Error,
     Skipped,
 }

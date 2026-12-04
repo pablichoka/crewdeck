@@ -6,6 +6,7 @@ use crewdeck_core::backend::{self, Cmd};
 use crewdeck_core::config::Config;
 use crewdeck_core::contract::*;
 use crewdeck_core::error::{current_euid, refuse_root_for, Error};
+use crewdeck_core::pkg::upstream::display_version;
 use crewdeck_core::pkg::{self, CoreArgs};
 use crewdeck_core::{doctor, filetype};
 use serde::Serialize;
@@ -92,14 +93,20 @@ enum CoreCommand {
         #[arg(long)]
         offline: bool,
     },
-    /// Instala un paquete de Mole ya compilado.
+    /// Instala Mole: en macOS, la última release oficial de tw93/Mole con los parches de
+    /// Crewdeck aplicados aquí; con --from, un paquete firmado de Crewdeck.
     Update {
+        /// Origen: `github:tw93/Mole` (por defecto en macOS), `github:<dueño>/<repo>`, carpeta o URL.
         #[arg(long, value_name = "ORIGEN")]
         from: Option<String>,
+        /// Versión a instalar: un tag (`V1.75.0`) o la versión de un paquete propio.
         #[arg(long, value_name = "VERSION")]
         version: Option<String>,
         #[arg(long)]
         reinstall: bool,
+        /// Solo consulta el origen (una petición a la API) y dice si hay versión nueva.
+        #[arg(long, conflicts_with_all = ["version", "reinstall"])]
+        check: bool,
     },
     /// Vuelve a la versión anterior.
     Rollback,
@@ -312,7 +319,22 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
                 from,
                 version,
                 reinstall,
+                check,
             } => {
+                if *check {
+                    let args = CoreArgs {
+                        from: from.clone(),
+                        ..CoreArgs::default()
+                    };
+                    return emit(
+                        out,
+                        json,
+                        "core_status",
+                        pkg::status(&cfg, &args)?,
+                        render_core_check,
+                        0,
+                    );
+                }
                 let args = CoreArgs {
                     from: from.clone(),
                     version: version.clone(),
@@ -429,11 +451,17 @@ fn version_text(cfg: &Config) -> String {
 fn render_installed(label: &str, i: &Option<Installed>) -> String {
     match i {
         Some(i) => format!(
-            "{label}: {} (Mole {}, {}, {}), firma {}, en {}",
-            i.version,
+            "{label}: {} (Mole {}, {}, {}), origen {}, parches {}, firma {}, en {}",
+            display_version(&i.version),
             i.mole_version,
             i.mole_ref,
             i.mole_commit.chars().take(7).collect::<String>(),
+            i.origin.as_deref().unwrap_or("paquete de Crewdeck"),
+            if i.patches.is_empty() {
+                "ninguno".to_string()
+            } else {
+                i.patches.join(", ")
+            },
             i.signature,
             i.path
         ),
@@ -451,11 +479,12 @@ fn render_core_status(s: &CoreStatus) -> String {
     });
     l.push(match (&s.available.version, s.available.checked) {
         (Some(v), true) => format!(
-            "Disponible: {v}{}",
-            if s.available.newer == Some(true) {
-                " (más nueva)"
-            } else {
-                ""
+            "Disponible: {}{}",
+            display_version(v),
+            match s.available.newer {
+                Some(true) => " (más nueva)",
+                Some(false) => " (al día)",
+                None => "",
             }
         ),
         (_, true) => "Disponible: no se pudo consultar".to_string(),
@@ -473,7 +502,24 @@ fn render_core_update(u: &CoreUpdate) -> String {
         UpdateResult::AlreadyCurrent => "ya estaba al día",
         UpdateResult::Reinstalled => "reinstalado",
     };
-    format!("Mole {what}: {} (firma {})", u.to.version, u.signature)
+    let origin =
+        u.to.origin
+            .as_deref()
+            .map_or(String::new(), |o| format!(", origen {o}"));
+    format!(
+        "Mole {what}: {} (firma {}{origin})",
+        display_version(&u.to.version),
+        u.signature
+    )
+}
+
+fn render_core_check(s: &CoreStatus) -> String {
+    let mut text = render_core_status(s);
+    text.push_str("\nSolo consulta: no se ha descargado ni instalado nada.");
+    if s.available.newer == Some(true) && s.available.compatible == Some(true) {
+        text.push_str(" Hay versión nueva: `crewdeck core update`.");
+    }
+    text
 }
 
 fn render_core_rollback(r: &CoreRollback) -> String {

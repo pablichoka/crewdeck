@@ -390,6 +390,16 @@ fn manifest_check(env: &Env, tree: &Tree, verified: bool) -> Check {
         );
     }
     if !verified {
+    } else if let Some(u) = &tree.meta.manifest.upstream {
+        // La release oficial de Mole no tiene firma minisign: SHA256 de cada pieza contra su
+        // `SHA256SUMS` y parches de Crewdeck aplicados y probados en esta máquina.
+        ok(
+            "core_signature",
+            format!(
+                "release oficial {} ({}), SHA256 verificado, sin firma minisign; parches de Crewdeck nivel cd{}",
+                u.tag, u.source, u.patch_level
+            ),
+        )
         return error(
             "core_manifest",
             "no se ejecuta `mo --version`: el árbol no pasa la verificación",

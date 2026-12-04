@@ -69,7 +69,7 @@ fn entry_path(raw: &Path, root: &str) -> Result<PathBuf, Error> {
                 return Err(unsafe_archive(format!(
                     "ruta no permitida: {}",
                     raw.display()
-                )))
+                )));
             }
         }
     }
@@ -160,6 +160,9 @@ pub fn update(env: &Env, cfg: &Config, args: &CoreArgs) -> Result<CoreUpdate, Er
     let _ = std::fs::remove_dir_all(env.staging());
 
     let src = source::require(source::resolve(env, cfg, args.from.as_deref())?)?;
+    if src.is_upstream() {
+        return super::upstream::update(env, &src, args, &super::patches::Series::embedded());
+    }
     let origin = Origin::open(env, &src, args.version.as_deref())?;
     let Verified {
         manifest,
@@ -222,7 +225,7 @@ pub fn update(env: &Env, cfg: &Config, args: &CoreArgs) -> Result<CoreUpdate, Er
     extract(&archive, &out, &manifest.root)?;
     let staged = out.join(&manifest.root);
     verify::verify_tree(&staged, &manifest)?;
-    let mut meta = InstalledMeta {
+    let meta = InstalledMeta {
         installed_at: now_iso(),
         signature: signature.as_str().to_string(),
         smoke: Smoke {
@@ -231,11 +234,26 @@ pub fn update(env: &Env, cfg: &Config, args: &CoreArgs) -> Result<CoreUpdate, Er
             analyze_json: false,
             sudo_blocked: false,
             update_guard: false,
+            clean_json: None,
         },
         manifest,
     };
     write_meta(&staged, &meta)?;
+    finish(env, args.reinstall, &stg, &staged, meta, current, false)
+}
 
+/// Pasos 5 a 8 de 12.8, comunes a los dos orígenes: decidir qué hacer con un árbol del mismo
+/// nombre, prueba de humo en staging (con `deep`, también `clean --dry-run --json`), colocar el
+/// árbol, mover `previous` y `current` y limpiar. Hasta el `rename` final no se toca nada vivo.
+pub(super) fn finish(
+    env: &Env,
+    reinstall: bool,
+    stg: &TempDir,
+    staged: &std::path::Path,
+    mut meta: InstalledMeta,
+    current: Option<super::Tree>,
+    deep: bool,
+) -> Result<CoreUpdate, Error> {
     let name = format!("mole-{}", meta.manifest.version);
     let fin = env.datos.join(&name);
     let io = |e: std::io::Error| Error::Internal(format!("{}: {e}", fin.display()));
@@ -250,23 +268,23 @@ pub fn update(env: &Env, cfg: &Config, args: &CoreArgs) -> Result<CoreUpdate, Er
     } else {
         match verify::verify_tree(&fin, &meta.manifest) {
             Ok(_) => Place::Keep,
-            Err(_) if args.reinstall => Place::Replace,
+            Err(_) if reinstall => Place::Replace,
             Err(e) => return Err(e),
         }
     };
 
     // La prueba de humo corre en staging: si falla, el árbol vivo no se ha tocado.
     nosudo::ensure(&env.datos)?;
-    meta.smoke = smoke::run(&staged, &meta.manifest)?;
-    write_meta(&staged, &meta)?;
+    meta.smoke = smoke::run(staged, &meta.manifest, deep)?;
+    write_meta(staged, &meta)?;
     match place {
         Place::Keep => write_meta(&fin, &meta)?,
-        Place::New => std::fs::rename(&staged, &fin).map_err(io)?,
+        Place::New => std::fs::rename(staged, &fin).map_err(io)?,
         Place::Replace => {
             // Se aparta el dañado (se borra con `stg`) y se pone el probado; si falla, se devuelve.
             let old = stg.path().join("old");
             std::fs::rename(&fin, &old).map_err(io)?;
-            if let Err(e) = std::fs::rename(&staged, &fin) {
+            if let Err(e) = std::fs::rename(staged, &fin) {
                 let _ = std::fs::rename(&old, &fin);
                 return Err(io(e));
             }

@@ -104,7 +104,7 @@ impl Key {
 // ---------------------------------------------------------------------------------------------
 // Paquetes
 
-const STATUS: &str = include_str!("status.raw.json");
+pub const STATUS: &str = include_str!("status.raw.json");
 
 /// `mo` falso: `--version`, `status --json` y `analyze --json <carpeta>`.
 fn mo_script(mole_version: &str, extra: &str) -> String {
@@ -447,12 +447,18 @@ impl Server {
                         accept: header("accept"),
                     });
                     let r = handler(&path);
+                    // `X-Declare-Length`: anuncia más bytes de los que envía (descarga cortada).
+                    let declared = r
+                        .headers
+                        .iter()
+                        .find(|(k, _)| k == "X-Declare-Length")
+                        .and_then(|(_, v)| v.parse::<usize>().ok())
+                        .unwrap_or(r.body.len());
                     let mut out = format!(
-                        "HTTP/1.1 {} X\r\nContent-Length: {}\r\nConnection: close\r\n",
-                        r.status,
-                        r.body.len()
+                        "HTTP/1.1 {} X\r\nContent-Length: {declared}\r\nConnection: close\r\n",
+                        r.status
                     );
-                    for (k, v) in &r.headers {
+                    for (k, v) in r.headers.iter().filter(|(k, _)| k != "X-Declare-Length") {
                         out += &format!("{k}: {v}\r\n");
                     }
                     out += "\r\n";

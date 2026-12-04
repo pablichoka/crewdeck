@@ -133,6 +133,12 @@ pub struct Source {
 }
 
 impl Source {
+    /// `github:tw93/Mole`: la release oficial, que `core update` parchea en el cliente.
+    pub fn is_upstream(&self) -> bool {
+        matches!(&self.kind, Kind::Github { owner, repo }
+            if owner.eq_ignore_ascii_case("tw93") && repo.eq_ignore_ascii_case("Mole"))
+    }
+
     pub fn parse(location: &str, from: &'static str) -> Result<Source, Error> {
         let kind = if let Some(rest) = location.strip_prefix("github:") {
             match rest.split_once('/') {
@@ -143,7 +149,7 @@ impl Source {
                 _ => {
                     return Err(unavailable(format!(
                         "origen github no válido: {location} (github:<dueño>/<repo>)"
-                    )))
+                    )));
                 }
             }
         } else if location.starts_with("https://") || location.starts_with("http://") {
@@ -241,7 +247,7 @@ pub fn load_token(env: &Env) -> Result<Option<(String, TokenOrigin)>, Error> {
             return Err(Error::CoreCredentialsInvalid(format!(
                 "no se puede leer {}: {e}",
                 path.display()
-            )))
+            )));
         }
     };
     let bad = |why: &str| {
@@ -289,13 +295,24 @@ struct GhRelease {
     #[serde(default)]
     draft: bool,
     #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
     assets: Vec<GhAsset>,
 }
 
 struct Release {
     version: String,
+    /// Tag de la release (en `github:` de Crewdeck, `core-<os>-<ver>`; en la oficial, `V1.75.0`).
+    tag: String,
     assets: BTreeMap<String, u64>,
 }
+
+/// Nombre con el que `Origin::download` pide el zip del código fuente de la release oficial
+/// (`GET <api>/repos/<dueño>/<repo>/zipball/<tag>`).
+pub const ZIPBALL: &str = "source.zip";
+
+/// La release oficial de Mole, de donde `core update` baja el código y los binarios (U1).
+pub const UPSTREAM: &str = "github:tw93/Mole";
 
 enum Backend {
     Folder(PathBuf),
@@ -400,14 +417,7 @@ impl Origin {
         }
     }
 
-    fn select_release(
-        &self,
-        env: &Env,
-        api: &str,
-        owner: &str,
-        repo: &str,
-        version: Option<&str>,
-    ) -> Result<Release, Error> {
+    fn list_releases(&self, api: &str, owner: &str, repo: &str) -> Result<Vec<GhRelease>, Error> {
         let url = format!("{api}/repos/{owner}/{repo}/releases?per_page=30");
         let resp = self
             .http_get(&url, Some("application/vnd.github+json"), Some(api))?
@@ -417,11 +427,86 @@ impl Origin {
                 ))
             })?;
         let body = read_all(resp.into_reader(), SMALL_LIMIT)?;
-        let releases: Vec<GhRelease> = serde_json::from_slice(&body).map_err(|e| {
+        serde_json::from_slice(&body).map_err(|e| {
             unavailable(format!(
                 "la respuesta de la API de releases no es la esperada: {e}"
             ))
-        })?;
+        })
+    }
+
+    /// Abre la release oficial de Mole más reciente (o la de `tag`): estable, no borrador y con
+    /// tag `V<x>.<y>.<z>` (el repo tiene también tags `-linux` y `-windows`). Una sola petición.
+    pub fn open_upstream(env: &Env, src: &Source, tag: Option<&str>) -> Result<Origin, Error> {
+        let Kind::Github { owner, repo } = &src.kind else {
+            return Err(Error::Internal("origen oficial sin github".to_string()));
+        };
+        let api = env
+            .github_api
+            .as_deref()
+            .filter(|a| !a.is_empty())
+            .unwrap_or(DEFAULT_API)
+            .trim_end_matches('/')
+            .to_string();
+        check_url(&api)?;
+        let token = load_token(env)?.map(|(t, _)| t);
+        let mut o = Origin {
+            backend: Backend::Url(String::new()),
+            agent: agent(),
+            token,
+        };
+        let best = o
+            .list_releases(&api, owner, repo)?
+            .into_iter()
+            .filter(|r| !r.draft && !r.prerelease)
+            .filter_map(|r| {
+                let v = upstream_version(&r.tag_name)?;
+                Some((v, r))
+            })
+            .filter(|(_, r)| tag.is_none_or(|t| t == r.tag_name))
+            .max_by(|(a, _), (b, _)| semver_cmp(a, b));
+        let Some((_, r)) = best else {
+            return Err(Error::CorePackageNotFound(match tag {
+                Some(t) => format!("github:{owner}/{repo} no tiene la release {t}"),
+                None => format!("github:{owner}/{repo} no tiene ninguna release V<x>.<y>.<z>"),
+            }));
+        };
+        o.backend = Backend::Github {
+            api,
+            owner: owner.clone(),
+            repo: repo.clone(),
+            release: Release {
+                version: r.tag_name.clone(),
+                tag: r.tag_name,
+                assets: r.assets.into_iter().map(|a| (a.name, a.id)).collect(),
+            },
+        };
+        Ok(o)
+    }
+
+    /// Tag de la release elegida en `github:` (`V1.75.0` en la oficial).
+    pub fn release_tag(&self) -> Option<&str> {
+        match &self.backend {
+            Backend::Github { release, .. } => Some(&release.tag),
+            _ => None,
+        }
+    }
+
+    pub fn has_asset(&self, name: &str) -> bool {
+        match &self.backend {
+            Backend::Github { release, .. } => release.assets.contains_key(name),
+            _ => false,
+        }
+    }
+
+    fn select_release(
+        &self,
+        env: &Env,
+        api: &str,
+        owner: &str,
+        repo: &str,
+        version: Option<&str>,
+    ) -> Result<Release, Error> {
+        let releases = self.list_releases(api, owner, repo)?;
         let prefix = format!("core-{}-", env.platform.os);
         let best = releases
             .into_iter()
@@ -439,6 +524,7 @@ impl Origin {
         match best {
             Some((version, r)) => Ok(Release {
                 version,
+                tag: r.tag_name,
                 assets: r.assets.into_iter().map(|a| (a.name, a.id)).collect(),
             }),
             None => Err(Error::CorePackageNotFound(match version {
@@ -496,7 +582,7 @@ impl Origin {
                 Err(ureq::Error::Status(404, _)) => return Ok(None),
                 Err(ureq::Error::Status(code, resp)) => return Err(status_error(code, &resp)),
                 Err(ureq::Error::Transport(t)) => {
-                    return Err(unavailable(format!("no se pudo leer {url}: {t}")))
+                    return Err(unavailable(format!("no se pudo leer {url}: {t}")));
                 }
             }
         }
@@ -525,6 +611,13 @@ impl Origin {
                 repo,
                 release,
             } => {
+                if name == ZIPBALL {
+                    // El código fuente de la release; redirige a codeload sin token.
+                    let url = format!("{api}/repos/{owner}/{repo}/zipball/{}", release.tag);
+                    return Ok(self
+                        .http_get(&url, None, Some(api))?
+                        .map(|r| Box::new(r.into_reader()) as Box<dyn Read + Send>));
+                }
                 let Some(id) = release.assets.get(name) else {
                     return Ok(None);
                 };
@@ -596,4 +689,20 @@ fn read_all(r: impl Read, limit: u64) -> Result<Vec<u8>, Error> {
         )));
     }
     Ok(buf)
+}
+
+/// `V1.75.0` → `1.75.0`; cualquier otro tag (`V0.8.0-linux`, `V1.2.3-windows`, `nightly`) → `None`.
+pub fn upstream_version(tag: &str) -> Option<String> {
+    let v = tag.strip_prefix('V')?;
+    let parts: Vec<&str> = v.split('.').collect();
+    (parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.len() <= 6 && p.bytes().all(|b| b.is_ascii_digit())))
+    .then(|| v.to_string())
+}
+
+fn semver_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let n = |s: &str| -> Vec<u64> { s.split('.').map(|p| p.parse().unwrap_or(0)).collect() };
+    n(a).cmp(&n(b))
 }

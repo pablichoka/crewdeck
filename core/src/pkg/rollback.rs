@@ -26,7 +26,7 @@ pub fn rollback(env: &Env) -> Result<CoreRollback, Error> {
     m.check_compat(&env.platform, SCHEMA_VERSION, CREWDECK_VERSION)?;
     m.check_patches()?;
     verify::verify_tree(&prev.dir, m)?;
-    smoke::run(&prev.dir, m)?;
+    smoke::run(&prev.dir, m, false)?;
 
     set_symlink(&env.link("previous"), &cur_name)
         .map_err(|e| Error::Internal(format!("previous: {e}")))?;
