@@ -8,6 +8,12 @@ Por defecto **solo lee**: estado, uso de disco, vistas previas de limpieza y opt
 Las dos herramientas que cambian el sistema (`*_apply`) ni aparecen en la lista salvo que lo actives en `config.toml`
 (ver «Activar `allow_apply`»). `software --apply` no existe en macOS y desinstalar apps no está en la v1.
 
+**Decisión (U2): `software leftovers` y `software uninstall` NO se exponen por MCP.** Mover apps y sus datos a la Papelera lo
+decide una persona viendo la lista de restos con su confianza, no un agente con un `preview_id`; y el MCP ya tiene dos
+herramientas destructivas. Existen solo en el CLI (`contracts/v1.md` §5.5 y §5.6) para la pantalla Mayordomo de la app. Si algún
+día se exponen, deberán reutilizar el candado y la auditoría (`mcp-apply.lock`, `mcp-audit.log`) que `software uninstall --apply`
+ya usa.
+
 ## Protocolo
 
 - Especificación: MCP **2025-11-25** (la vigente en modelcontextprotocol.io al escribir esto).
