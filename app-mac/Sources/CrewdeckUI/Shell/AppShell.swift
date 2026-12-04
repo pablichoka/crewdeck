@@ -82,6 +82,8 @@ public struct Sidebar: View {
     @Binding var selection: Route
 
     public static let width: CGFloat = 220
+    /// Alto de cada fila: el monigote en miniatura (32 pt) con 6 pt de aire arriba y abajo.
+    public static let rowHeight: CGFloat = 44
 
     /// `true` en la ventana real: sin fondo propio, para que se vea el material translúcido nativo de la
     /// columna lateral de `NavigationSplitView` (liquid glass) y con el hueco de la barra de título a cargo
@@ -92,8 +94,6 @@ public struct Sidebar: View {
         _selection = selection
         self.glass = glass
     }
-    /// Alto de cada fila: el monigote en miniatura (32 pt) con 6 pt de aire arriba y abajo.
-    public static let rowHeight: CGFloat = 44
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -152,8 +152,15 @@ struct SidebarRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
         .keyboardShortcut(route.shortcut, modifiers: .command)
         .accessibilityLabel(route.title)
+        .help("\(route.title) · \(route.shortcutLabel)")
+    }
+
+    private var rowBackground: Color {
+        if selected { return Theme.surface2.opacity(glass ? 0.6 : 1) }
+        return hovered ? Theme.surface2.opacity(glass ? 0.35 : 0.6) : .clear
     }
 }
 
@@ -162,15 +169,8 @@ public struct AppShell: View {
     @State private var route: Route
     @State private var models: ScreenModels
 
-        .onHover { hovered = $0 }
     public init(runner: any CrewdeckRunning) {
         _route = State(initialValue: .home)
-        .help("\(route.title) · \(route.shortcutLabel)")
-    }
-
-    private var rowBackground: Color {
-        if selected { return Theme.surface2.opacity(glass ? 0.6 : 1) }
-        return hovered ? Theme.surface2.opacity(glass ? 0.35 : 0.6) : .clear
         _models = State(initialValue: ScreenModels(runner: runner))
     }
 
