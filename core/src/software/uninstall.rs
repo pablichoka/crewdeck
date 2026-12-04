@@ -10,6 +10,7 @@ use crate::error::Error;
 use crate::mcp::apply::{audit, ApplyLock};
 use serde_json::json;
 use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
 
 /// Texto literal que `--confirm` debe llevar con `--apply`.
 pub const CONFIRM_TEXT: &str = "DESINSTALAR";
@@ -37,9 +38,41 @@ fn item(path: &str, role: Role, l: Option<&Leftover>, size: Option<u64>) -> Unin
     }
 }
 
+/// Comprobaciones del entorno que `uninstall` repite justo antes de mover cada ítem. En producción
+/// son `ps`, `launchctl` y la señal de parada; las pruebas las sustituyen por falsas.
+pub(super) struct Probes<'a> {
+    /// `Some(código)` detiene la operación (SIGTERM = 143, SIGINT = 130).
+    pub cancel: &'a dyn Fn() -> Option<i32>,
+    /// ¿Hay algo ejecutándose desde ese `.app`?
+    pub running: &'a dyn Fn(&Path) -> Result<bool, Error>,
+    /// ¿Tiene launchd cargado el agente con esa etiqueta (dominio `gui/<uid>`, sin sudo)?
+    pub agent_loaded: &'a dyn Fn(&str) -> Result<bool, Error>,
+}
+
+/// `launchctl print gui/<uid>/<etiqueta>`: salida 0 = cargado; otra salida = no cargado. Sin
+/// `launchctl` (no es macOS) no puede haber nada cargado; cualquier otro fallo al lanzarlo es
+/// error: ante la duda no se mueve.
+fn launchctl_loaded(label: &str) -> Result<bool, Error> {
+    // SAFETY: getuid no tiene precondiciones ni puede fallar.
+    let uid = unsafe { libc::getuid() };
+    match Command::new("launchctl")
+        .args(["print", &format!("gui/{uid}/{label}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+    {
+        Ok(st) => Ok(st.success()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(Error::Internal(format!("launchctl: {e}"))),
+    }
+}
+
 /// Con `apply` falso solo planifica. Con `apply` verdadero exige `confirm == CONFIRM_TEXT`.
-/// `cancel` se consulta antes de cada movimiento: `Some(código)` detiene la operación
-/// (`Error::Cancelled`); lo ya movido queda en la Papelera.
+/// `cancel` se consulta antes de cada movimiento: `Some(código)` detiene la operación y se
+/// devuelve el informe PARCIAL (`cancelled: true`, lo movido con su ruta en la Papelera, el resto
+/// `pending`); lo ya movido queda en la Papelera. Antes de cada ítem se repite la comprobación de
+/// «la app está en ejecución» y, para los `LaunchAgents`, la de «cargado en launchd».
 pub fn uninstall(
     loc: &Locations,
     app_arg: &str,
@@ -47,6 +80,28 @@ pub fn uninstall(
     apply: bool,
     confirm: Option<&str>,
     cancel: &dyn Fn() -> Option<i32>,
+) -> Result<UninstallReport, Error> {
+    uninstall_with(
+        loc,
+        app_arg,
+        items,
+        apply,
+        confirm,
+        &Probes {
+            cancel,
+            running: &is_running,
+            agent_loaded: &launchctl_loaded,
+        },
+    )
+}
+
+pub(super) fn uninstall_with(
+    loc: &Locations,
+    app_arg: &str,
+    items: &[PathBuf],
+    apply: bool,
+    confirm: Option<&str>,
+    probes: &Probes,
 ) -> Result<UninstallReport, Error> {
     if apply && confirm != Some(CONFIRM_TEXT) {
         return Err(Error::Usage(format!(
@@ -99,31 +154,89 @@ pub fn uninstall(
         items,
         freed_bytes,
         homebrew_cask: report.homebrew_cask.clone(),
+        cancelled: false,
+        cancel_code: None,
     };
     if !apply {
         return Ok(mk(Mode::Preview, out, 0));
     }
 
-    // Segunda comprobación, ya decidido el apply: la app pudo abrirse mientras tanto.
-    if is_running(Path::new(&report.app.path))? {
-        return Err(Error::AppRunning(format!(
-            "{} está en ejecución: ciérrala (Crewdeck nunca la cierra por ti) y repite",
-            report.app.name
-        )));
-    }
     let mut freed = 0u64;
     let mut app_failed = false;
+    let mut cancel_code = None;
+    // Parada a mitad (cancelación o la app se abrió): el resto queda `pending`/`skipped` con su
+    // motivo, y el informe de lo ya movido se devuelve igualmente.
+    let mut stop: Option<String> = None;
     for it in &mut out {
         if it.status == ItemStatus::Skipped {
             continue;
         }
-        if let Some(code) = cancel() {
-            return Err(Error::Cancelled(code));
+        if let Some(why) = &stop {
+            if cancel_code.is_none() {
+                it.status = ItemStatus::Skipped;
+            }
+            it.detail = Some(why.clone());
+            continue;
+        }
+        if let Some(code) = (probes.cancel)() {
+            cancel_code = Some(code);
+            stop = Some("cancelado antes de moverlo".to_string());
+            it.detail = stop.clone();
+            continue;
         }
         if it.role == Role::Leftover && app_failed {
             it.status = ItemStatus::Skipped;
             it.detail = Some("no se movió la app: se deja el resto como está".to_string());
             continue;
+        }
+        // Justo antes de mover: la app pudo abrirse desde la comprobación anterior.
+        match (probes.running)(Path::new(&report.app.path)) {
+            Ok(false) => {}
+            Ok(true) if it.role == Role::App => {
+                return Err(Error::AppRunning(format!(
+                    "{} está en ejecución: ciérrala (Crewdeck nunca la cierra por ti) y repite",
+                    report.app.name
+                )));
+            }
+            Err(e) if it.role == Role::App => return Err(e),
+            other => {
+                let why = match other {
+                    Err(e) => {
+                        format!("no se pudo comprobar si la app está abierta ({e}): no se mueve")
+                    }
+                    _ => "la app se abrió mientras tanto: no se mueve".to_string(),
+                };
+                it.status = ItemStatus::Skipped;
+                it.detail = Some(why.clone());
+                stop = Some(why);
+                continue;
+            }
+        }
+        if it.category.as_deref() == Some("launch_agents") {
+            let file = Path::new(&it.path)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let label = file.strip_suffix(".plist").unwrap_or(&file).to_string();
+            // La etiqueta es el nombre del fichero (convención de launchd); un plist con otra
+            // `Label` interna no se detecta.
+            match (probes.agent_loaded)(&label) {
+                Ok(false) => {}
+                Ok(true) => {
+                    it.status = ItemStatus::Skipped;
+                    it.detail = Some(format!(
+                        "el agente {label} está cargado en launchd: descárgalo (`launchctl bootout gui/<uid>/{label}`) y repite; no se mueve para no dejarlo huérfano"
+                    ));
+                    continue;
+                }
+                Err(e) => {
+                    it.status = ItemStatus::Skipped;
+                    it.detail = Some(format!(
+                        "no se pudo comprobar si {label} está cargado ({e}): no se mueve"
+                    ));
+                    continue;
+                }
+            }
         }
         match move_to_trash(Path::new(&it.path), &loc.trash) {
             Ok(dest) => {
@@ -149,7 +262,10 @@ pub fn uninstall(
             }
         }
     }
-    Ok(mk(Mode::Applied, out, freed))
+    let mut report = mk(Mode::Applied, out, freed);
+    report.cancelled = cancel_code.is_some();
+    report.cancel_code = cancel_code;
+    Ok(report)
 }
 
 /// Como [`uninstall`] pero, con `apply`, bajo el candado de una sola operación destructiva (el de
@@ -170,6 +286,13 @@ pub fn uninstall_guarded(
     let _ = audit("started", tool, None, json!({ "items": items.len() }));
     let r = uninstall(loc, app_arg, items, true, confirm, cancel);
     let (event, detail) = match &r {
+        Ok(rep) if rep.cancelled => (
+            "cancelled",
+            json!({
+                "exit": rep.cancel_code,
+                "done": rep.items.iter().filter(|i| i.status == ItemStatus::Done).count(),
+            }),
+        ),
         Ok(rep) => {
             let n = |s| rep.items.iter().filter(|i| i.status == s).count();
             (
@@ -182,7 +305,6 @@ pub fn uninstall_guarded(
                 }),
             )
         }
-        Err(Error::Cancelled(c)) => ("cancelled", json!({ "exit": c })),
         Err(e) => ("failed", json!({ "error": e.kind() })),
     };
     let _ = audit(event, tool, None, detail);

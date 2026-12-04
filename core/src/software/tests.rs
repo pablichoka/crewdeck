@@ -644,19 +644,24 @@ fn rerun_is_idempotent_and_vanished_items_are_skipped() {
     assert_eq!(before.len(), after.len());
 }
 
+/// Cancela cuando `cancel` se consulta por `n`-ésima vez (la 1.ª es antes del `.app`).
+fn cancel_at(n: usize) -> impl Fn() -> Option<i32> {
+    let calls = std::cell::Cell::new(0);
+    move || {
+        calls.set(calls.get() + 1);
+        (calls.get() >= n).then_some(143)
+    }
+}
+
 #[test]
-fn cancellation_stops_between_items_keeping_what_was_moved() {
+fn cancellation_returns_the_partial_report_with_what_was_moved() {
     let fx = Fx::new("cancel");
     let app = fx.app("Foo Bar", ID, "Foo Bar");
     fx.populate();
     let a = fx.lib("Caches/com.acme.foobar");
     let b = fx.lib("WebKit/com.acme.foobar");
-    let calls = std::cell::Cell::new(0);
-    let cancel = || {
-        calls.set(calls.get() + 1);
-        (calls.get() > 2).then_some(143)
-    };
-    let e = uninstall(
+    let cancel = cancel_at(3);
+    let r = uninstall(
         &fx.loc,
         app.to_str().unwrap(),
         &[a.clone(), b.clone()],
@@ -664,10 +669,230 @@ fn cancellation_stops_between_items_keeping_what_was_moved() {
         Some(CONFIRM_TEXT),
         &cancel,
     )
-    .unwrap_err();
-    assert_eq!(e, Error::Cancelled(143));
-    assert_eq!(e.exit_code(), 143);
+    .unwrap();
+    assert!(r.cancelled);
+    assert_eq!(r.exit_code(), 143);
     assert!(!app.exists() && !a.exists() && b.exists());
+    let st = |i: usize| r.items[i].status;
+    assert_eq!(
+        (st(0), st(1), st(2)),
+        (ItemStatus::Done, ItemStatus::Done, ItemStatus::Pending)
+    );
+    // Lo movido trae su ruta en la Papelera; lo pendiente, el motivo y nada más.
+    for i in [0, 1] {
+        let t = r.items[i].trash_path.clone().unwrap();
+        assert!(Path::new(&t).exists(), "{t}");
+    }
+    assert!(r.items[2].trash_path.is_none());
+    assert!(r.items[2].detail.as_deref().unwrap().contains("cancelado"));
+    assert_eq!(
+        r.freed_bytes,
+        1000 + fs::metadata(fx.loc.trash.join("Foo Bar.app/Contents/Info.plist"))
+            .unwrap()
+            .len()
+            + 10
+    );
+    let v = serde_json::to_value(&r).unwrap();
+    assert_eq!(v["cancelled"], true);
+    assert!(v.get("cancel_code").is_none());
+}
+
+#[test]
+fn cancellation_before_anything_moves_reports_everything_pending() {
+    let fx = Fx::new("cancel0");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.populate();
+    let a = fx.lib("Caches/com.acme.foobar");
+    let cancel = cancel_at(1);
+    let r = uninstall(
+        &fx.loc,
+        app.to_str().unwrap(),
+        std::slice::from_ref(&a),
+        true,
+        Some(CONFIRM_TEXT),
+        &cancel,
+    )
+    .unwrap();
+    assert!(r.cancelled && app.exists() && a.exists());
+    assert!(r.items.iter().all(|i| i.status == ItemStatus::Pending));
+    assert_eq!((r.freed_bytes, r.exit_code()), (0, 143));
+}
+
+#[test]
+fn a_finished_uninstall_is_not_marked_cancelled() {
+    let fx = Fx::new("nocancel");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    let r = fx.uninstall(&app, &[], true).unwrap();
+    assert!(!r.cancelled);
+    assert_eq!(serde_json::to_value(&r).unwrap()["cancelled"], false);
+}
+
+fn probes<'a>(
+    running: &'a dyn Fn(&Path) -> Result<bool, Error>,
+    loaded: &'a dyn Fn(&str) -> Result<bool, Error>,
+) -> uninstall::Probes<'a> {
+    uninstall::Probes {
+        cancel: NO_CANCEL,
+        running,
+        agent_loaded: loaded,
+    }
+}
+
+fn run_with(
+    fx: &Fx,
+    app: &Path,
+    items: &[PathBuf],
+    p: &uninstall::Probes,
+) -> Result<UninstallReport, Error> {
+    uninstall::uninstall_with(
+        &fx.loc,
+        app.to_str().unwrap(),
+        items,
+        true,
+        Some(CONFIRM_TEXT),
+        p,
+    )
+}
+
+#[test]
+fn the_app_is_checked_again_right_before_each_item() {
+    let fx = Fx::new("toctou");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.populate();
+    let a = fx.lib("Caches/com.acme.foobar");
+    let b = fx.lib("WebKit/com.acme.foobar");
+    let c = fx.lib("Logs/com.acme.foobar");
+    // Una comprobación por ítem: la app, a y b (3 veces sin abrir); al llegar a c «se abre».
+    let calls = std::cell::Cell::new(0);
+    let running = |_: &Path| {
+        calls.set(calls.get() + 1);
+        Ok(calls.get() >= 4)
+    };
+    let loaded = |_: &str| Ok(false);
+    let r = run_with(
+        &fx,
+        &app,
+        &[a.clone(), b.clone(), c.clone()],
+        &probes(&running, &loaded),
+    )
+    .unwrap();
+    assert_eq!(calls.get(), 4);
+    assert!(!app.exists() && !a.exists() && !b.exists() && c.exists());
+    assert_eq!(r.items[3].status, ItemStatus::Skipped);
+    assert!(r.items[3].detail.as_deref().unwrap().contains("se abrió"));
+    assert!(!r.cancelled);
+}
+
+#[test]
+fn an_app_opened_after_the_plan_stops_before_moving_anything() {
+    let fx = Fx::new("toctou-app");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.populate();
+    let a = fx.lib("Caches/com.acme.foobar");
+    let running = |_: &Path| Ok(true);
+    let loaded = |_: &str| Ok(false);
+    let e = run_with(
+        &fx,
+        &app,
+        std::slice::from_ref(&a),
+        &probes(&running, &loaded),
+    )
+    .unwrap_err();
+    assert!(matches!(e, Error::AppRunning(_)));
+    assert!(app.exists() && a.exists());
+}
+
+#[test]
+fn a_failing_ps_midway_skips_the_rest_instead_of_moving_blind() {
+    let fx = Fx::new("ps-fails");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.populate();
+    let a = fx.lib("Caches/com.acme.foobar");
+    let calls = std::cell::Cell::new(0);
+    let running = |_: &Path| {
+        calls.set(calls.get() + 1);
+        if calls.get() >= 2 {
+            Err(Error::Internal("ps falló".to_string()))
+        } else {
+            Ok(false)
+        }
+    };
+    let loaded = |_: &str| Ok(false);
+    let r = run_with(
+        &fx,
+        &app,
+        std::slice::from_ref(&a),
+        &probes(&running, &loaded),
+    )
+    .unwrap();
+    assert!(!app.exists() && a.exists());
+    assert_eq!(r.items[1].status, ItemStatus::Skipped);
+    assert!(r.items[1]
+        .detail
+        .as_deref()
+        .unwrap()
+        .contains("no se pudo comprobar"));
+}
+
+#[test]
+fn a_loaded_launch_agent_is_not_moved_but_the_rest_is() {
+    let fx = Fx::new("loaded");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.populate();
+    fx.file(&fx.lib("LaunchAgents/com.acme.foobar.plist"), 5);
+    let agent = fx.lib("LaunchAgents/com.acme.foobar.helper.plist");
+    let idle = fx.lib("LaunchAgents/com.acme.foobar.plist");
+    let cache = fx.lib("Caches/com.acme.foobar");
+    let asked = std::cell::RefCell::new(Vec::new());
+    let running = |_: &Path| Ok(false);
+    let loaded = |label: &str| {
+        asked.borrow_mut().push(label.to_string());
+        Ok(label == "com.acme.foobar.helper")
+    };
+    let r = run_with(
+        &fx,
+        &app,
+        &[agent.clone(), idle.clone(), cache.clone()],
+        &probes(&running, &loaded),
+    )
+    .unwrap();
+    assert!(agent.exists() && !idle.exists() && !cache.exists());
+    let item = |p: &Path| r.items.iter().find(|i| Path::new(&i.path) == p).unwrap();
+    assert_eq!(item(&agent).status, ItemStatus::Skipped);
+    assert!(item(&agent)
+        .detail
+        .as_deref()
+        .unwrap()
+        .contains("cargado en launchd"));
+    assert_eq!(item(&idle).status, ItemStatus::Done);
+    // Solo se pregunta por los LaunchAgents, con la etiqueta del fichero.
+    let mut asked = asked.into_inner();
+    asked.sort();
+    assert_eq!(asked, ["com.acme.foobar", "com.acme.foobar.helper"]);
+}
+
+#[test]
+fn a_launchctl_that_cannot_answer_keeps_the_agent_in_place() {
+    let fx = Fx::new("launchctl-err");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.populate();
+    let agent = fx.lib("LaunchAgents/com.acme.foobar.helper.plist");
+    let running = |_: &Path| Ok(false);
+    let loaded = |_: &str| Err(Error::Internal("launchctl: roto".to_string()));
+    let r = run_with(
+        &fx,
+        &app,
+        std::slice::from_ref(&agent),
+        &probes(&running, &loaded),
+    )
+    .unwrap();
+    assert!(agent.exists());
+    assert_eq!(r.items[1].status, ItemStatus::Skipped);
+    assert!(r.items[1]
+        .detail
+        .as_deref()
+        .unwrap()
+        .contains("no se pudo comprobar"));
 }
 
 #[test]

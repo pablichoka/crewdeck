@@ -170,12 +170,20 @@ pub struct UninstallReport {
     pub items: Vec<UninstallItem>,
     pub freed_bytes: u64,
     pub homebrew_cask: Option<Cask>,
+    /// `true` si SIGTERM/SIGINT paró la operación a mitad: `items` es el informe parcial (lo
+    /// movido, con `trash_path`; lo demás sigue `pending`).
+    #[serde(default)]
+    pub cancelled: bool,
+    /// Código de salida de la parada (143 o 130); no va en el JSON.
+    #[serde(skip)]
+    pub cancel_code: Option<i32>,
 }
 
 impl UninstallReport {
-    /// 1 si algún ítem falló (resultado parcial); 0 si no.
+    /// 143 o 130 si se canceló; si no, 1 si algún ítem falló (resultado parcial) y 0 si no.
     pub fn exit_code(&self) -> i32 {
-        i32::from(self.items.iter().any(|i| i.status == ItemStatus::Failed))
+        self.cancel_code
+            .unwrap_or_else(|| i32::from(self.items.iter().any(|i| i.status == ItemStatus::Failed)))
     }
 }
 

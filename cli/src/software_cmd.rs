@@ -126,6 +126,9 @@ fn render_uninstall(r: &UninstallReport) -> String {
             .unwrap_or_default();
         l.push(format!("{st:<10} {}{extra}", i.path));
     }
+    if r.cancelled {
+        l.push("CANCELADO: lo movido está en la Papelera; el resto sigue pendiente".to_string());
+    }
     if r.mode == Mode::Applied {
         l.push(format!("Liberado: {}", human_bytes(r.freed_bytes)));
     }
