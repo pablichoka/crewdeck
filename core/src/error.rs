@@ -36,6 +36,15 @@ pub enum Error {
     CoreBusy,
     #[error("{0}")]
     CoreCredentialsInvalid(String),
+    #[error("{0}")]
+    AppNotFound(String),
+    #[error("{0}")]
+    AppProtected(String),
+    #[error("{0}")]
+    AppRunning(String),
+    /// Parada por SIGTERM/SIGINT; el valor es el código de salida (143 o 130).
+    #[error("operación cancelada")]
+    Cancelled(i32),
 }
 
 impl Error {
@@ -58,6 +67,10 @@ impl Error {
             Error::CoreNoPrevious => "core_no_previous",
             Error::CoreBusy => "core_busy",
             Error::CoreCredentialsInvalid(_) => "core_credentials_invalid",
+            Error::AppNotFound(_) => "app_not_found",
+            Error::AppProtected(_) => "app_protected",
+            Error::AppRunning(_) => "app_running",
+            Error::Cancelled(_) => "cancelled",
         }
     }
 
@@ -77,6 +90,8 @@ impl Error {
             | Error::CoreNoPrevious
             | Error::CoreBusy
             | Error::CoreCredentialsInvalid(_) => 7,
+            Error::AppNotFound(_) | Error::AppProtected(_) | Error::AppRunning(_) => 10,
+            Error::Cancelled(code) => *code,
         }
     }
 

@@ -6,3 +6,4 @@ pub mod error;
 pub mod filetype;
 pub mod mcp;
 pub mod pkg;
+pub mod software;

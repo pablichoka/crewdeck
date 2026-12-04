@@ -13,6 +13,8 @@ use std::ffi::OsString;
 use std::io::Write;
 use std::path::PathBuf;
 
+mod software_cmd;
+
 #[derive(Parser, Debug)]
 #[command(
     name = "crewdeck",
@@ -45,11 +47,15 @@ enum Command {
         apply: bool,
     },
     /// Apps instaladas: vista previa; con --apply desinstala los ids indicados (app:<nombre>).
+    /// Subcomandos `leftovers` y `uninstall`: desinstalar con restos a la Papelera (v1.md §5.5).
+    #[command(args_conflicts_with_subcommands = true)]
     Software {
         #[arg(long)]
         apply: bool,
         #[arg(requires = "apply")]
         ids: Vec<String>,
+        #[command(subcommand)]
+        action: Option<software_cmd::SoftwareCommand>,
     },
     /// Optimización: vista previa; con --apply la ejecuta.
     Optimize {
@@ -252,7 +258,15 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             let code = r.exit_code();
             emit_backend(out, "clean", r, code)
         }
-        Command::Software { apply, ids } => {
+        Command::Software {
+            action: Some(action),
+            ..
+        } => software_cmd::run(action, json, out),
+        Command::Software {
+            action: None,
+            apply,
+            ids,
+        } => {
             if *apply && ids.is_empty() {
                 return Err(Error::Usage(
                     "software --apply necesita al menos un id (app:<nombre>)".to_string(),
