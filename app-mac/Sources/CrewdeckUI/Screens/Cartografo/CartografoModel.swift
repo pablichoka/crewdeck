@@ -32,6 +32,33 @@ public final class CartografoModel {
     public struct Analysis: Sendable {
         public let data: Analyze
         public let at: Date
+        /// Acceso Completo al Disco que había al analizar (`nil`: no se sabe, p. ej. caché de una versión vieja).
+        public let accessAtScan: DiskAccess?
+
+        public init(data: Analyze, at: Date, accessAtScan: DiskAccess? = nil) {
+            self.data = data
+            self.at = at
+            self.accessAtScan = accessAtScan
+        }
+    }
+
+    /// Parámetros guardados junto al análisis en la caché: incluyen la sonda de entonces.
+    static func cacheParams(_ access: DiskAccess?) -> String {
+        switch access {
+        case .granted?: return "analyze|fda=granted"
+        case .denied?: return "analyze|fda=denied"
+        case .unknown?: return "analyze|fda=unknown"
+        case nil: return "analyze"
+        }
+    }
+
+    static func access(fromParams params: String) -> DiskAccess? {
+        switch params {
+        case "analyze|fda=granted": return .granted
+        case "analyze|fda=denied": return .denied
+        case "analyze|fda=unknown": return .unknown
+        default: return nil
+        }
     }
 
     public let runner: any CrewdeckRunning
@@ -89,6 +116,8 @@ public final class CartografoModel {
             case retryable
             /// Mole dijo «parcial» pero no se encontró ninguna carpeta ilegible (algo cambió durante el análisis).
             case unexplained
+            /// Se analizó sin Acceso Completo al Disco y ahora la sonda dice que sí: el resultado es de antes del permiso.
+            case outdated
         }
         public let kind: Kind
         /// Las carpetas que faltan por motivo recuperable o de sistema (sin las que no existen).
@@ -98,7 +127,7 @@ public final class CartografoModel {
 
         public var severity: Presentacion.Severity {
             switch kind {
-            case .needsAccess, .retryable: return .warning
+            case .needsAccess, .retryable, .outdated: return .warning
             case .systemProtected, .unexplained: return .info
             }
         }
@@ -113,6 +142,8 @@ public final class CartografoModel {
                 return "\(count.prefix(1).uppercased() + count.dropFirst()) siguen protegidas por macOS aunque Crewdeck tiene Acceso Completo al Disco: son carpetas del sistema y no se pueden leer."
             case .retryable:
                 return "El análisis quedó incompleto: \(count) dieron un error al leerlas. Reintentar solo esas suele bastar."
+            case .outdated:
+                return "Este análisis es anterior al Acceso Completo al Disco: \(count) no se pudieron leer entonces y ahora sí se pueden. Reintenta solo esas o vuelve a analizar."
             case .unexplained:
                 return "Mole marcó el análisis como incompleto, pero no hay ninguna carpeta ilegible: probablemente algo cambió mientras se analizaba. Vuelve a analizar si te importa el tamaño exacto."
             }
@@ -124,15 +155,19 @@ public final class CartografoModel {
 
     /// `nil` si el análisis es completo o solo faltan carpetas que no existen o son de otro usuario.
     public var partial: Partial? {
-        guard let data = current?.data, data.scanStatus == .partial else { return nil }
+        guard let analysis = current, analysis.data.scanStatus == .partial else { return nil }
+        let data = analysis.data
         let fda = onboarding?.access
         let relevant = data.unread.filter { $0.reason == .permission || $0.reason == .error }
         let ignored = data.unread.count - relevant.count
         if data.unread.isEmpty { return Partial(kind: .unexplained, folders: [], ignored: 0) }
         if relevant.isEmpty { return nil }
         let blocked = relevant.contains { $0.reason == .permission }
+        // Con el permiso concedido ahora, un resultado de antes de concederlo (o de origen desconocido) no
+        // prueba que las carpetas sigan protegidas: se marca obsoleto.
+        let outdated = blocked && fda == .granted && analysis.accessAtScan != .granted
         let kind: Partial.Kind =
-            blocked ? (fda == .granted ? .systemProtected : .needsAccess) : .retryable
+            !blocked ? .retryable : outdated ? .outdated : (fda == .granted ? .systemProtected : .needsAccess)
         return Partial(kind: kind, folders: relevant, ignored: ignored)
     }
 
@@ -190,7 +225,8 @@ public final class CartografoModel {
     public func open(_ path: String, force: Bool = false) async {
         guard !isLoading else { return }
         if !force, analyses[path] == nil, let cached = cache?.load(Analyze.self, screen: .cartografo, path: path) {
-            analyses[path] = Analysis(data: cached.value, at: cached.savedAt)
+            analyses[path] = Analysis(
+                data: cached.value, at: cached.savedAt, accessAtScan: Self.access(fromParams: cached.params))
         }
         if !force, analyses[path] != nil {
             show(path)
@@ -202,7 +238,7 @@ public final class CartografoModel {
         defer { if case .loading = phase { phase = currentPath == nil ? .idle : .loaded } }
         do {
             let outcome = try await runner.run(command, as: Analyze.self)
-            analyses[path] = Analysis(data: outcome.data, at: Date())
+            analyses[path] = Analysis(data: outcome.data, at: Date(), accessAtScan: onboarding?.access)
             persist(path)
             show(path)
         } catch let bridge as BridgeError {
@@ -218,13 +254,15 @@ public final class CartografoModel {
             let last = cache.load(String.self, screen: .cartografo),
             let cached = cache.load(Analyze.self, screen: .cartografo, path: last.value)
         else { return }
-        analyses[last.value] = Analysis(data: cached.value, at: cached.savedAt)
+        analyses[last.value] = Analysis(
+            data: cached.value, at: cached.savedAt, accessAtScan: Self.access(fromParams: cached.params))
         show(last.value)
     }
 
     private func persist(_ path: String) {
         guard let cache, let analysis = analyses[path] else { return }
-        cache.store(analysis.data, screen: .cartografo, path: path, params: "analyze", savedAt: analysis.at)
+        cache.store(
+            analysis.data, screen: .cartografo, path: path, params: Self.cacheParams(analysis.accessAtScan), savedAt: analysis.at)
         cache.store(path, screen: .cartografo)
     }
 
@@ -253,7 +291,9 @@ public final class CartografoModel {
         }
         // El usuario pudo moverse de carpeta mientras tanto: se fusiona en la que se analizó.
         guard let base = analyses[path] else { return }
-        analyses[path] = Analysis(data: base.data.merging(retried: results), at: base.at)
+        // Lo releído lo fue con el permiso de ahora; si no hay sonda, se conserva lo anterior.
+        analyses[path] = Analysis(
+            data: base.data.merging(retried: results), at: base.at, accessAtScan: onboarding?.access ?? base.accessAtScan)
         persist(path)
     }
 

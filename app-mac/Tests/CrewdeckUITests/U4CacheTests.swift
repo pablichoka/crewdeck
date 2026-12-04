@@ -48,6 +48,26 @@ private func scratchCache(core: String = "core-1") -> (ResultCache, URL) {
     return (ResultCache(directory: dir, coreVersion: core), dir)
 }
 
+/// Sonda cuyo resultado cambia durante la prueba (el usuario concede el permiso a mitad de sesión).
+final class U4SwitchDetector: DiskAccessDetecting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: DiskAccess
+    init(_ state: DiskAccess) { current = state }
+    var value: DiskAccess {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
+    func detect() -> DiskAccess { value }
+}
+
+@MainActor private func access(using detector: any DiskAccessDetecting) -> OnboardingModel {
+    let name = "crewdeck.tests.\(UUID().uuidString)"
+    let onboarding = OnboardingModel(
+        runner: U4Runner(), detector: detector, defaults: UserDefaults(suiteName: name)!, openURL: { _ in })
+    onboarding.checkAccess()
+    return onboarding
+}
+
 @MainActor private func access(_ state: DiskAccess) -> OnboardingModel {
     let name = "crewdeck.tests.\(UUID().uuidString)"
     let onboarding = OnboardingModel(
@@ -236,6 +256,84 @@ private func scratchCache(core: String = "core-1") -> (ResultCache, URL) {
         // Lo fusionado también se guardó.
         #expect(cache.load(Analyze.self, screen: .cartografo, path: home)?.value.totalBytes == 1350)
         #expect(model.retryProgress == nil)
+    }
+
+    /// Concedido el permiso, un parcial hecho antes de concederlo (en memoria o leído de disco) no sigue
+    /// presentándose como «protegido por el sistema»: se marca obsoleto, con aviso y reintento.
+    @Test func aPartialResultFromBeforeTheGrantIsOutdatedAndRetryClearsIt() async {
+        let (cache, dir) = scratchCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let mail = "\(home)/Library/Mail"
+        let messages = "\(home)/Library/Messages"
+        let runner = U4Runner(analyses: [
+            home: partialHome(), mail: result(mail, total: 300), messages: result(messages, total: 50),
+        ])
+        let probe = U4SwitchDetector(.denied)
+        let onboarding = access(using: probe)
+        let model = CartografoModel(runner: runner)
+        model.cache = cache
+        model.onboarding = onboarding
+        model.homeDirectory = home
+        await model.analyzeHome()
+        #expect(model.partial?.kind == .needsAccess)
+
+        // El usuario concede el permiso: la sonda pasa de denegado a concedido.
+        probe.value = .granted
+        onboarding.checkAccess()
+        let outdated = model.partial
+        #expect(outdated?.kind == .outdated && outdated?.severity == .warning)
+        #expect(outdated?.message.contains("anterior") == true && outdated?.canRetry == true)
+        #expect(outdated?.folders.map(\.path) == [mail, messages])
+        #expect(model.scanNotice?.severity == .warning)
+
+        // Tras reiniciar la app el parcial se lee de disco y sigue obsoleto (se guardó con el permiso de entonces).
+        let relaunched = CartografoModel(runner: U4Runner())
+        relaunched.cache = cache
+        relaunched.onboarding = onboarding
+        relaunched.restoreLast()
+        #expect(relaunched.partial?.kind == .outdated)
+
+        // «Reintentar solo lo que falló» lo arregla y lo guardado ya no es obsoleto.
+        await model.retryUnread()
+        #expect(model.partial == nil && model.displayStatus == .complete)
+        let again = CartografoModel(runner: U4Runner())
+        again.cache = cache
+        again.onboarding = onboarding
+        again.restoreLast()
+        #expect(again.partial?.kind != .outdated)
+    }
+
+    @Test func aCachedPartialWithoutAnAccessRecordCountsAsOutdatedOnceGranted() async {
+        let (cache, dir) = scratchCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        cache.store(partialHome(), screen: .cartografo, path: home, params: "analyze")
+        cache.store(home, screen: .cartografo)
+        let model = CartografoModel(runner: U4Runner())
+        model.cache = cache
+        model.onboarding = access(.granted)
+        model.restoreLast()
+        #expect(model.partial?.kind == .outdated)
+        // Sin permiso concedido, el motivo sigue siendo el de siempre.
+        let denied = CartografoModel(runner: U4Runner())
+        denied.cache = cache
+        denied.onboarding = access(.denied)
+        denied.restoreLast()
+        #expect(denied.partial?.kind == .needsAccess)
+    }
+
+    @Test func aResultScannedWithTheGrantStaysSystemProtected() async {
+        let (cache, dir) = scratchCache()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let first = CartografoModel(runner: U4Runner(analyses: [home: partialHome()]))
+        first.cache = cache
+        first.onboarding = access(.granted)
+        first.homeDirectory = home
+        await first.analyzeHome()
+        let second = CartografoModel(runner: U4Runner())
+        second.cache = cache
+        second.onboarding = access(.granted)
+        second.restoreLast()
+        #expect(second.partial?.kind == .systemProtected)
     }
 
     @Test func aFolderThatFailsAgainStaysListed() async {
