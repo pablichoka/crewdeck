@@ -7,12 +7,16 @@
 #   scripts/update-mole.sh check
 #   scripts/update-mole.sh <linux|macos> [<ref>] [--quick] [--patches <dir>] [--build-rev <N>]
 #   scripts/update-mole.sh accept <linux|macos> <ref> [--allow-untagged] [--yes]
+#   scripts/update-mole.sh patches [<tag>]
 #
 # <ref>: tag, rama (`linux` o `main`) o commit; sin ref, el ultimo tag del SO.
 # --quick: solo Debian arm64 (sin Arch x86_64 emulado).
 # --patches <dir>: otra serie de parches (para reintentar tras resolver un conflicto).
 # --build-rev <N>: numero de `-cd<N>` del paquete (por defecto 1; 2 si el commit es el mismo del lock).
 # --yes: solo para pruebas en una copia del repo.
+# patches: prueba la serie de patches/macos/ (la que `crewdeck core update` aplica en el cliente) contra
+#   la release oficial <tag> (por defecto la ultima) en target/update-mole/patches-<tag>/; sale con 20
+#   si un parche no aplica y explica como regenerarlo.
 #
 # Escribe solo en target/update-mole/** y en carpetas NUEVAS de contracts/samples/candidates/**
 # (y, con `accept`, en vendor/mole.lock y vendor/patches/<so>/). No hace commit.
@@ -182,6 +186,7 @@ cmd_check() {
     check_os linux
     if [ "$NEWER" = 1 ]; then
         echo "hay tags nuevos: scripts/update-mole.sh <linux|macos> [<ref>]"
+        echo "para los clientes macOS (crewdeck core update aplica patches/macos/ a la release oficial): scripts/update-mole.sh patches [<tag>]"
         exit 10
     fi
     echo "nada nuevo (solo lectura: no se ha escrito nada)"
@@ -959,6 +964,70 @@ cmd_accept() { # <so> <ref> [--allow-untagged] [--yes]
 }
 
 # =====================================================================================================
+# patches: la serie de parches del cliente (patches/macos/) contra una release oficial de Mole
+# =====================================================================================================
+# `crewdeck core update` (macOS) baja la release oficial de tw93/Mole y aplica en el cliente la serie
+# de patches/macos/ (series.json fija el orden, el fuzz maximo y los tags probados). Si un parche no
+# aplica contra una version nueva, el cliente no instala nada y apunta aqui: este comando reproduce
+# el conflicto en una carpeta nueva y deja el clon listo para regenerar el parche.
+cmd_patches() { # [<tag>]
+    local ref="${1:-}" series="$REPO/patches/macos/series.json" fuzz tag clone out status name offsets rc=0
+    need_tools git jq patch
+    need_lock
+    [ -f "$series" ] || die 2 "no existe $series"
+    fuzz="$(jq -r '.max_fuzz' "$series")"
+    if [ -z "$ref" ]; then
+        REFS="$(git ls-remote "$UPSTREAM" 'refs/tags/V*')" || die 2 "no se pudo leer $UPSTREAM"
+        os_vars macos
+        ref="$(tags_of "$TAG_RE" | tail -1 | awk '{ print $1 }')"
+        [ -n "$ref" ] || die 2 "no hay tags V<x>.<y>.<z> en $UPSTREAM"
+    fi
+    tag="$ref"
+    clone="$UMROOT/patches-$tag"
+    [ ! -e "$clone" ] || die 2 "$clone ya existe: borralo a mano para repetir"
+    mkdir -p "$UMROOT"
+    say "clonando $UPSTREAM @ $tag (superficial) en $clone"
+    git clone -q --depth 1 --branch "$tag" "$UPSTREAM" "$clone" 2> /dev/null || die 2 "no se pudo clonar $tag"
+    echo "tag $tag, commit $(git -C "$clone" rev-parse HEAD)"
+    echo "serie: patches/macos (nivel $(jq -r '.level' "$series"), fuzz maximo $fuzz; probada con: $(jq -r '[.tested[].tag] | join(", ")' "$series"))"
+    for name in $(jq -r '.patches[].name' "$series"); do
+        out="$(patch -p1 -N -f -F"$fuzz" --no-backup-if-mismatch -d "$clone" -i "$REPO/patches/macos/$name" < /dev/null 2>&1)" && status=0 || status=$?
+        if [ "$status" -ne 0 ]; then
+            echo "  $name: NO APLICA"
+            printf '%s\n' "$out" | sed 's/^/      /'
+            rc=20
+            break
+        fi
+        offsets="$(printf '%s\n' "$out" | grep -c 'offset\|fuzz' || true)"
+        if [ "$offsets" -gt 0 ]; then
+            echo "  $name: aplica con desplazamiento o fuzz ($offsets avisos): conviene regenerarlo"
+        else
+            echo "  $name: aplica limpio"
+        fi
+        git -C "$clone" add -A
+        git -C "$clone" -c user.name=crewdeck -c user.email=crewdeck@localhost commit -q -m "$name" > /dev/null
+    done
+    if [ "$rc" -eq 0 ]; then
+        echo "toda la serie aplica sobre $tag. Si no es un tag de 'tested', anota tag y commit en patches/macos/series.json."
+        return 0
+    fi
+    cat << EOF
+
+La instalacion vigente no se toca; los clientes siguen con la version parcheada anterior.
+Para regenerar $name:
+  1. cd $clone   (los parches anteriores ya estan aplicados y confirmados; los rechazos estan en *.rej)
+  2. Resuelve a mano los hunks rechazados y borra los *.rej.
+  3. git diff HEAD > $REPO/patches/macos/$name
+  4. Repite con los parches siguientes de la serie (git commit tras cada uno).
+  5. Sube "level" en patches/macos/series.json, anade {tag, commit} a "tested" y copia la serie a
+     vendor/patches/macos/ (un test comprueba que son identicas).
+  6. cargo test -p crewdeck-core --test pkg_upstream y, con la serie nueva, la prueba real:
+     HOME=\$(mktemp -d) crewdeck core update   (nunca sobre tu ~/.local/share).
+EOF
+    return 20
+}
+
+# =====================================================================================================
 [ $# -ge 1 ] || usage
 sub="$1"
 shift
@@ -966,6 +1035,7 @@ case "$sub" in
     check) [ $# -eq 0 ] || usage; cmd_check ;;
     linux | macos) cmd_cycle "$sub" "$@" ;;
     accept) cmd_accept "$@" ;;
+    patches) [ $# -le 1 ] || usage; cmd_patches "$@" ;;
     -h | --help) usage ;;
     *) usage ;;
 esac

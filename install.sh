@@ -3,13 +3,18 @@
 # el binario a ~/.local/bin/crewdeck y llama a `crewdeck core update`, que verifica, prueba e
 # instala el paquete de Mole igual que cualquier actualizacion posterior.
 #
-#   install.sh --from <carpeta|URL> [--alias | --no-alias]
+#   install.sh --from <carpeta|URL> [--alias | --no-alias] [--official-mole]
 #   install.sh --uninstall [--purge-config]
 #   install.sh --help
 #
 #   --from <origen>   carpeta (o file://) o URL con `crewdeck-<ver>-<so>-<arq>.tar.gz`,
 #                     `SHA256SUMS` y `core/<so>/`. Sin --from se usa CREWDECK_DEFAULT_SOURCE de
 #                     `release.env` si esta junto a este script.
+#   --official-mole   solo macOS: en vez del paquete firmado de `<origen>/core/macos/`, instala el
+#                     Mole de la ultima release oficial de tw93/Mole (`crewdeck core update`,
+#                     origen github:tw93/Mole) con los parches de Crewdeck aplicados en esta
+#                     maquina. Nunca se instala un Mole oficial sin parchear: si un parche no
+#                     aplica o la prueba falla, Mole no se instala. Necesita red y `patch`.
 #   --alias           crea ~/.local/bin/crd -> crewdeck (sin esto, pregunta solo con terminal;
 #                     --no-alias no pregunta). No pisa un `crd` ajeno ni crea otro si `crd` ya
 #                     resuelve en el PATH.
@@ -30,12 +35,13 @@ die() {
 
 usage_error() {
     printf 'install.sh: %s\n' "$*" >&2
-    printf 'uso: install.sh --from <carpeta|URL> [--alias|--no-alias] | --uninstall [--purge-config]\n' >&2
+    printf 'uso: install.sh --from <carpeta|URL> [--alias|--no-alias] [--official-mole] | --uninstall [--purge-config]\n' >&2
     exit 2
 }
 
 FROM=""
 ALIAS=ask
+OFFICIAL=0
 UNINSTALL=0
 PURGE=0
 while [ $# -gt 0 ]; do
@@ -45,6 +51,7 @@ while [ $# -gt 0 ]; do
             FROM="$2"
             shift 2
             ;;
+        --official-mole) OFFICIAL=1; shift ;;
         --alias) ALIAS=yes; shift ;;
         --no-alias) ALIAS=no; shift ;;
         --uninstall) UNINSTALL=1; shift ;;
@@ -60,6 +67,7 @@ done
 [ "$(id -u)" -ne 0 ] || usage_error "no se ejecuta como root: usa tu usuario normal"
 [ -n "${HOME:-}" ] || die "HOME no esta definido"
 [ "$PURGE" -eq 0 ] || [ "$UNINSTALL" -eq 1 ] || usage_error "--purge-config solo va con --uninstall"
+[ "$OFFICIAL" -eq 0 ] || [ "$UNINSTALL" -eq 0 ] || usage_error "--official-mole no va con --uninstall"
 
 BIN_DIR="$HOME/.local/bin"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/crewdeck"
@@ -210,9 +218,16 @@ fi
 # ---------------------------------------------------------------------------------------------
 # Mole: el mismo procedimiento que cualquier actualizacion
 
-CORE_FROM="$FROM/core/$OS/"
 CODE=0
-"$BIN_DIR/crewdeck" core update --from "$CORE_FROM" || CODE=$?
+if [ "$OFFICIAL" -eq 1 ]; then
+    [ "$OS" = macos ] || die "--official-mole solo existe en macOS: la release oficial de tw93/Mole no trae binarios para $OS"
+    # Sin --from: `crewdeck core update` usa su origen por defecto en macOS (github:tw93/Mole)
+    # o el `core_source` de config.toml, y parchea el Mole oficial antes de instalarlo.
+    "$BIN_DIR/crewdeck" core update || CODE=$?
+else
+    CORE_FROM="$FROM/core/$OS/"
+    "$BIN_DIR/crewdeck" core update --from "$CORE_FROM" || CODE=$?
+fi
 if [ "$CODE" -ne 0 ]; then
     printf 'install.sh: crewdeck esta instalado, pero Mole no (core update salio con %s). Nada se cambio en <datos>.\n' "$CODE" >&2
     exit 1
