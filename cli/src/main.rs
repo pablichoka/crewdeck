@@ -104,6 +104,10 @@ enum CoreCommand {
         version: Option<String>,
         #[arg(long)]
         reinstall: bool,
+        /// Instala un tag de Mole que Crewdeck no ha probado (no está en `series.json`): sin él se
+        /// rechaza. Su código solo está protegido por TLS y por el SHA256SUMS del mismo release.
+        #[arg(long, value_name = "TAG", conflicts_with = "check")]
+        allow_untested_tag: Option<String>,
         /// Solo consulta el origen (una petición a la API) y dice si hay versión nueva.
         #[arg(long, conflicts_with_all = ["version", "reinstall"])]
         check: bool,
@@ -319,6 +323,7 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
                 from,
                 version,
                 reinstall,
+                allow_untested_tag,
                 check,
             } => {
                 if *check {
@@ -340,6 +345,7 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
                     version: version.clone(),
                     reinstall: *reinstall,
                     offline: false,
+                    allow_untested_tag: allow_untested_tag.clone(),
                 };
                 emit(
                     out,

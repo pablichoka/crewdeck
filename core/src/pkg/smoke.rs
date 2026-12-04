@@ -28,6 +28,8 @@ fn step_fail(step: &str, detail: impl Into<String>) -> Error {
 pub struct Recorder {
     dir: TempDir,
     calls: PathBuf,
+    /// Envoltorio de `mo` con aislamiento (ver [`Recorder::isolate`]); sin él, el `mo` del árbol.
+    wrapper: Option<PathBuf>,
 }
 
 impl Recorder {
@@ -46,7 +48,50 @@ impl Recorder {
         std::fs::write(&sudo, script)
             .and_then(|()| std::fs::set_permissions(&sudo, std::fs::Permissions::from_mode(0o755)))
             .map_err(|e| Error::Internal(format!("{}: {e}", sudo.display())))?;
-        Ok(Recorder { dir, calls })
+        Ok(Recorder {
+            dir,
+            calls,
+            wrapper: None,
+        })
+    }
+
+    /// Aislamiento para código que Crewdeck no ha probado: todo `mo` de la prueba sale por un
+    /// envoltorio que fija `HOME` en una carpeta de scratch (dentro de este registrador, que se
+    /// borra al terminar) y, en macOS, lo ejecuta con `sandbox-exec` negando toda la red
+    /// (`(deny network*)`). `sudo` ya es el falso de siempre (`MOLE_NO_SUDO=1` y el registrador
+    /// delante en el `PATH`). Límites reales: NO es un contenedor; el código sigue pudiendo leer
+    /// y escribir ficheros del usuario fuera de `HOME` (solo cambia `HOME`, no hay un sandbox de
+    /// ficheros) y fuera de macOS (solo pruebas) no hay aislamiento de red.
+    pub fn isolate(&mut self, tree: &Path, m: &Manifest) -> Result<(), Error> {
+        let mo = std::fs::canonicalize(mo_path(tree, m))
+            .map_err(|e| Error::Internal(format!("{}: {e}", mo_path(tree, m).display())))?;
+        let home = self.dir.path().join("home");
+        std::fs::create_dir_all(&home)
+            .map_err(|e| Error::Internal(format!("{}: {e}", home.display())))?;
+        let sandbox = cfg!(target_os = "macos");
+        if sandbox && !Path::new(SANDBOX_EXEC).exists() {
+            return Err(step_fail(
+                "isolation",
+                format!("falta {SANDBOX_EXEC}: no se puede probar código no probado sin red"),
+            ));
+        }
+        let script = isolation_script(&home, &mo, sandbox)?;
+        let dir = self.dir.path().join("iso");
+        std::fs::create_dir(&dir)
+            .map_err(|e| Error::Internal(format!("{}: {e}", dir.display())))?;
+        let wrapper = dir.join("mo");
+        std::fs::write(&wrapper, script)
+            .and_then(|()| {
+                std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755))
+            })
+            .map_err(|e| Error::Internal(format!("{}: {e}", wrapper.display())))?;
+        self.wrapper = Some(wrapper);
+        Ok(())
+    }
+
+    /// El `mo` que ejecuta la prueba: el envoltorio aislado si lo hay.
+    fn mo(&self, tree: &Path, m: &Manifest) -> PathBuf {
+        self.wrapper.clone().unwrap_or_else(|| mo_path(tree, m))
     }
 
     pub fn shim_dir(&self) -> PathBuf {
@@ -97,9 +142,26 @@ fn mo_path(tree: &Path, m: &Manifest) -> PathBuf {
     tree.join(&m.entrypoint)
 }
 
+const SANDBOX_EXEC: &str = "/usr/bin/sandbox-exec";
+const NO_NETWORK_PROFILE: &str = "(version 1)(allow default)(deny network*)";
+
+/// Texto del envoltorio de `mo`: `HOME` de scratch y, con `sandbox`, sin red.
+pub(super) fn isolation_script(home: &Path, mo: &Path, sandbox: bool) -> Result<String, Error> {
+    let (home, mo) = (home.to_string_lossy(), mo.to_string_lossy());
+    if home.contains('\'') || mo.contains('\'') {
+        return Err(Error::Internal("ruta con comillas simples".to_string()));
+    }
+    let run = if sandbox {
+        format!("exec {SANDBOX_EXEC} -p '{NO_NETWORK_PROFILE}' '{mo}' \"$@\"")
+    } else {
+        format!("exec '{mo}' \"$@\"")
+    };
+    Ok(format!("#!/bin/sh\nHOME='{home}'\nexport HOME\n{run}\n"))
+}
+
 /// `mo --version` contiene la versión de Mole del manifiesto.
 pub fn check_version(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Error> {
-    let mut cmd = mole_command(&mo_path(tree, m), &rec.shim_dir());
+    let mut cmd = mole_command(&rec.mo(tree, m), &rec.shim_dir());
     cmd.arg("--version");
     let cap = run_captured(cmd, STEP_TIMEOUT).map_err(|e| step_fail("version", e.to_string()))?;
     let out = String::from_utf8_lossy(&cap.stdout);
@@ -119,7 +181,7 @@ pub fn check_version(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Er
 
 /// `status --json` ejecuta y mapea sin error.
 pub fn check_status(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Error> {
-    status_json(&mo_path(tree, m), &rec.shim_dir())
+    status_json(&rec.mo(tree, m), &rec.shim_dir())
         .map(|_| ())
         .map_err(|e| step_fail("status_json", e.to_string()))
 }
@@ -127,7 +189,7 @@ pub fn check_status(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Err
 /// `analyze --json` sobre una carpeta de 3 ficheros devuelve 3 entradas.
 pub fn check_analyze(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Error> {
     let dir = rec.sample_dir()?;
-    let a = analyze_json(&mo_path(tree, m), &rec.shim_dir(), &dir)
+    let a = analyze_json(&rec.mo(tree, m), &rec.shim_dir(), &dir)
         .map_err(|e| step_fail("analyze_json", e.to_string()))?;
     if a.entries.len() == 3 {
         Ok(())
@@ -207,7 +269,7 @@ pub fn check_clean(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Erro
     let home = rec.dir.path().join("home");
     std::fs::create_dir_all(&home)
         .map_err(|e| Error::Internal(format!("{}: {e}", home.display())))?;
-    let mut cmd = mole_command(&mo_path(tree, m), &rec.shim_dir());
+    let mut cmd = mole_command(&rec.mo(tree, m), &rec.shim_dir());
     cmd.env("HOME", &home)
         .args(["clean", "--dry-run", "--json"]);
     let cap =
@@ -229,7 +291,16 @@ pub fn check_clean(tree: &Path, m: &Manifest, rec: &Recorder) -> Result<(), Erro
 /// Los cinco pasos, en este orden; el primero que falla corta. Con `deep` (instalación desde la
 /// release oficial) se añade `check_clean`.
 pub fn run(tree: &Path, m: &Manifest, deep: bool) -> Result<Smoke, Error> {
-    let rec = Recorder::new()?;
+    run_opts(tree, m, deep, false)
+}
+
+/// Como [`run`]; con `isolate` (tag no probado) cada `mo` corre con `HOME` de scratch y sin red
+/// (ver [`Recorder::isolate`]).
+pub fn run_opts(tree: &Path, m: &Manifest, deep: bool, isolate: bool) -> Result<Smoke, Error> {
+    let mut rec = Recorder::new()?;
+    if isolate {
+        rec.isolate(tree, m)?;
+    }
     check_version(tree, m, &rec)?;
     check_status(tree, m, &rec)?;
     check_analyze(tree, m, &rec)?;
@@ -246,4 +317,22 @@ pub fn run(tree: &Path, m: &Manifest, deep: bool) -> Result<Smoke, Error> {
         update_guard: true,
         clean_json: deep.then_some(true),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn isolation_script_sets_a_scratch_home_and_denies_the_network_only_with_a_sandbox() {
+        let (home, mo) = (Path::new("/tmp/x/home"), Path::new("/tmp/t/mo"));
+        let mac = isolation_script(home, mo, true).unwrap();
+        assert_eq!(
+            mac,
+            "#!/bin/sh\nHOME='/tmp/x/home'\nexport HOME\nexec /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network*)' '/tmp/t/mo' \"$@\"\n"
+        );
+        let other = isolation_script(home, mo, false).unwrap();
+        assert!(other.contains("HOME='/tmp/x/home'") && !other.contains("sandbox-exec"));
+        assert!(isolation_script(Path::new("/tmp/it's"), mo, true).is_err());
+    }
 }

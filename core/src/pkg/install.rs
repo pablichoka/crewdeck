@@ -239,12 +239,32 @@ pub fn update(env: &Env, cfg: &Config, args: &CoreArgs) -> Result<CoreUpdate, Er
         manifest,
     };
     write_meta(&staged, &meta)?;
-    finish(env, args.reinstall, &stg, &staged, meta, current, false)
+    finish(
+        env,
+        args.reinstall,
+        &stg,
+        &staged,
+        meta,
+        current,
+        SmokeMode {
+            deep: false,
+            isolate: false,
+        },
+    )
+}
+
+/// Cómo se prueba el árbol en staging: `deep` añade `clean --dry-run --json`; `isolate` corre la
+/// prueba con `HOME` de scratch y sin red (tag que Crewdeck no ha probado).
+#[derive(Clone, Copy)]
+pub(super) struct SmokeMode {
+    pub deep: bool,
+    pub isolate: bool,
 }
 
 /// Pasos 5 a 8 de 12.8, comunes a los dos orígenes: decidir qué hacer con un árbol del mismo
 /// nombre, prueba de humo en staging (con `deep`, también `clean --dry-run --json`), colocar el
 /// árbol, mover `previous` y `current` y limpiar. Hasta el `rename` final no se toca nada vivo.
+/// Con `isolate` la prueba de humo corre aislada (ver `smoke::Recorder::isolate`).
 pub(super) fn finish(
     env: &Env,
     reinstall: bool,
@@ -252,7 +272,7 @@ pub(super) fn finish(
     staged: &std::path::Path,
     mut meta: InstalledMeta,
     current: Option<super::Tree>,
-    deep: bool,
+    mode: SmokeMode,
 ) -> Result<CoreUpdate, Error> {
     let name = format!("mole-{}", meta.manifest.version);
     let fin = env.datos.join(&name);
@@ -275,7 +295,7 @@ pub(super) fn finish(
 
     // La prueba de humo corre en staging: si falla, el árbol vivo no se ha tocado.
     nosudo::ensure(&env.datos)?;
-    meta.smoke = smoke::run(staged, &meta.manifest, deep)?;
+    meta.smoke = smoke::run_opts(staged, &meta.manifest, mode.deep, mode.isolate)?;
     write_meta(staged, &meta)?;
     match place {
         Place::Keep => write_meta(&fin, &meta)?,

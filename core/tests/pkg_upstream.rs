@@ -62,6 +62,9 @@ const CLEAN_NEW: &str = "#!/bin/sh\ncat <<'EOF'\n{\"emitter_version\":1,\"comman
 fn mo_script() -> String {
     r#"#!/bin/sh
 d=$(dirname "$0")
+if grep -q strict-home "$d/mole" 2>/dev/null; then
+  case "$HOME" in */crewdeck-smoke-*/home) ;; *) echo "HOME real: $HOME" >&2; exit 9 ;; esac
+fi
 case "$1 $2" in
   "--version "*) printf 'Mole version %s\n' "$(sed -n 's/^VERSION="\(.*\)"/\1/p' "$d/mole")" ;;
   "status --json") cat "$d/lib/status.json" ;;
@@ -146,11 +149,18 @@ fn series_with_clean(max_fuzz: u8, clean_new: &str, tested: Option<(&str, &str)>
 }
 
 fn code_files(version: &str, v: Variant) -> Vec<(String, Vec<u8>, u32)> {
+    code_files_with(version, v, false)
+}
+
+/// Con `strict_home`, el `mo` falso se niega (salida 9) si su `HOME` no es el de scratch de la
+/// prueba de humo aislada.
+fn code_files_with(version: &str, v: Variant, strict_home: bool) -> Vec<(String, Vec<u8>, u32)> {
     let f = |p: &str, c: &str, m: u32| (p.to_string(), c.as_bytes().to_vec(), m);
+    let marker = if strict_home { "# strict-home\n" } else { "" };
     vec![
         f(
             "mole",
-            &format!("#!/bin/sh\nVERSION=\"{version}\"\n"),
+            &format!("#!/bin/sh\nVERSION=\"{version}\"\n{marker}"),
             0o755,
         ),
         f("mo", &mo_script(), 0o755),
@@ -218,6 +228,7 @@ struct Fake {
     bins: Option<Vec<u8>>,
     truncate_bins: bool,
     rate_limit: bool,
+    strict_home: bool,
 }
 
 impl Fake {
@@ -233,6 +244,7 @@ impl Fake {
             bins: None,
             truncate_bins: false,
             rate_limit: false,
+            strict_home: false,
         }
     }
 
@@ -240,7 +252,7 @@ impl Fake {
         let zip = self.zip.clone().unwrap_or_else(|| {
             zip_bytes(
                 &self.commit,
-                &code_files(&self.version, self.variant),
+                &code_files_with(&self.version, self.variant, self.strict_home),
                 |_| {},
             )
         });
@@ -310,11 +322,25 @@ fn macos_env(root: &Path, srv: &Server) -> Env {
     env
 }
 
-fn upstream_args() -> CoreArgs {
+/// Argumentos sin confirmación de tag no probado (lo que escribe quien no pasa el flag).
+fn plain_args() -> CoreArgs {
     CoreArgs {
         from: Some("github:tw93/Mole".to_string()),
         ..CoreArgs::default()
     }
+}
+
+/// Los casos instalan tags inventados que no están en la serie de prueba: se confirman como
+/// lo haría el usuario con `--allow-untested-tag`.
+fn upstream_args_for(tag: &str) -> CoreArgs {
+    CoreArgs {
+        allow_untested_tag: Some(tag.to_string()),
+        ..plain_args()
+    }
+}
+
+fn upstream_args() -> CoreArgs {
+    upstream_args_for("V1.75.0")
 }
 
 fn run(env: &Env, series: &Series, args: &CoreArgs) -> Result<CoreUpdate, Error> {
@@ -446,7 +472,7 @@ fn update_to_newer_upstream_with_shifted_patch_and_rollback() {
 
     let new = Fake::new("1.76.0", Variant::Shifted).serve();
     let env = macos_env(t.path(), &new);
-    let u = run(&env, &s, &upstream_args()).unwrap();
+    let u = run(&env, &s, &upstream_args_for("V1.76.0")).unwrap();
     assert_eq!(u.result, UpdateResult::Updated);
     assert_eq!(u.from.unwrap().version, "1.75.0-cd1");
     assert_eq!(u.to.version, "1.76.0-cd1");
@@ -468,7 +494,12 @@ fn explicit_version_pins_an_older_tag_but_default_refuses_to_go_back() {
     let t = tmp("up-pin");
     let s = series(1, true, None);
     let newer = Fake::new("1.76.0", Variant::Base).serve();
-    run(&macos_env(t.path(), &newer), &s, &upstream_args()).unwrap();
+    run(
+        &macos_env(t.path(), &newer),
+        &s,
+        &upstream_args_for("V1.76.0"),
+    )
+    .unwrap();
 
     let older = Fake::new("1.75.0", Variant::Base).serve();
     let env = macos_env(t.path(), &older);
@@ -519,7 +550,7 @@ fn conflicting_patch_aborts_naming_patch_and_version_and_touches_nothing() {
     let bad = Fake::new("1.76.0", Variant::Conflict).serve();
     let env = macos_env(t.path(), &bad);
     let before = snapshot(&env);
-    match expect_err(run(&env, &s, &upstream_args())) {
+    match expect_err(run(&env, &s, &upstream_args_for("V1.76.0"))) {
         Error::CoreIncompatible(m) => {
             assert!(m.contains(P1), "{m}");
             assert!(m.contains("1.76.0"), "{m}");
@@ -538,13 +569,17 @@ fn fuzz_is_allowed_only_up_to_the_series_limit() {
     let srv = Fake::new("1.76.0", Variant::Fuzz2).serve();
     let env = macos_env(t.path(), &srv);
     // Límite 1: el contexto cambió en dos líneas y no se acepta.
-    match expect_err(run(&env, &series(1, true, None), &upstream_args())) {
+    match expect_err(run(
+        &env,
+        &series(1, true, None),
+        &upstream_args_for("V1.76.0"),
+    )) {
         Error::CoreIncompatible(m) => assert!(m.contains(P1), "{m}"),
         e => panic!("{e:?}"),
     }
     assert_eq!(link(&env, "current"), None);
     // Con fuzz 2 sí entra: la prueba demuestra que el rechazo de arriba es por el límite.
-    let u = run(&env, &series(2, true, None), &upstream_args()).unwrap();
+    let u = run(&env, &series(2, true, None), &upstream_args_for("V1.76.0")).unwrap();
     assert_eq!(u.to.version, "1.76.0-cd1");
 }
 
@@ -563,7 +598,11 @@ fn smoke_failure_on_clean_json_aborts_and_keeps_the_installed_tree() {
     let env = macos_env(t.path(), &srv);
     let before = snapshot(&env);
     // Los parches aplican, pero 0002 ya no da el JSON: el smoke lo caza.
-    match expect_err(run(&env, &series(1, false, None), &upstream_args())) {
+    match expect_err(run(
+        &env,
+        &series(1, false, None),
+        &upstream_args_for("V1.76.0"),
+    )) {
         Error::CoreSmokeFailed { step, .. } => assert_eq!(step, "clean_json"),
         e => panic!("{e:?}"),
     }
@@ -649,6 +688,72 @@ fn moved_tag_is_rejected_against_the_tested_commit() {
 }
 
 #[test]
+fn untested_tag_is_refused_without_explicit_confirmation_and_downloads_nothing() {
+    let t = tmp("up-untested");
+    let srv = Fake::new("1.75.0", Variant::Base).serve();
+    let env = macos_env(t.path(), &srv);
+    let before = snapshot(&env);
+    let want = "tag no probado: V1.75.0; origen GitHub por TLS sin verificación de código; usa --allow-untested-tag V1.75.0 o espera a que se pruebe";
+    // Sin confirmación, o confirmando otro tag: se rechaza con el texto exacto.
+    for args in [plain_args(), upstream_args_for("V1.99.0")] {
+        match expect_err(run(&env, &series(1, true, None), &args)) {
+            Error::CoreIncompatible(m) => assert_eq!(m, want),
+            e => panic!("{e:?}"),
+        }
+    }
+    assert_eq!(snapshot(&env), before);
+    assert_eq!(link(&env, "current"), None);
+    // Solo se pidió la lista de releases: ni el zip del código ni los binarios.
+    assert!(
+        srv.paths().iter().all(|p| p.contains("/releases?")),
+        "{:?}",
+        srv.paths()
+    );
+}
+
+#[test]
+fn confirming_the_tag_installs_it_with_or_without_the_v_prefix() {
+    for (tag, name) in [("V1.75.0", "up-allow-v"), ("1.75.0", "up-allow-bare")] {
+        let t = tmp(name);
+        let srv = Fake::new("1.75.0", Variant::Base).serve();
+        let env = macos_env(t.path(), &srv);
+        let u = run(&env, &series(1, true, None), &upstream_args_for(tag)).unwrap();
+        assert_eq!(u.to.version, "1.75.0-cd1");
+    }
+}
+
+#[test]
+fn a_tested_tag_installs_without_any_confirmation() {
+    let t = tmp("up-tested");
+    let f = Fake::new("1.75.0", Variant::Base);
+    let env = macos_env(t.path(), &f.serve());
+    let s = series(1, true, Some(("V1.75.0", &f.commit)));
+    let u = run(&env, &s, &plain_args()).unwrap();
+    assert_eq!(u.result, UpdateResult::Updated);
+}
+
+#[test]
+fn smoke_of_an_untested_tag_runs_with_a_scratch_home_and_a_tested_one_does_not() {
+    // `mo` falso que exige un HOME de scratch (`.../crewdeck-smoke-*/home`).
+    let mut f = Fake::new("1.75.0", Variant::Base);
+    f.strict_home = true;
+    let t = tmp("up-iso");
+    let env = macos_env(t.path(), &f.serve());
+    let u = run(&env, &series(1, true, None), &upstream_args()).unwrap();
+    assert_eq!(u.smoke.clean_json, Some(true));
+
+    // El mismo `mo` con un tag probado (sin aislar) ve el HOME real y el smoke lo caza: el
+    // aislamiento es exactamente lo que añade `--allow-untested-tag`.
+    let t = tmp("up-iso-tested");
+    let env = macos_env(t.path(), &f.serve());
+    let s = series(1, true, Some(("V1.75.0", &f.commit)));
+    match expect_err(run(&env, &s, &plain_args())) {
+        Error::CoreSmokeFailed { step, .. } => assert_eq!(step, "version"),
+        e => panic!("{e:?}"),
+    }
+}
+
+#[test]
 fn wrong_architecture_and_linux_are_clear_errors() {
     let t = tmp("up-arch");
     let srv = Fake::new("1.75.0", Variant::Base).serve(); // solo arm64
@@ -717,7 +822,11 @@ fn interrupted_download_leaves_nothing_behind() {
     f.truncate_bins = true;
     let env = macos_env(t.path(), &f.serve());
     let before = snapshot(&env);
-    match expect_err(run(&env, &series(1, true, None), &upstream_args())) {
+    match expect_err(run(
+        &env,
+        &series(1, true, None),
+        &upstream_args_for("V1.76.0"),
+    )) {
         Error::CoreSourceUnavailable(m) => assert!(m.contains("se cortó la descarga"), "{m}"),
         Error::CoreIntegrityFailed(_) => {}
         e => panic!("{e:?}"),

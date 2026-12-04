@@ -156,3 +156,28 @@ Primera instalación del mini PC: copiar `dist/` desde el Mac (`scp -r dist mini
 - En macOS, la guarda de P-18 se prueba en Docker con el árbol de macOS y su marcador, sin red; las muestras se toman en el Mac con el `sudo` falso. Mole crea su propio registro (`~/Library/Logs/mole`, `~/.cache/mole/tmp`) al arrancar, antes de la guarda: esas rutas se anotan pero no cuentan como cambio en `$HOME`.
 - Si el Mac tiene la caché de Mole caliente, `uninstall --list` ya no sale con tamaños `--` y el test de mapeo (que exige esa lista en frío) usaría una muestra sin ellos: el informe lo dice y para el test se usa la muestra en frío vigente.
 - El diff de esquema da AVISO, con otro commit, cuando una etiqueta de `optimize` desaparece (algunas dependen del estado de la máquina, p. ej. «Disk was a bottleneck…»): es un falso positivo posible de las salidas de texto y lo decide una persona. Con el mismo commit que el lock (`SAME_COMMIT=1`) solo sale como informativo.
+
+## Tag no probado (`--allow-untested-tag`)
+
+El zip del código de una release no figura en `SHA256SUMS`. Para un tag que **Crewdeck probó** (`tested` en
+`patches/macos/series.json`) el zip se ancla al commit registrado. Para un tag **no probado** no hay nada contra qué
+anclarlo: solo protegen TLS hacia GitHub y el `SHA256SUMS` del propio release (que sirve el mismo origen). Por eso:
+
+- `crewdeck core update` **se niega** con un tag no probado y no descarga nada del código:
+  `tag no probado: V1.76.0; origen GitHub por TLS sin verificación de código; usa --allow-untested-tag V1.76.0 o espera a que se pruebe`
+  (`core_incompatible`, salida 6).
+- `crewdeck core update --allow-untested-tag V1.76.0` lo instala. Solo vale para **ese** tag (con o sin `V`); otro tag sigue
+  rechazado. Es solo del CLI: la app no actualiza Mole sola ni expone el flag.
+- Con la confirmación, la prueba de humo (el único momento en que se ejecuta ese código antes de instalarlo) corre **aislada**:
+  `HOME` apuntando a una carpeta de scratch que se borra al terminar, el `sudo` falso de siempre (`MOLE_NO_SUDO=1` y un
+  registrador delante en el `PATH`: cualquier `sudo` que no sea un sondeo `-n` falla la prueba) y, en macOS, cada `mo` bajo
+  `sandbox-exec` con `(deny network*)`. Si en macOS falta `/usr/bin/sandbox-exec`, la instalación aborta (`core_smoke_failed`,
+  paso `isolation`).
+- **Lo que el aislamiento NO es** (comprobado en un Mac real con el Mole 1.75.0 instalado): no es un contenedor. Solo se cambia
+  `HOME`; el código puede seguir leyendo y escribiendo ficheros del usuario fuera de él (no hay sandbox de ficheros). La red sí
+  queda cortada (comprobado: `curl` a un servidor local da 200 sin sandbox y «Couldn't connect» dentro). Efecto secundario real:
+  `sandbox-exec` no puede ejecutar binarios setuid (`/bin/ps`: `Operation not permitted`), así que `mo status` avisa
+  `collect failed … /bin/ps` y sale con 0 con datos parciales; la prueba lo admite. Fuera de macOS (solo las pruebas en Linux)
+  no hay aislamiento de red: el envoltorio solo cambia `HOME`.
+- Un tag **probado** no pasa por nada de esto (comportamiento de siempre: sin flag y sin aislamiento).
+- Tras instalarlo, `tested` sigue sin incluir el tag: la serie solo se amplía con `scripts/update-mole.sh` y una prueba real.

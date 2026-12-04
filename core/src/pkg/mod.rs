@@ -37,6 +37,9 @@ pub struct CoreArgs {
     pub version: Option<String>,
     pub reinstall: bool,
     pub offline: bool,
+    /// Tag de la release oficial de Mole que no está en `series.json` (no probado por Crewdeck) y
+    /// que el usuario acepta instalar igualmente (`--allow-untested-tag`). Solo vale para ese tag.
+    pub allow_untested_tag: Option<String>,
 }
 
 /// Todo lo que `pkg` y `doctor` leen del proceso, en un sitio y con valores explícitos para que

@@ -12,7 +12,7 @@
 //! propia release, y el zip del código (que no figura en esa lista) se ancla al commit con el que
 //! se probó cada tag (`series.json`, campo `tested`) y se registra su SHA256 en el manifiesto.
 
-use super::install::{finish, CREWDECK_VERSION};
+use super::install::{finish, SmokeMode, CREWDECK_VERSION};
 use super::manifest::{
     Archive, FileEntry, Manifest, MoleInfo, Patch, SchemaCompat, UpstreamAsset, UpstreamInfo,
     VersionKey, FORMAT,
@@ -426,6 +426,22 @@ pub fn update(
         }
     }
 
+    // Un tag que Crewdeck no ha probado no tiene commit anclado: el zip del código solo se protege
+    // con TLS y con el SHA256SUMS del mismo release. Se exige confirmación expresa por tag.
+    let untested = series.tested_commit(&tag).is_none();
+    if untested
+        && args
+            .allow_untested_tag
+            .as_deref()
+            .map(tag_from_arg)
+            .as_deref()
+            != Some(tag.as_str())
+    {
+        return Err(Error::CoreIncompatible(format!(
+            "tag no probado: {tag}; origen GitHub por TLS sin verificación de código; usa --allow-untested-tag {tag} o espera a que se pruebe"
+        )));
+    }
+
     let bin_name = binaries_name(sfx);
     for need in [bin_name.as_str(), "SHA256SUMS"] {
         if !origin.has_asset(need) {
@@ -577,7 +593,18 @@ pub fn update(
         manifest,
     };
     write_meta(&staged, &meta)?;
-    finish(env, args.reinstall, &stg, &staged, meta, current, true)
+    finish(
+        env,
+        args.reinstall,
+        &stg,
+        &staged,
+        meta,
+        current,
+        SmokeMode {
+            deep: true,
+            isolate: untested,
+        },
+    )
 }
 
 fn copy_tree_file(from: &Path, to: &Path, exec: bool) -> Result<(), Error> {
