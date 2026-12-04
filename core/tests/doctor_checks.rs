@@ -15,7 +15,7 @@ use std::path::Path;
 use support::*;
 
 /// Los `id` de 12.9, en el orden de la tabla.
-const IDS: [&str; 17] = [
+const IDS: [&str; 18] = [
     "crewdeck_version",
     "config",
     "data_dir",
@@ -31,6 +31,7 @@ const IDS: [&str; 17] = [
     "mo_update_guard",
     "status_contract",
     "system_deps",
+    "full_disk_access",
     "github_token",
     "core_update_available",
 ];

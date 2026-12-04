@@ -264,6 +264,29 @@ pub struct Analyze {
     pub entries: Vec<Entry>,
     /// `null` en la vista general.
     pub large_files: Option<Vec<LargeFile>>,
+    /// Carpetas que no se pudieron abrir (vacía si el análisis es completo). La calcula Crewdeck.
+    #[serde(default)]
+    pub unread: Vec<Unread>,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UnreadReason {
+    /// EPERM: macOS la protege (Acceso Completo al Disco).
+    Permission,
+    /// No existe (enlace roto, carpeta borrada durante el análisis).
+    Missing,
+    /// Permisos POSIX de otro usuario.
+    OtherUser,
+    /// Cualquier otro error, o la búsqueda se cortó.
+    Error,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct Unread {
+    pub path: String,
+    pub reason: UnreadReason,
+    pub detail: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]

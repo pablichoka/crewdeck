@@ -89,6 +89,27 @@ fn foreign_file(dir: &Path, euid: u32) -> Option<PathBuf> {
     None
 }
 
+/// Sonda del Acceso Completo al Disco desde ESTE proceso: si la app (proceso responsable) lo tiene, el
+/// ayudante lo hereda y aquí sale `ok`. Solo existe en macOS.
+fn disk_access_check(env: &Env) -> Check {
+    use crate::access::{probe_disk_access, DiskAccess};
+    if env.platform.os != "macos" {
+        return skipped("full_disk_access", "solo existe en macOS");
+    }
+    let Some(home) = env.home.as_deref() else {
+        return skipped("full_disk_access", "sin carpeta personal");
+    };
+    match probe_disk_access(home) {
+        DiskAccess::Granted => ok("full_disk_access", "concedido a este proceso"),
+        DiskAccess::Denied => warn(
+            "full_disk_access",
+            "denegado a este proceso: los análisis saldrán incompletos",
+            Some("Ajustes del Sistema → Privacidad y seguridad → Acceso total al disco: concédelo a Crewdeck (o a tu terminal)"),
+        ),
+        DiskAccess::Unknown => skipped("full_disk_access", "no hay carpeta protegida que probar"),
+    }
+}
+
 fn data_dir_check(env: &Env) -> Check {
     let id = "data_dir";
     let d = &env.datos;
@@ -268,6 +289,8 @@ pub fn run_with(
             "instálalas con el gestor de paquetes (en Debian, `procps` trae pgrep)",
         )
     });
+
+    c.push(disk_access_check(env));
 
     c.push(match source::load_token(env) {
         Ok(None) => skipped("github_token", "sin token (repositorio público)"),

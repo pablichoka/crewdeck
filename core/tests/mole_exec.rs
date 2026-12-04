@@ -761,3 +761,45 @@ fn sigterm_kills_the_mo_group_and_exits_143() {
 fn sigint_kills_the_mo_group_and_exits_130() {
     cancel_kills_mo_group("sigint_kills_the_mo_group_and_exits_130", libc::SIGINT);
 }
+
+// ---------------------------------------------------------------------------------------------
+// U4: análisis parcial → lista de carpetas no leídas (el análisis nunca se corta)
+
+fn partial_json(dir: &Path, status: &str) -> String {
+    format!(
+        r#"{{"scan_status":"{status}","path":"{d}","overview":false,"total_size":10,"total_files":2,
+        "entries":[{{"scan_status":"{status}","name":"a","path":"{d}/a","size":10,"is_dir":true}}],"large_files":[]}}"#,
+        d = dir.display()
+    )
+}
+
+#[test]
+fn a_partial_analysis_lists_the_folders_it_could_not_read_and_a_complete_one_does_not() {
+    let t = Tmp::new("unread");
+    let shim = nosudo::ensure(&t.0).unwrap();
+    let data = t.0.join("data");
+    let locked = data.join("a/locked");
+    std::fs::create_dir_all(&locked).unwrap();
+    std::fs::create_dir_all(data.join("a/ok/deep")).unwrap();
+    let args: &'static str =
+        Box::leak(format!("analyze --json {}", data.display()).into_boxed_str());
+    let mo_dir = t.0.join("mo");
+    std::fs::create_dir_all(&mo_dir).unwrap();
+    let mo = fake_mo(&mo_dir, &[case(args, &partial_json(&data, "partial"))]);
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+    let a = mole::analyze_json(&mo, &shim, &data).unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(a.scan_status, ScanStatus::Partial);
+    // root lee todo y no hay carpeta ilegible que listar.
+    if unsafe { libc::geteuid() } != 0 {
+        assert_eq!(a.unread.len(), 1, "{:?}", a.unread);
+        assert_eq!(a.unread[0].path, locked.display().to_string());
+    }
+    let mo2_dir = t.0.join("mo2");
+    std::fs::create_dir_all(&mo2_dir).unwrap();
+    let mo2 = fake_mo(&mo2_dir, &[case(args, &partial_json(&data, "complete"))]);
+    assert!(mole::analyze_json(&mo2, &shim, &data)
+        .unwrap()
+        .unread
+        .is_empty());
+}

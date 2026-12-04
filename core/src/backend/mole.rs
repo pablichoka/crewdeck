@@ -404,7 +404,23 @@ pub fn status_json(mo: &Path, shim_dir: &Path) -> Result<Status, Error> {
 pub fn analyze_json(mo: &Path, shim_dir: &Path, path: &Path) -> Result<Analyze, Error> {
     let mut cmd = mole_command(mo, shim_dir);
     cmd.args(["analyze", "--json"]).arg(path_arg(path));
-    analyze::map(&run_ok(cmd, TIMEOUT_ANALYZE)?, &analyze::read_head)
+    let mut a = analyze::map(&run_ok(cmd, TIMEOUT_ANALYZE)?, &analyze::read_head)?;
+    if a.scan_status != ScanStatus::Complete {
+        // Mole no dice qué carpetas fallaron: se localizan solo bajo lo que marcó incompleto.
+        let mut roots: Vec<PathBuf> = a
+            .entries
+            .iter()
+            .filter(|e| e.is_dir && e.scan_status != ScanStatus::Complete)
+            .map(|e| PathBuf::from(&e.path))
+            .collect();
+        if roots.is_empty() {
+            roots.push(PathBuf::from(&a.path));
+        }
+        // SAFETY: geteuid no tiene precondiciones.
+        let euid = unsafe { libc::geteuid() };
+        a.unread = crate::access::unread_dirs(&roots, crate::access::PROBE_BUDGET, euid);
+    }
+    Ok(a)
 }
 
 // ---------------------------------------------------------------------------------------------

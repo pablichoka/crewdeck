@@ -104,5 +104,6 @@ pub fn map(stdout: &[u8], head_of: &dyn Fn(&Path) -> Option<Vec<u8>>) -> Result<
                 })
                 .collect()
         }),
+        unread: Vec::new(),
     })
 }
