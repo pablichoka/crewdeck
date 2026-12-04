@@ -86,4 +86,6 @@ public struct SoftwareUninstall: Codable, Sendable, Equatable {
     public let items: [UninstallItem]
     public let freedBytes: Int?
     public let homebrewCask: HomebrewCask?
+    /// `true` si se paró a mitad (SIGTERM/SIGINT): `items` es el informe parcial. Ausente en núcleos viejos.
+    public let cancelled: Bool?
 }

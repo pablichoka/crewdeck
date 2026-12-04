@@ -449,8 +449,16 @@ public struct UninstallSheet: View {
     @ViewBuilder private var result: some View {
         if let outcome = flow.outcome {
             if outcome.cancelled {
-                Text("Se paró entre dos elementos. Lo que ya se movió está en la Papelera: ábrela para verlo o recuperarlo. Actualizo la lista del Mayordomo.")
-                    .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                if outcome.moved.isEmpty && outcome.failed.isEmpty && outcome.skipped.isEmpty {
+                    // El núcleo murió sin escribir el informe: no se sabe qué llegó a moverse.
+                    Text("Se paró entre dos elementos. Lo que ya se movió está en la Papelera: ábrela para verlo o recuperarlo. Actualizo la lista del Mayordomo.")
+                        .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    resultSummary(outcome)
+                    Text("Se paró entre dos elementos: lo movido está en la Papelera (puedes devolverlo con «Deshacer») y el resto no se tocó. Actualizo la lista del Mayordomo.")
+                        .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+                    if !outcome.failed.isEmpty { failures(outcome.failed) }
+                }
             } else {
                 resultSummary(outcome)
                 if !outcome.failed.isEmpty { failures(outcome.failed) }
@@ -484,7 +492,7 @@ public struct UninstallSheet: View {
             Text("El espacio se libera de verdad cuando vacíes la Papelera.").font(Typography.secondary)
                 .foregroundStyle(Theme.muted)
             if !outcome.skipped.isEmpty {
-                Text("\(outcome.skipped.count) sin tocar (ya no existían o dependían de uno que falló).")
+                Text("\(outcome.skipped.count) sin tocar (ya no existían, se canceló, la app se abrió, un agente seguía cargado o dependían de uno que falló).")
                     .font(Typography.secondary).foregroundStyle(Theme.muted)
             }
         }

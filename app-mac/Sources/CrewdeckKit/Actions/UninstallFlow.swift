@@ -53,7 +53,8 @@ public struct UninstallOutcome: Equatable, Sendable {
     public let failed: [UninstallItem]
     public let skipped: [UninstallItem]
     public let freedBytes: Int
-    /// Cancelada a mitad: el núcleo no devuelve informe; lo ya movido está en la Papelera.
+    /// Cancelada a mitad: `moved` es lo que ya estaba en la Papelera y `skipped` lo que quedó pendiente.
+    /// Sin informe (el núcleo murió sin escribirlo) llega vacío aunque algo se haya movido.
     public let cancelled: Bool
 
     public var isComplete: Bool { !cancelled && failed.isEmpty }
@@ -283,7 +284,7 @@ public final class UninstallFlow {
             moved: report.items.filter { $0.status == .done },
             failed: report.items.filter { $0.status == .failed },
             skipped: report.items.filter { $0.status == .skipped || $0.status == .pending },
-            freedBytes: report.freedBytes ?? 0, cancelled: false)
+            freedBytes: report.freedBytes ?? 0, cancelled: report.cancelled ?? false)
     }
 
     // MARK: Deshacer

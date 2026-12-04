@@ -84,7 +84,16 @@ public final class CLIBridge: CrewdeckRunning, @unchecked Sendable {
         }
 
         if run.timedOut { throw BridgeError.watchdogTimeout(seconds: Int(limit.components.seconds)) }
-        if run.wasCancelled || Task.isCancelled { throw BridgeError.cancelled }
+        if run.wasCancelled || Task.isCancelled {
+            // `software uninstall` escribe, al parar, el informe parcial de lo ya movido (a la Papelera).
+            if case .softwareUninstall = command,
+                let partial = try? ResponseDecoder.decode(
+                    stdout: result.stdout, stderr: result.stderr, exitCode: result.status, command: command, as: type)
+            {
+                return partial
+            }
+            throw BridgeError.cancelled
+        }
         return try ResponseDecoder.decode(
             stdout: result.stdout, stderr: result.stderr, exitCode: result.status, command: command, as: type)
     }

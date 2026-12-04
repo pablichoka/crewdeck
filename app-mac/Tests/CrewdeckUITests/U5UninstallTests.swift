@@ -354,6 +354,34 @@ func u5Target(bundle: String = "com.acme.foo", source: String = "App") -> Uninst
         #expect(finished == 1 && !flow.lock.isBusy)
     }
 
+    /// Cancelar a mitad: el núcleo devuelve el informe parcial; la hoja lo muestra y «Deshacer» devuelve lo movido.
+    @Test func cancellingMidwayShowsThePartialReportAndUndoRestoresWhatMoved() async throws {
+        let partial = try Contract.decoder.decode(
+            SoftwareUninstall.self,
+            from: Data(
+                """
+                {"mode":"applied","app":{"bundle_id":"com.acme.foo","name":"Foo","path":"/Applications/Foo.app","size_bytes":1000,"running":false},
+                 "items":[
+                  {"path":"/Applications/Foo.app","role":"app","confidence":null,"category":null,"size_bytes":1000,"status":"done","trash_path":"/Users/user/.Trash/Foo.app","detail":null},
+                  {"path":"/Users/user/Library/Caches/a","role":"leftover","confidence":"exacta","category":"caches","size_bytes":10,"status":"done","trash_path":"/Users/user/.Trash/a","detail":null},
+                  {"path":"/Users/user/Library/Caches/b","role":"leftover","confidence":"exacta","category":"caches","size_bytes":10,"status":"pending","trash_path":null,"detail":"cancelado antes de moverlo"}],
+                 "freed_bytes":1010,"homebrew_cask":null,"cancelled":true}
+                """.utf8))
+        let restorer = U5Restorer()
+        let flow = makeFlow(U5Runner(uninstall: { (partial, 143) }), restorer: restorer)
+        await flow.begin(u5Target())
+        flow.confirmText = "DESINSTALAR"
+        await flow.confirm()
+        let outcome = try #require(flow.outcome)
+        #expect(flow.phase == .result && outcome.cancelled)
+        #expect(outcome.moved.map(\.path) == ["/Applications/Foo.app", "/Users/user/Library/Caches/a"])
+        #expect(outcome.skipped.map(\.path) == ["/Users/user/Library/Caches/b"] && outcome.freedBytes == 1010)
+        #expect(flow.canUndo)
+        await flow.undo()
+        #expect(restorer.restored.map(\.from) == ["/Users/user/.Trash/Foo.app", "/Users/user/.Trash/a"])
+        #expect(flow.hasUndone && !flow.canUndo)
+    }
+
     @Test func aLongListKeepsEveryItemAndSummarises() async throws {
         let many = (0..<320).map { ("/Users/user/Library/Caches/com.acme.foo/\($0)", $0 % 7 == 0 ? "compartido" : "probable", $0 % 7 != 0, 100) }
         let report = try u5Leftovers2(items: many)

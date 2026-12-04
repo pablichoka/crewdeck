@@ -71,6 +71,10 @@ public enum ResponseDecoder {
         case 1:
             if case .softwareUninstall = command { return true }
             return false
+        // Desinstalar cancelado (SIGTERM = 143, SIGINT = 130): informe parcial de lo ya movido.
+        case 130, 143:
+            if case .softwareUninstall = command { return true }
+            return false
         case 8, 9: return command == .doctor
         default: return false
         }

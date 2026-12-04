@@ -106,6 +106,26 @@ import Testing
         try await expectDead(pidFile)
     }
 
+    /// Cancelar un `software uninstall` no tira lo ya movido: el núcleo escribe el informe parcial con
+    /// salida 143 y el puente lo entrega (en cualquier otra orden, cancelar sigue siendo `cancelled`).
+    @Test func cancellingAnUninstallDeliversThePartialReport() async throws {
+        let pidFile = Self.scratchFile("pid")
+        defer { try? FileManager.default.removeItem(at: pidFile) }
+        let bridge = Self.bridge("cancel-uninstall", environment: ["STUB_PIDFILE": pidFile.path])
+        let command = Command.softwareUninstall(app: "/Applications/Foo.app", items: [])
+        let task = Task { try await bridge.run(command, as: SoftwareUninstall.self) }
+        for _ in 0..<100 where !FileManager.default.fileExists(atPath: pidFile.path) {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        await bridge.cancel(command)
+        let outcome = try await task.value
+        #expect(outcome.exitCode == 143 && outcome.data.cancelled == true)
+        #expect(outcome.data.items.map(\.status) == [.done, .pending])
+        #expect(outcome.data.items[0].trashPath == "/Users/user/.Trash/Foo.app")
+        try await expectDead(pidFile)
+    }
+
     @Test func passesJsonArgumentsAndFixedPath() async throws {
         let file = Self.scratchFile("args")
         defer { try? FileManager.default.removeItem(at: file) }
