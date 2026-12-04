@@ -218,10 +218,10 @@ struct HangingSoftwareRunner: CrewdeckRunning {
 @MainActor
 func renderWindow<V: View>(_ view: V, size: CGSize, to name: String) async throws {
     let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
-    let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+    let window = QuietWindow.make(size: size)  // fuera de pantalla y sin activar: se pinta, no se ve
     window.appearance = NSAppearance(named: .darkAqua)
     window.contentView = host
-    window.orderFrontRegardless()
+    window.orderBack(nil)
     try await Task.sleep(for: .milliseconds(700))
     host.layoutSubtreeIfNeeded()
     guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds),
@@ -346,7 +346,6 @@ func agentesSnapshots() async throws {
     await failed.probe()
     try shot(failed, "7-resultado-error")
 }
-#endif
 
 /// C10: la ventana REAL (`AppShell` con `NavigationSplitView` en una `NSWindow` titulada), de cada ruta.
 @MainActor
@@ -452,7 +451,6 @@ func u4Snapshots() async throws {
     try render(screenFrame(.cartografo, CartografoScreen(model: old)), size: size, to: "u4-cartografo-cache-obsoleta.png")
 }
 
-#if DEBUG
 // MARK: U5: hoja de «Desinstalar…» del Mayordomo en todos sus estados
 
 /// `crewdeck` de capturas: devuelve los JSON de `leftovers` y `uninstall` que se le den, o se queda esperando.

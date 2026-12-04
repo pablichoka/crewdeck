@@ -1,4 +1,5 @@
 import AppKit
+import CrewdeckFixtures
 import CrewdeckKit
 import SwiftUI
 import Testing
@@ -9,12 +10,6 @@ import Testing
 /// le manda el evento de teclado; Esc entra por el mismo `respond(to:)` que usa `onExitCommand` (AppKit no deja
 /// simular Esc ni leer el foco de SwiftUI sin sesión gráfica en primer plano). Solo cuentan llamadas de prueba.
 @Suite @MainActor struct ConfirmSheetKeysTests {
-    /// Ventana que se da por activa: sin sesión gráfica en primer plano, SwiftUI no aplicaría los atajos.
-    final class KeyWindow: NSWindow {
-        override var canBecomeKey: Bool { true }
-        override var isKeyWindow: Bool { true }
-    }
-
     final class Calls { var confirm = 0; var cancel = 0 }
 
     private func sheet(_ calls: Calls) -> ConfirmSheet {
@@ -23,13 +18,10 @@ import Testing
     }
 
     @Test func returnTriggersCancelAndNeverTheDangerAction() {
-        _ = NSApplication.shared
-        NSApp.setActivationPolicy(.accessory)
         let calls = Calls()
-        let window = KeyWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: sheet(calls))
-        window.makeKeyAndOrderFront(nil)
+        // QuietWindow: fuera de pantalla, sin activar la app; se da por key solo para que SwiftUI aplique atajos.
+        let window = QuietWindow.make(size: CGSize(width: 600, height: 700), styleMask: [.titled], contentView: NSHostingView(rootView: sheet(calls)))
+        window.keyForTests = true
         defer { window.close() }
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         let event = NSEvent.keyEvent(

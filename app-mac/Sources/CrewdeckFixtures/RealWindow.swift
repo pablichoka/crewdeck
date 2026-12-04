@@ -6,20 +6,19 @@ import SwiftUI
 /// `Window` de SwiftUI crea una `NSWindow` titulada, redimensionable y con barra de herramientas unificada.
 @MainActor
 public final class RealWindow {
-    public let window: NSWindow
+    public let window: QuietWindow
     public let host: NSHostingView<AnyView>
 
     public init(models: ScreenModels, route: Route, size: CGSize = CGSize(width: 1200, height: 780)) {
         host = NSHostingView(rootView: AnyView(AppShell(models: models, route: route).frame(minWidth: 960, minHeight: 640)))
-        window = NSWindow(
-            contentRect: NSRect(origin: NSPoint(x: 80, y: 80), size: size),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-            backing: .buffered, defer: false)
+        // Fuera de pantalla y sin activar (QuietWindow): se pinta, no se ve ni roba el foco.
+        window = QuietWindow.make(size: size, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView])
         window.title = "Crewdeck"
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = host
         window.setContentSize(size)
-        window.orderFrontRegardless()
+        window.setFrameOrigin(QuietWindow.offscreenOrigin(for: window.frame.size))
+        window.orderBack(nil)
     }
 
     /// Deja que SwiftUI monte la ventana y pinta el marco entero (barra de título incluida).

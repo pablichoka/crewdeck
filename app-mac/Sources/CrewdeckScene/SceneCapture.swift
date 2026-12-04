@@ -45,17 +45,32 @@ enum SceneCapture {
         return root.path
     }
 
-    /// Captura lo que hay en pantalla bajo la ventana (la hoja es otra ventana hija: `optionIncludingWindow` no la trae).
+    /// Captura el contenido de la ventana y de sus hojas, cada una por el compositor (`optionIncludingWindow`):
+    /// la ventana está fuera de pantalla, así que no vale capturar «lo que hay en pantalla» bajo su rectángulo.
     static func shot(_ window: NSWindow, _ name: String) {
-        let screenHeight = NSScreen.screens.first?.frame.height ?? 0
-        let rect = CGRect(x: window.frame.minX, y: screenHeight - window.frame.maxY, width: window.frame.width, height: window.frame.height)
-        if let image = CGWindowListCreateImage(rect, .optionOnScreenOnly, kCGNullWindowID, [.bestResolution]),
+        func grab(_ w: NSWindow) -> CGImage? {
+            CGWindowListCreateImage(.null, .optionIncludingWindow, CGWindowID(w.windowNumber), [.boundsIgnoreFraming, .bestResolution])
+        }
+        guard let base = grab(window),
+            let ctx = CGContext(
+                data: nil, width: base.width, height: base.height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else {
+            print("sin captura de \(name)")
+            return
+        }
+        let scale = Double(base.width) / window.frame.width
+        ctx.draw(base, in: CGRect(x: 0, y: 0, width: base.width, height: base.height))
+        for sheet in window.sheets {
+            guard let image = grab(sheet) else { continue }
+            let origin = CGPoint(x: (sheet.frame.minX - window.frame.minX) * scale, y: (sheet.frame.minY - window.frame.minY) * scale)
+            ctx.draw(image, in: CGRect(origin: origin, size: CGSize(width: image.width, height: image.height)))
+        }
+        if let image = ctx.makeImage(),
             let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         {
             try? png.write(to: out.appendingPathComponent(name))
             print("\(name) \(image.width)x\(image.height)")
-        } else {
-            print("sin captura de \(name)")
         }
     }
 
@@ -94,8 +109,7 @@ enum SceneCapture {
                 print("sin ventana")
                 exit(1)
             }
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
+            QuietWindow.quieten(window)  // sin NSApp.activate ni makeKeyAndOrderFront: fuera de pantalla
             print("ventana \(window.frame) máscara \(window.styleMask.rawValue) transparente \(window.titlebarAppearsTransparent)")
             dump(window)
             next(window)
@@ -171,10 +185,23 @@ enum SceneCapture {
     }
 }
 
+@MainActor
+final class Quieter: NSObject {
+    static let shared = Quieter()
+    @objc func update(_ note: Notification) {
+        guard let window = note.object as? NSWindow, !window.isSheet, window.level != QuietWindow.level else { return }
+        QuietWindow.quieten(window)
+    }
+}
+
 @main
 struct SceneApp: App {
     init() {
         setvbuf(stdout, nil, _IONBF, 0)
+        // Sin Dock ni activación; toda ventana que cree SwiftUI se aparta de la vista en cuanto se actualiza.
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        NotificationCenter.default.addObserver(
+            Quieter.shared, selector: #selector(Quieter.update(_:)), name: NSWindow.didUpdateNotification, object: nil)
         Fonts.register()
         Task { @MainActor in
             await SceneCapture.models.home.refresh()
