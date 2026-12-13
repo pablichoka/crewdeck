@@ -38,7 +38,7 @@ ya usa.
 ## Conectarlo
 
 Usa la ruta **absoluta** de `crewdeck` (los clientes gráficos no heredan tu `PATH`). Con la instalación estándar es
-`~/.local/bin/crewdeck`; en estos ejemplos, `/Users/pablichoa/.local/bin/crewdeck`.
+`~/.local/bin/crewdeck`; en estos ejemplos, `/Users/tu-usuario/.local/bin/crewdeck`.
 
 **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`; reinicia la app):
 
@@ -46,7 +46,7 @@ Usa la ruta **absoluta** de `crewdeck` (los clientes gráficos no heredan tu `PA
 {
   "mcpServers": {
     "crewdeck": {
-      "command": "/Users/pablichoa/.local/bin/crewdeck",
+      "command": "/Users/tu-usuario/.local/bin/crewdeck",
       "args": ["mcp"]
     }
   }
@@ -56,15 +56,15 @@ Usa la ruta **absoluta** de `crewdeck` (los clientes gráficos no heredan tu `PA
 **Claude Code**:
 
 ```sh
-claude mcp add crewdeck -- /Users/pablichoa/.local/bin/crewdeck mcp
+claude mcp add crewdeck -- /Users/tu-usuario/.local/bin/crewdeck mcp
 ```
 
-**Hermes** (`~/.hermes/config.yaml`, o `hermes mcp add crewdeck --command /Users/pablichoa/.local/bin/crewdeck --args mcp`):
+**Hermes** (`~/.hermes/config.yaml`, o `hermes mcp add crewdeck --command /Users/tu-usuario/.local/bin/crewdeck --args mcp`):
 
 ```yaml
 mcp_servers:
   crewdeck:
-    command: "/Users/pablichoa/.local/bin/crewdeck"
+    command: "/Users/tu-usuario/.local/bin/crewdeck"
     args: ["mcp"]
 ```
 
@@ -124,10 +124,10 @@ Ejemplo ilustrativo de `crewdeck_analyze` (forma real, valores inventados y list
 ```
 
 ```json
-{"content":[{"type":"text","text":"/Users/pablichoa/Downloads: 4.2 GB, 37 entradas."}],
+{"content":[{"type":"text","text":"/Users/tu-usuario/Downloads: 4.2 GB, 37 entradas."}],
  "structuredContent":{"schema_version":1,"kind":"analyze","os":"macos","backend":"mole","data":{
-   "path":"/Users/pablichoa/Downloads","overview":false,"scan_status":"complete","total_bytes":4509715660,
-   "entries":[{"name":"imagenes","path":"/Users/pablichoa/Downloads/imagenes","size_bytes":2100000000,"is_dir":true,
+   "path":"/Users/tu-usuario/Downloads","overview":false,"scan_status":"complete","total_bytes":4509715660,
+   "entries":[{"name":"imagenes","path":"/Users/tu-usuario/Downloads/imagenes","size_bytes":2100000000,"is_dir":true,
      "kind":{"category":"other","label":null,"extension":null},
      "children":[{"name":"foto.png","size_bytes":7340032,"is_dir":false}]}]}},
  "isError":false}
