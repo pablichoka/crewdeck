@@ -42,3 +42,17 @@ scripts/build-linux.sh --arch all --out dist/release
 (Debian arm64 como no root y macOS nativo con `HOME`/`XDG_*` de scratch). Una firma alterada, un `SHA256SUMS` alterado y la ausencia de
 `SHA256SUMS.minisig` se rechazan con salida 6 sin instalar nada. Tras publicar, `crewdeck core status` debe dejar de decir
 `core_package_not_found`.
+
+## Release de binarios `v0.2.0` (y siguientes)
+
+Las releases son inmutables: se crea como **borrador**, se suben los assets, se descargan de vuelta y se comprueba su SHA256 contra `SHA256SUMS`, y solo entonces se publica (ya no se puede cambiar).
+`cargo` del Mac está en `~/.cargo/bin` (no en el `PATH` de las tarjetas). Docker Desktop se arranca con `open -g -j -a Docker`.
+
+```sh
+scripts/build-linux.sh --arch all --out dist/release-0.2.0 --target-dir musl      # Docker, ~2 min
+# macOS nativo (con CARGO_TARGET_DIR fuera del repo) y empaquetado igual que en la R28, con `tar --uid 0 --gid 0`
+# SHA256SUMS de los tres .tar.gz; borrador -> subir assets -> verificar -> publicar (API de GitHub con la credencial de git)
+```
+
+`v0.2.0` publica `crewdeck-0.2.0-{macos-aarch64,linux-aarch64,linux-x86_64}.tar.gz` y `SHA256SUMS` (sin firma). La app de macOS no se publica: sin identidad de firma estable ni notarización.
+`crewdeck core update --check` ya ve Mole 1.77.0 (`tw93/Mole`), que no está en `patches/macos/series.json`: hay que probar los parches (`scripts/update-mole.sh patches V1.77.0`) antes de usarlo.
