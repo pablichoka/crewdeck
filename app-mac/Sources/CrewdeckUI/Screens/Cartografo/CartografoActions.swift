@@ -7,11 +7,6 @@ extension CartografoModel {
         trash.request(items: selectedItems, root: currentPath)
     }
 
-    /// Confirmar la hoja: mueve y quita de la selección lo movido.
-    public func confirmTrash() async {
-        let moved = await trash.confirm()
-        selection.subtract(moved)
-    }
 }
 
 /// Hoja de confirmación de la Papelera (3.9) del Cartógrafo.

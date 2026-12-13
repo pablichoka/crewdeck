@@ -72,6 +72,13 @@ public final class CartografoModel {
     public var finder: any FinderRevealing = WorkspaceFinder()
     /// «Mover a la Papelera…» (I-07); la hoja y las filas movidas.
     public var trash = TrashAction()
+    /// Caché del analizador de Mole: tras mover algo a la Papelera se descartan las entradas de la cadena de carpetas
+    /// (Mole solo ve cambiar la carpeta padre). `nil` en pruebas que no la usan.
+    @ObservationIgnored public var moleCache: MoleAnalyzerCache?
+    /// ¿Existe esta ruta en disco? Quita de la lista lo que Mole aún cuente de una caché rancia. `nil`: no se comprueba.
+    @ObservationIgnored public var pathExists: (@Sendable (String) -> Bool)?
+    /// Reanálisis en segundo plano en curso (tras mover a la Papelera): no cambia la pantalla, solo se indica.
+    public private(set) var isRefreshing = false
 
     public private(set) var currentPath: String?
     public private(set) var phase: Phase = .idle
@@ -234,11 +241,12 @@ public final class CartografoModel {
             return
         }
         let command = Command.analyze(path: path)
+        trash.clearMoved()  // el aviso y el resultado de la Papelera son de la pantalla anterior
         phase = .loading(path: path, since: Date())
         defer { if case .loading = phase { phase = currentPath == nil ? .idle : .loaded } }
         do {
             let outcome = try await runner.run(command, as: Analyze.self)
-            analyses[path] = Analysis(data: outcome.data, at: Date(), accessAtScan: onboarding?.access)
+            analyses[path] = Analysis(data: existing(outcome.data), at: Date(), accessAtScan: onboarding?.access)
             persist(path)
             show(path)
         } catch let bridge as BridgeError {
@@ -316,8 +324,68 @@ public final class CartografoModel {
         await runner.cancel(.analyze(path: path))
     }
 
+    /// Cierra el banner de error (la «x»); lo que se ve debajo sigue siendo el último análisis bueno.
+    public func dismissError() {
+        error = nil
+        failedPath = nil
+    }
+
     public func toggle(_ path: String) {
         if !selection.insert(path).inserted { selection.remove(path) }
+    }
+
+    /// Sin lo que ya no existe en disco (defensa contra una caché de Mole rancia).
+    private func existing(_ data: Analyze) -> Analyze {
+        guard let pathExists else { return data }
+        return data.removingMissing(pathExists)
+    }
+
+    /// Confirmar la hoja de la Papelera y dejar la pantalla al día.
+    ///
+    /// Decisión: actualización local exacta + reanálisis en segundo plano. Local (instantánea): las filas movidas
+    /// desaparecen, el total/treemap/contadores bajan lo que pesaban y la selección se vacía, sin esperar minutos
+    /// a Mole. Reanálisis (la verdad): corrige lo que lo local no sabe (nº de ficheros de una carpeta, lo que
+    /// cambió fuera de Crewdeck), sin pantalla de carga ni perder el desplazamiento (no cambia `phase`).
+    public func confirmTrash() async {
+        let sizes = Dictionary(trash.pending?.items.map { ($0.path, $0.size) } ?? [], uniquingKeysWith: { first, _ in first })
+        let removed = await trash.confirm()
+        selection.subtract(removed)
+        guard !removed.isEmpty, let path = currentPath else { return }
+        forget(removed, sizes: sizes)
+        await reanalyzeQuietly(path, forgetting: removed)
+    }
+
+    /// Quita lo movido del análisis de esta carpeta, borra lo que ya no vale (dentro de lo movido y los ancestros,
+    /// cuyos totales cambian) de memoria y de la caché en disco, y guarda la carpeta actual ya al día.
+    func forget(_ removed: Set<String>, sizes: [String: Int]) {
+        for key in Array(analyses.keys) {
+            if removed.contains(where: { Analyze.isInside(key, $0) }) {
+                analyses[key] = nil  // lo movido o dentro de ello: ya no existe
+                cache?.remove(screen: .cartografo, path: key)
+            } else if removed.contains(where: { Analyze.isInside($0, key) }) {
+                if key == currentPath, let analysis = analyses[key] {
+                    analyses[key] = Analysis(
+                        data: analysis.data.removing(removed, sizes: sizes), at: analysis.at, accessAtScan: analysis.accessAtScan)
+                    persist(key)
+                } else {
+                    analyses[key] = nil  // ancestro: su total cambió; se reanaliza al abrirlo
+                    cache?.remove(screen: .cartografo, path: key)
+                }
+            }
+        }
+        moleCache?.invalidateAncestry(of: Array(removed))
+    }
+
+    private func reanalyzeQuietly(_ path: String, forgetting removed: Set<String>) async {
+        guard !isRefreshing, !isLoading else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        guard let outcome = try? await runner.run(.analyze(path: path), as: Analyze.self) else { return }
+        // Si se cambió de carpeta mientras tanto, el resultado se guarda igual para cuando se vuelva.
+        let data = existing(outcome.data).removing(removed)
+        analyses[path] = Analysis(data: data, at: Date(), accessAtScan: onboarding?.access)
+        persist(path)
+        if currentPath == path { selection = selection.filter { sel in data.entries.contains { $0.path == sel } || (data.largeFiles ?? []).contains { $0.path == sel } } }
     }
 
     public func revealSelection() {
@@ -325,6 +393,7 @@ public final class CartografoModel {
     }
 
     private func show(_ path: String) {
+        if currentPath != path { trash.clearMoved() }
         currentPath = path
         selection = []
         error = nil

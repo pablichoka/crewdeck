@@ -24,10 +24,16 @@ extension Presentacion.Severity {
 public struct ErrorBanner: View {
     let presentacion: Presentacion
     let onRetry: (() -> Void)?
+    let onDismiss: (() -> Void)?
 
-    public init(_ presentacion: Presentacion, onRetry: (() -> Void)? = nil) {
+    /// Alto máximo del texto: el banner no crece sin límite (el detalle entero va en «Copiar detalle» y en la ayuda).
+    public static let messageLines = 2
+    public static let hintLines = 2
+
+    public init(_ presentacion: Presentacion, onRetry: (() -> Void)? = nil, onDismiss: (() -> Void)? = nil) {
         self.presentacion = presentacion
         self.onRetry = onRetry
+        self.onDismiss = onDismiss
     }
 
     public var body: some View {
@@ -40,12 +46,16 @@ public struct ErrorBanner: View {
                 Text(presentacion.message)
                     .font(Typography.body)
                     .foregroundStyle(Theme.text)
+                    .lineLimit(Self.messageLines)
                     .fixedSize(horizontal: false, vertical: true)
                 if let hint = presentacion.hint {
                     Text(hint)
                         .font(Typography.mono(12))
                         .foregroundStyle(Theme.muted)
+                        .lineLimit(Self.hintLines)
+                        .truncationMode(.middle)
                         .textSelection(.enabled)
+                        .help(hint)
                 }
             }
             Spacer(minLength: 12)
@@ -55,8 +65,17 @@ public struct ErrorBanner: View {
             if presentacion.canCopyDetail {
                 Button("Copiar detalle") { copy() }.buttonStyle(CrewButtonStyle(accent: color))
             }
+            if let onDismiss {
+                Button(action: onDismiss) {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.muted)
+                        .frame(width: 22, height: 22).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cerrar aviso")
+                .help("Cerrar aviso")
+            }
         }
-        .padding(12)
+        .padding(10)
         .background(Theme.surface)
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.6), lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 8))

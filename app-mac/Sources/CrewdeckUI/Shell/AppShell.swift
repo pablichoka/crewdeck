@@ -70,6 +70,25 @@ public struct RouteContent: View {
     }
 
     public var body: some View {
+        // Guarda de tamaño: la pantalla mide EXACTAMENTE lo que deja la ventana (`GeometryReader` no tiene tamaño
+        // ideal). Sin ella, una pantalla cuyo contenido pida más alto que la ventana empujaba la columna de
+        // contenido fuera de la ventana y la barra lateral se quedaba vacía (F3). Lo que no cabe se recorta, no desborda.
+        Group {
+            if SnapshotMode.natural {
+                screen  // pruebas de alto natural: se mide el contenido sin la guarda
+            } else {
+                GeometryReader { proxy in
+                    screen
+                        .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                        .clipped()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.background)
+    }
+
+    private var screen: some View {
         Group {
             switch route {
             case .home: HomeScreen(model: models.home)
@@ -82,8 +101,6 @@ public struct RouteContent: View {
             case .diagnostico: DiagnosticoScreen(model: models.diagnostico)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
     }
 }
 
@@ -189,7 +206,11 @@ public struct AppShell: View {
 
     public init(runner: any CrewdeckRunning) {
         _route = State(initialValue: .home)
-        _models = State(initialValue: ScreenModels(runner: runner, cache: ResultCache.live()))
+        let models = ScreenModels(runner: runner, cache: ResultCache.live())
+        // Solo la app real: descarta la caché de Mole tras mover a la Papelera y quita de la lista lo que ya no existe.
+        models.cartografo.moleCache = .live()
+        models.cartografo.pathExists = { FileManager.default.fileExists(atPath: $0) }
+        _models = State(initialValue: models)
     }
 
     /// Pruebas y capturas: mismos modelos ya cargados y ruta inicial elegida.
