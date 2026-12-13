@@ -41,3 +41,20 @@ Antes (4-dic-2026, pantallas 3440×1440 + 1800×1169): `swift test` 14 ventanas 
 `CrewdeckSnapshots` 20 (hasta 3 s), `CrewdeckScene` 3 (una durante 25 s). Después: 0 en todo.
 
 Ejecútalo tras tocar cualquier código que cree ventanas.
+
+## Maquetación en la ventana real (F3)
+
+`app-mac/scripts/f3-scene.sh <carpeta>` ejecuta `CrewdeckScene` con `SCENE_F3=1` (la escena `Window` de verdad, fuera de
+pantalla, sin activar): Cartógrafo con 0/1/2 banners, hoja abierta/cerrada y 1200×1072, 1200×800 y el mínimo
+(960×692), y las 8 pantallas con su banner de error a alto bajo. Mide sobre la captura compuesta que la barra lateral
+tiene sus filas, la cabecera su título y la barra de acciones («Mover a la Papelera…») queda dentro de la ventana
+(≥ 12 pt sobre el borde). Antes de F3: 9 de 18 casos de Cartógrafo fallaban (barra lateral vacía con 1–2 banners a
+cualquier alto). Después: 34 de 34. (Se usa la variable de entorno y no `--f3` porque AppKit/SwiftUI se tragan los
+argumentos con guiones y la ventana no llegaba a crearse.)
+
+Patrón: `ScreenFrame` (cabecera + avisos fijos, región central que se encoge y desplaza, barra de acciones fija) y
+`RouteContent` (guarda de tamaño: la pantalla mide exactamente lo que deja la ventana y recorta lo que no cabe).
+`ErrorBanner` es compacto (2 líneas de mensaje, 2 de detalle; el detalle entero va en «Copiar detalle») y admite «x».
+
+La prueba con la Papelera REAL (`F3TrashFlowTests.fullFlowWithRealFileManagerTrasher`) deja ficheros en la Papelera del
+usuario, así que solo corre con `CREWDECK_REAL_TRASH=1` (nombre `crewdeck-f3-probe-<uuid>`).

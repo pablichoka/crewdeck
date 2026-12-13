@@ -12,7 +12,8 @@ import SwiftUI
 ///   CrewdeckScene --out <carpeta>
 @MainActor
 enum SceneCapture {
-    static let models = ScreenModels(runner: FixtureRunner(platform: "macos", overrides: [.software: "software-real"]))
+    static let models = ScreenModels(runner: GateRunner(FixtureRunner(platform: "macos", overrides: [.software: "software-real"])))
+    static var f3Mode: Bool { ProcessInfo.processInfo.environment["SCENE_F3"] != nil }
     static var queue: [Route] = Route.allCases
     static var collapsed = false
 
@@ -110,6 +111,10 @@ enum SceneCapture {
                 exit(1)
             }
             QuietWindow.quieten(window)  // sin NSApp.activate ni makeKeyAndOrderFront: fuera de pantalla
+            if f3Mode {
+                Task { @MainActor in await F3Layout.run(window) }
+                return
+            }
             print("ventana \(window.frame) máscara \(window.styleMask.rawValue) transparente \(window.titlebarAppearsTransparent)")
             dump(window)
             next(window)
