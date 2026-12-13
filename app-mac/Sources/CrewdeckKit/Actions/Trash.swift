@@ -6,11 +6,29 @@ public protocol Trasher: Sendable {
     func trash(_ url: URL) throws
 }
 
+/// La ruta ya no existe: no es un fallo, el objetivo (que no esté) ya se cumple.
+public struct TrashAlreadyGone: Error, Equatable, Sendable {
+    public let path: String
+    public init(path: String) { self.path = path }
+}
+
 public struct FileManagerTrasher: Trasher {
     public init() {}
 
+    private static func exists(_ path: String) -> Bool {
+        // `attributesOfItem` no sigue enlaces: un enlace roto también cuenta como existente.
+        (try? FileManager.default.attributesOfItem(atPath: path)) != nil
+    }
+
     public func trash(_ url: URL) throws {
-        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        guard Self.exists(url.path) else { throw TrashAlreadyGone(path: url.path) }
+        do {
+            try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        } catch {
+            // Si falló porque desapareció entre medias (otro proceso, Finder), tampoco es un fallo.
+            if !Self.exists(url.path) { throw TrashAlreadyGone(path: url.path) }
+            throw error
+        }
     }
 }
 
@@ -99,7 +117,7 @@ public struct TrashPolicy: Sendable {
     }
 }
 
-/// Estado de «Mover a la Papelera…» del Cartógrafo: hoja, ejecución y filas movidas.
+/// Estado de «Mover a la Papelera…» del Cartógrafo: hoja, ejecución y resultado.
 @Observable @MainActor
 public final class TrashAction {
     public struct Pending: Equatable, Sendable {
@@ -116,12 +134,18 @@ public final class TrashAction {
     public var trasher: any Trasher
     public var home: String
     public let lock: DestructiveLock
+    /// Cuánto se queda un aviso informativo antes de irse solo (los de error y peligro no se van solos).
+    public var noticeLifetime: Duration = .seconds(6)
 
     public private(set) var pending: Pending?
+    /// Lo que se movió a la Papelera en la última confirmación.
     public private(set) var moved: Set<String> = []
+    /// Lo que ya no existía al confirmar (no es un fallo: ya estaba fuera).
+    public private(set) var gone: Set<String> = []
     public private(set) var failures: [String: String] = [:]
     public private(set) var notice: Presentacion?
     public private(set) var isRunning = false
+    @ObservationIgnored private var noticeClock: Task<Void, Never>?
 
     public init(trasher: any Trasher = FileManagerTrasher(), home: String = NSHomeDirectory(), lock: DestructiveLock = .shared) {
         self.trasher = trasher
@@ -129,16 +153,33 @@ public final class TrashAction {
         self.lock = lock
     }
 
+    /// Muestra un aviso; los informativos se retiran solos.
+    private func show(_ presentation: Presentacion?) {
+        noticeClock?.cancel()
+        notice = presentation
+        guard let presentation, presentation.severity == .info else { return }
+        let lifetime = noticeLifetime
+        noticeClock = Task { [weak self] in
+            try? await Task.sleep(for: lifetime)
+            guard !Task.isCancelled else { return }
+            self?.notice = nil
+        }
+    }
+
+    /// Cierra el aviso (la «x» del banner).
+    public func dismissNotice() { show(nil) }
+
     /// Abre la hoja si todo lo marcado se puede mover; si algo no, no se mueve nada y se explica por qué.
     public func request(items: [(path: String, size: Int)], root: String?) {
-        notice = nil
+        show(nil)
         guard !items.isEmpty, !isRunning else { return }
         let policy = TrashPolicy(home: home, root: root)
         for item in items {
             do { try policy.check(item.path) } catch let refusal as TrashRefusal {
-                notice = Presentacion(
-                    style: .banner, severity: .warning,
-                    message: "No se puede mover «\((item.path as NSString).lastPathComponent)» a la Papelera.", hint: refusal.text)
+                show(
+                    Presentacion(
+                        style: .banner, severity: .warning,
+                        message: "No se puede mover «\((item.path as NSString).lastPathComponent)» a la Papelera.", hint: refusal.text))
                 return
             } catch { return }
         }
@@ -149,20 +190,33 @@ public final class TrashAction {
 
     public func dismiss() { pending = nil }
 
-    /// Olvida las filas movidas (al volver a analizar ya no salen).
+    /// Olvida el resultado anterior (al cambiar de carpeta o volver a analizar).
     public func clearMoved() {
         moved = []
+        gone = []
         failures = [:]
-        notice = nil
+        show(nil)
     }
 
-    /// Mueve lo de la hoja; devuelve las rutas movidas. Una sola destructiva a la vez (I-06).
+    /// Texto del fallo de un elemento: su nombre, la ruta completa y el motivo del sistema (copiable entero).
+    static func failureText(path: String, error: Error) -> String {
+        let name = (path as NSString).lastPathComponent
+        let ns = error as NSError
+        var reason = error.localizedDescription
+        if ns.domain != "CrewdeckKit.TrashRefusal", !(error is TrashRefusal) {
+            reason += " [\(ns.domain) \(ns.code)]"
+            if let file = ns.userInfo[NSFilePathErrorKey] as? String, file != path { reason += " (el sistema nombra: \(file))" }
+        }
+        return "«\(name)» (\(path)): \(reason)"
+    }
+
+    /// Mueve lo de la hoja; devuelve las rutas que ya no están (movidas o que ya no existían). Una sola destructiva a la vez (I-06).
     @discardableResult
     public func confirm() async -> Set<String> {
         guard let pending, !isRunning else { return [] }
         self.pending = nil
         guard lock.acquire("Cartógrafo") else {
-            notice = Presentacion(style: .banner, severity: .info, message: lock.busyMessage())
+            show(Presentacion(style: .banner, severity: .info, message: lock.busyMessage()))
             return []
         }
         defer { lock.release("Cartógrafo") }
@@ -171,6 +225,7 @@ public final class TrashAction {
         let policy = TrashPolicy(home: home, root: pending.root)
         let trasher = self.trasher
         var done: Set<String> = []
+        var absent: Set<String> = []
         var failed: [String: String] = [:]
         for item in pending.items {
             do {
@@ -179,25 +234,42 @@ public final class TrashAction {
                 try await Task.detached { try trasher.trash(url) }.value
                 done.insert(item.path)
             } catch let refusal as TrashRefusal {
-                failed[item.path] = refusal.text
+                failed[item.path] = "«\((item.path as NSString).lastPathComponent)» (\(item.path)): \(refusal.text)"
+            } catch is TrashAlreadyGone {
+                absent.insert(item.path)
             } catch {
-                failed[item.path] = error.localizedDescription
+                failed[item.path] = Self.failureText(path: item.path, error: error)
             }
         }
-        moved.formUnion(done)
-        failures.merge(failed) { _, new in new }
-        for path in done { failures[path] = nil }
+        moved = done
+        gone = absent
+        failures = failed
+        let removed = done.union(absent)
         if failed.isEmpty {
-            let noun = done.count == 1 ? "1 elemento movido" : "\(done.count) elementos movidos"
-            notice = Presentacion(
-                style: .banner, severity: .info,
-                message: "\(noun) a la Papelera. Puedes recuperarlos desde ella. Vuelve a analizar para ver el espacio nuevo.")
+            show(Self.successNotice(moved: done.count, gone: absent.count, names: pending.items.filter { absent.contains($0.path) }))
         } else {
-            notice = Presentacion(
-                style: .banner, severity: .danger,
-                message: "No se pudieron mover \(failed.count) de \(pending.items.count) elementos.",
-                hint: failed.values.sorted().first, canCopyDetail: true)
+            let total = pending.items.count
+            let first = failed.keys.sorted().first.map { (($0 as NSString).lastPathComponent) } ?? ""
+            let message =
+                total == 1
+                ? "No se pudo mover «\(first)» a la Papelera."
+                : "No se pudieron mover \(failed.count) de \(total) elementos."
+            show(
+                Presentacion(
+                    style: .banner, severity: .danger, message: message,
+                    hint: failed.keys.sorted().compactMap { failed[$0] }.joined(separator: "\n"), canCopyDetail: true))
         }
-        return done
+        return removed
+    }
+
+    static func successNotice(moved: Int, gone: Int, names: [Item]) -> Presentacion {
+        var parts: [String] = []
+        if moved > 0 { parts.append(moved == 1 ? "1 elemento movido a la Papelera." : "\(moved) elementos movidos a la Papelera.") }
+        if gone > 0 {
+            let who = names.count == 1 ? "«\((names[0].path as NSString).lastPathComponent)» ya no estaba" : "\(gone) elementos ya no estaban"
+            parts.append("\(who): se ha quitado de la lista.")
+        }
+        if moved > 0 { parts.append("Puedes recuperarlos desde la Papelera.") }
+        return Presentacion(style: .banner, severity: .info, message: parts.joined(separator: " "))
     }
 }

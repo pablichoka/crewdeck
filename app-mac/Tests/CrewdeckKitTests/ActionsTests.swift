@@ -10,10 +10,16 @@ final class FakeTrasher: Trasher, @unchecked Sendable {
     private let lock = NSLock()
     private var urls: [URL] = []
     private var failingPaths: Set<String> = []
+    private var gonePaths: Set<String> = []
 
     struct Failure: Error, LocalizedError { var errorDescription: String? { "sin permiso" } }
 
     var trashed: [URL] { lock.withLock { urls } }
+    /// Rutas que «ya no existían» al intentar moverlas.
+    var gone: Set<String> {
+        get { lock.withLock { gonePaths } }
+        set { lock.withLock { gonePaths = newValue } }
+    }
     var failing: Set<String> {
         get { lock.withLock { failingPaths } }
         set { lock.withLock { failingPaths = newValue } }
@@ -21,6 +27,7 @@ final class FakeTrasher: Trasher, @unchecked Sendable {
 
     func trash(_ url: URL) throws {
         lock.withLock { urls.append(url) }
+        if gone.contains(url.path) { throw TrashAlreadyGone(path: url.path) }
         if failing.contains(url.path) { throw Failure() }
     }
 }
@@ -209,8 +216,52 @@ final class FakeTrasher: Trasher, @unchecked Sendable {
         trash.request(items: [("/Users/test/Downloads/a", 1), ("/Users/test/Downloads/b", 2)], root: "/Users/test/Downloads")
         let moved = await trash.confirm()
         #expect(moved == ["/Users/test/Downloads/a"])
-        #expect(trash.failures["/Users/test/Downloads/b"] == "sin permiso")
-        #expect(trash.notice?.severity == .danger)
+        let failure = trash.failures["/Users/test/Downloads/b"] ?? ""
+        #expect(failure.hasPrefix("«b» (/Users/test/Downloads/b): sin permiso"))  // nombre, ruta completa y motivo
+        #expect(trash.notice?.severity == .danger && trash.notice?.canCopyDetail == true)
+        #expect(trash.notice?.message == "No se pudieron mover 1 de 2 elementos.")
+        #expect(trash.notice?.hint?.contains("/Users/test/Downloads/b") == true)  // el detalle copiable lleva la ruta
+    }
+
+    @Test func aSingleFailureNamesTheRightItem() async {
+        let trasher = FakeTrasher()
+        trasher.failing = ["/Users/test/Downloads/random_stuff"]
+        let trash = action(trasher)
+        trash.request(items: [("/Users/test/Downloads/random_stuff", 2)], root: "/Users/test/Downloads")
+        _ = await trash.confirm()
+        #expect(trash.notice?.message == "No se pudo mover «random_stuff» a la Papelera.")
+    }
+
+    /// Lo que ya no existe no es un fallo: se da por quitado, con un aviso neutro.
+    @Test func anItemThatIsAlreadyGoneIsNotAFailure() async {
+        let trasher = FakeTrasher()
+        trasher.gone = ["/Users/test/Downloads/b"]
+        let trash = action(trasher)
+        trash.request(items: [("/Users/test/Downloads/a", 1), ("/Users/test/Downloads/b", 2)], root: "/Users/test/Downloads")
+        let removed = await trash.confirm()
+        #expect(removed == ["/Users/test/Downloads/a", "/Users/test/Downloads/b"])
+        #expect(trash.moved == ["/Users/test/Downloads/a"] && trash.gone == ["/Users/test/Downloads/b"])
+        #expect(trash.failures.isEmpty)
+        #expect(trash.notice?.severity == .info)
+        #expect(trash.notice?.message.contains("«b» ya no estaba") == true)
+    }
+
+    @Test func infoNoticesLeaveByThemselvesAndErrorsStay() async throws {
+        let trasher = FakeTrasher()
+        let trash = action(trasher)
+        trash.noticeLifetime = .milliseconds(40)
+        trash.request(items: [("/Users/test/Downloads/a", 1)], root: "/Users/test/Downloads")
+        _ = await trash.confirm()
+        #expect(trash.notice?.severity == .info)
+        for _ in 0..<100 where trash.notice != nil { try await Task.sleep(for: .milliseconds(50)) }  // con carga, hasta 5 s
+        #expect(trash.notice == nil)
+        trasher.failing = ["/Users/test/Downloads/b"]
+        trash.request(items: [("/Users/test/Downloads/b", 1)], root: "/Users/test/Downloads")
+        _ = await trash.confirm()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(trash.notice?.severity == .danger)  // un error no se retira solo
+        trash.dismissNotice()
+        #expect(trash.notice == nil)
     }
 
     @Test func trashIsRejectedWhileAnotherDestructiveRuns() async {
