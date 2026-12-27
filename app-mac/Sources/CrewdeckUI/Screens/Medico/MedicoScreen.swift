@@ -80,18 +80,16 @@ public struct MedicoScreen: View {
     private var header: some View {
         HStack(spacing: 14) {
             Monigote(id: "medico", accent: accent, size: Monigote.headerSize)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Route.medico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
-                Text(Route.medico.summary).font(Typography.secondary).foregroundStyle(Theme.muted)
-            }
+            Text(Route.medico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
             Spacer()
-            Text(model.isPaused ? "En pausa" : "Cada 10 s")
-                .font(Typography.mono(11))
-                .foregroundStyle(model.isPaused ? Theme.warning : Theme.muted)
-            Button(model.isPaused ? "Reanudar" : "Pausar") { Task { await model.togglePause() } }
-                .buttonStyle(CrewButtonStyle(accent: accent))
-            Button("Actualizar") { Task { await model.refresh() } }
-                .buttonStyle(CrewButtonStyle(accent: accent))
+            if model.isPaused { MedicoChip(text: "EN PAUSA", color: Theme.warning) }
+            IconButton(
+                title: model.isPaused ? "Reanudar" : "Pausar (se lee cada 10 s)",
+                symbol: model.isPaused ? "play.fill" : "pause.fill", accent: accent
+            ) { Task { await model.togglePause() } }
+            IconButton(title: "Actualizar (⌘R)", symbol: "arrow.clockwise", accent: accent) {
+                Task { await model.refresh() }
+            }
         }
     }
 
@@ -111,7 +109,7 @@ public struct MedicoScreen: View {
         MedicoCard(title: "SALUD", fill: true) {
             HStack(spacing: 14) {
                 MedicoRing(fraction: Double(score) / 100, color: MedicoFormat.healthColor(score), text: "\(score)")
-                    .frame(width: 76, height: 76)
+                    .frame(width: 82, height: 82)
                 if let message {
                     Text(MedicoFormat.spanish(message)).font(Typography.secondary).foregroundStyle(Theme.muted)
                 }
@@ -125,19 +123,17 @@ public struct MedicoScreen: View {
                 MedicoRing(
                     fraction: cpu.usagePercent / 100, color: accent, text: String(Int(cpu.usagePercent.rounded())) + "%"
                 )
-                .frame(width: 76, height: 76)
-                VStack(alignment: .leading, spacing: 4) {
+                .frame(width: 82, height: 82)
+                VStack(alignment: .leading, spacing: 8) {
+                    Fact(
+                        symbol: "cpu", value: "\(cpu.coreCount ?? cpu.logicalCpus)",
+                        tip: cpu.coreCount != nil ? "Núcleos" : "CPU lógicas")
                     if let l1 = cpu.load1, let l5 = cpu.load5, let l15 = cpu.load15 {
-                        Text("Carga").font(Typography.secondary).foregroundStyle(Theme.muted)
-                        Text([l1, l5, l15].map { MedicoFormat.decimal($0, digits: 2) }.joined(separator: " "))
-                            .font(Typography.mono(11.5))
-                            .foregroundStyle(Theme.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                        let loads = [l1, l5, l15].map { MedicoFormat.decimal($0, digits: 2) }
+                        Fact(
+                            symbol: "gauge.with.needle", value: loads[0],
+                            tip: "Carga media (1, 5 y 15 min): \(loads.joined(separator: " · "))")
                     }
-                    Text(cpu.coreCount.map { "\($0) núcleos" } ?? "\(cpu.logicalCpus) CPU lógicas")
-                        .font(Typography.secondary)
-                        .foregroundStyle(Theme.muted)
                 }
             }
         }
@@ -162,9 +158,9 @@ public struct MedicoScreen: View {
                     .font(Typography.mono(11.5))
                     .foregroundStyle(Theme.muted)
                 if let swapUsed = memory.swapUsedBytes, let swapTotal = memory.swapTotalBytes, swapTotal > 0 {
-                    Text("Intercambio \(Bytes.format(swapUsed)) de \(Bytes.format(swapTotal))")
-                        .font(Typography.mono(10.5))
-                        .foregroundStyle(Theme.muted)
+                    Fact(
+                        symbol: "arrow.left.arrow.right", value: Bytes.format(swapUsed),
+                        tip: "Intercambio en disco: \(Bytes.format(swapUsed)) de \(Bytes.format(swapTotal))")
                 }
             }
         }
@@ -175,16 +171,29 @@ public struct MedicoScreen: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(disks.prefix(3).enumerated()), id: \.offset) { _, disk in
                     let used = disk.totalBytes > 0 ? 1 - Double(disk.freeBytes) / Double(disk.totalBytes) : 0
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(disk.mount).font(Typography.mono(11.5, semibold: true)).foregroundStyle(Theme.text)
-                            if disk.external == true { MedicoChip(text: "EXTERNO", color: Theme.info) }
-                            Spacer()
+                    VStack(alignment: .leading, spacing: 8) {
+                        // El disco de arranque no necesita nombre; los demás, el de su volumen.
+                        if disk.mount != "/" {
+                            Fact(
+                                symbol: disk.external == true ? "externaldrive" : "internaldrive",
+                                value: (disk.mount as NSString).lastPathComponent, tip: disk.mount, color: Theme.text)
                         }
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(Bytes.format(disk.freeBytes))
+                                .font(Typography.mono(18, semibold: true))
+                                .foregroundStyle(Theme.text)
+                            Text("libres").font(Typography.secondary).foregroundStyle(Theme.muted)
+                        }
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         MedicoBar(fraction: used, color: MedicoFormat.usageColor(used))
-                        Text("\(Bytes.format(disk.freeBytes)) libres de \(Bytes.format(disk.totalBytes))")
-                            .font(Typography.mono(11))
-                            .foregroundStyle(Theme.muted)
+                        Fact(
+                            symbol: "internaldrive", value: Bytes.format(disk.totalBytes), tip: "Capacidad total")
+                        if let purgeable = disk.purgeableBytes {
+                            Fact(
+                                symbol: "arrow.3.trianglepath", value: "+\(Bytes.format(purgeable))",
+                                tip: "Purgable: macOS lo libera solo cuando le hace falta. Finder lo cuenta como libre.")
+                        }
                     }
                 }
                 if disks.isEmpty {
@@ -201,12 +210,12 @@ public struct MedicoScreen: View {
             VStack(spacing: 14) {
                 processes(status.topProcesses)
                 if let peripherals = status.peripherals, !peripherals.isEmpty { peripheralList(peripherals) }
+                equipment(status)
             }
             VStack(spacing: 14) {
                 if let batteries = status.batteries, !batteries.isEmpty { batteryCard(batteries) }
                 if !status.gpu.isEmpty { gpuCard(status.gpu) }
                 if let bluetooth = status.bluetooth, !bluetooth.isEmpty { bluetoothCard(bluetooth) }
-                equipment(status)
             }
         }
     }
@@ -225,11 +234,11 @@ public struct MedicoScreen: View {
                         Text(MedicoFormat.percent(process.cpuPercent))
                             .font(Typography.mono(11.5))
                             .foregroundStyle(accent)
-                            .frame(width: 70, alignment: .trailing)
+                            .frame(width: 88, alignment: .trailing)
                         Text(MedicoFormat.bytes(process.memoryBytes) ?? "")
                             .font(Typography.mono(11.5))
                             .foregroundStyle(Theme.muted)
-                            .frame(width: 70, alignment: .trailing)
+                            .frame(width: 88, alignment: .trailing)
                     }
                 }
                 if list.isEmpty {
@@ -269,16 +278,18 @@ public struct MedicoScreen: View {
                             }
                         }
                         MedicoBar(fraction: battery.percent / 100, color: accent)
-                        let facts = [
-                            battery.health.map { "Salud \(MedicoFormat.spanish($0))" },
-                            battery.cycleCount.map { "\($0) ciclos" },
-                            battery.capacityPercent.map { "Capacidad \($0) %" },
-                        ].compactMap { $0 }
-                        if !facts.isEmpty {
-                            Text(facts.joined(separator: " · "))
-                                .font(Typography.mono(11))
-                                .foregroundStyle(Theme.muted)
+                        HStack(spacing: 18) {
+                            if let health = battery.health {
+                                Fact(symbol: "heart", value: MedicoFormat.spanish(health), tip: "Salud de la batería")
+                            }
+                            if let cycles = battery.cycleCount {
+                                Fact(symbol: "arrow.triangle.2.circlepath", value: "\(cycles)", tip: "Ciclos de carga")
+                            }
+                            if let capacity = battery.capacityPercent {
+                                Fact(symbol: "battery.100", value: "\(capacity) %", tip: "Capacidad respecto a la de fábrica")
+                            }
                         }
+                        .padding(.top, 4)
                     }
                 }
             }
@@ -292,10 +303,10 @@ public struct MedicoScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(MedicoFormat.spanish(gpu.name)).font(Typography.secondary).foregroundStyle(Theme.text)
                         // Con `note`, el uso es el marcador de Mole y no una medida.
-                        if gpu.note == nil, let usage = gpu.usagePercent {
+                        if gpu.note == nil || gpu.note?.hasPrefix("sppci_") == true, let usage = gpu.usagePercent {
                             Text(MedicoFormat.percent(usage)).font(Typography.mono(11.5)).foregroundStyle(Theme.muted)
                         }
-                        if let note = gpu.note {
+                        if let note = gpu.note, !note.hasPrefix("sppci_") {
                             Text(MedicoFormat.spanish(note)).font(Typography.mono(11)).foregroundStyle(Theme.muted)
                         }
                     }
@@ -416,7 +427,7 @@ struct MedicoChart: View {
     let accent: Color
 
     var body: some View {
-        MedicoCard(title: "CPU Y MEMORIA · ÚLTIMAS \(MedicoModel.historyLimit) MUESTRAS") {
+        MedicoCard(title: "CPU Y MEMORIA") {
             VStack(alignment: .leading, spacing: 8) {
                 GeometryReader { proxy in
                     ZStack {
@@ -433,9 +444,6 @@ struct MedicoChart: View {
                     legend("CPU", color: accent, value: history.last?.cpu)
                     legend("Memoria", color: Theme.info, value: history.last?.memory)
                     Spacer()
-                    Text("\(history.count) de \(MedicoModel.historyLimit)")
-                        .font(Typography.mono(11))
-                        .foregroundStyle(Theme.faint)
                 }
             }
         }

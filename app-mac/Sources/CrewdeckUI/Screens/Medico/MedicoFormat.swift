@@ -70,14 +70,11 @@ extension Status {
             ("Sistema", hardware.osVersion ?? platform),
             ("Modelo", hardware.model),
             ("Procesador", hardware.cpuModel),
-            ("Memoria", hardware.totalRam),
-            ("Disco", hardware.diskSize),
             ("Pantalla", hardware.refreshRate),
             ("Encendido", MedicoFormat.uptime(uptimeSeconds)),
             ("Procesos", procs.map(String.init)),
             ("Temperatura", temperatureC.map { MedicoFormat.decimal($0) + " °C" }),
             ("Último reinicio", restartReason),
-            ("Lectura", collectedAt),
         ]
         return rows.compactMap { row in row.1.map { (row.0, $0) } }
     }
