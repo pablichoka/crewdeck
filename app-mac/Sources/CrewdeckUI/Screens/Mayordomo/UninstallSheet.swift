@@ -35,11 +35,11 @@ import SwiftUI
 /// Hoja de «Desinstalar…» del Mayordomo, con el estilo de la de confirmación del Barrendero: restos agrupados
 /// por confianza con casillas, aviso de la Papelera, texto `DESINSTALAR` y «Cancelar» como botón por defecto.
 public struct UninstallSheet: View {
-    public static let width: CGFloat = 640
+    public static let width: CGFloat = 700
     /// Alto máximo de la lista de restos; pasado eso se desplaza.
-    public static let maxListHeight: CGFloat = 230
-    static let rowHeight: CGFloat = 30
-    static let headerHeight: CGFloat = 26
+    public static let maxListHeight: CGFloat = 260
+    static let rowHeight: CGFloat = 34
+    static let headerHeight: CGFloat = 30
 
     let flow: UninstallFlow
     let actions: UninstallSheetActions
@@ -143,13 +143,11 @@ public struct UninstallSheet: View {
             Text(DiskAccessText.title(flow.diskAdvice) ?? "Falta el Acceso total al disco")
                 .font(Typography.ui(15, semibold: true)).foregroundStyle(Theme.warning)
             Text(
-                "Para mover una app y sus restos a la Papelera, macOS exige que Crewdeck tenga Acceso total al disco. "
-                    + (flow.diskAdvice == .ask
-                        ? "Ajustes del Sistema → Privacidad y seguridad → Acceso total al disco: activa Crewdeck y vuelve a pulsar «Comprobar de nuevo»."
-                        : (DiskAccessText.steps(flow.diskAdvice) ?? "")))
-                .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-            Text("Mientras no lo tenga, Crewdeck no intenta desinstalar nada.")
-                .font(Typography.secondary).foregroundStyle(Theme.muted)
+                flow.diskAdvice == .ask
+                    ? "Ajustes → Privacidad y seguridad → Acceso total al disco → Crewdeck"
+                    : (DiskAccessText.steps(flow.diskAdvice) ?? "")
+            )
+            .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 Spacer()
                 Button("Abrir Ajustes") { actions.openSettings() }.buttonStyle(CrewButtonStyle(accent: accent))
@@ -167,13 +165,10 @@ public struct UninstallSheet: View {
     }
 
     private var runningNotice: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warning)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("La app está abierta").font(Typography.ui(13, semibold: true)).foregroundStyle(Theme.warning)
-                Text("Ciérrala tú (⌘Q) y pulsa «Comprobar de nuevo». Crewdeck no cierra tus apps; hasta entonces no se puede desinstalar.")
-                    .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-            }
+            Text("Ciérrala (⌘Q) para desinstalar").font(Typography.ui(13, semibold: true)).foregroundStyle(Theme.warning)
+            InfoTip("Crewdeck no cierra tus apps.")
             Spacer(minLength: 8)
             Button("Comprobar de nuevo") { Task { await flow.recheck() } }.buttonStyle(CrewButtonStyle(accent: accent))
         }
@@ -185,9 +180,10 @@ public struct UninstallSheet: View {
 
     private func brewNote(_ cask: HomebrewCask) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Instalada con Homebrew").font(Typography.ui(13, semibold: true)).foregroundStyle(Theme.info)
-            Text("Crewdeck no ejecuta Homebrew. Si quieres que Homebrew también la olvide, hazlo tú después con:")
-                .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Text("Quítala también de Homebrew").font(Typography.ui(13, semibold: true)).foregroundStyle(Theme.info)
+                InfoTip("Crewdeck no ejecuta Homebrew: copia el comando y lánzalo tú después.")
+            }
             HStack(spacing: 8) {
                 Text(cask.uninstallCommand).font(Typography.mono(12)).foregroundStyle(Theme.text)
                     .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
@@ -295,28 +291,22 @@ public struct UninstallSheet: View {
             if level == .compartido {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.warning).font(.system(size: 12))
             }
+            Text("\(level.title) (\(count))").font(Typography.ui(13, semibold: true)).foregroundStyle(color)
             if level == .compartido {
-                // El aviso de los compartidos se lee entero: es lo que evita borrar algo de otra app.
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(level.title) (\(count))").font(Typography.ui(13, semibold: true)).foregroundStyle(color)
-                    Text(level.explanation).font(Typography.secondary).foregroundStyle(Theme.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } else {
-                Text("\(level.title) (\(count))").font(Typography.ui(13, semibold: true)).foregroundStyle(color)
-                Text(level.explanation).font(Typography.secondary).foregroundStyle(Theme.muted).lineLimit(1)
-                    .truncationMode(.tail).help(level.explanation)
+                // Lo que evita borrar algo de otra app se ve sin abrir el globo.
+                Text("Pueden usarlos otras apps").font(Typography.secondary).foregroundStyle(Theme.muted).lineLimit(1)
             }
+            InfoTip(level.explanation)
             Spacer(minLength: 8)
             Text(Bytes.format(bytes)).font(Typography.figure).foregroundStyle(Theme.muted)
             Button(allSelected(level) ? "Ninguno" : "Todos") { flow.setGroup(level, selected: !allSelected(level)) }
                 .buttonStyle(.plain).font(Typography.ui(12, semibold: true)).foregroundStyle(color)
-                .frame(width: 58, alignment: .trailing)
+                .frame(width: 74, alignment: .trailing)
         }
         .frame(height: Self.headingHeight(level))
     }
 
-    static func headingHeight(_ level: LeftoverConfidence) -> CGFloat { level == .compartido ? 56 : rowHeight }
+    static func headingHeight(_ level: LeftoverConfidence) -> CGFloat { rowHeight }
 
     private func allSelected(_ level: LeftoverConfidence) -> Bool {
         flow.groups.first { $0.confidence == level }?.items.allSatisfy { flow.isSelected($0.path) } ?? false
@@ -361,7 +351,6 @@ public struct UninstallSheet: View {
         return HStack(spacing: 8) {
             Text("\(noun) · \(flow.selection.count) marcados")
                 .font(Typography.secondary).foregroundStyle(Theme.muted)
-            if total > 20 { Text("· la lista se desplaza").font(Typography.secondary).foregroundStyle(Theme.faint) }
             if flow.selectedSharedCount > 0 {
                 Text("· \(flow.selectedSharedCount) compartidos marcados").font(Typography.secondary)
                     .foregroundStyle(Theme.warning)
@@ -375,16 +364,19 @@ public struct UninstallSheet: View {
     private func excludedNote(_ excluded: [LeftoverExcluded]) -> some View {
         let names = excluded.prefix(3).map { ($0.path as NSString).lastPathComponent }.joined(separator: ", ")
         let more = excluded.count > 3 ? " y \(excluded.count - 3) más" : ""
-        return Text("No se pudo mirar: \(names)\(more). Puede que haya restos ahí. Motivo: \(excluded.first?.reason ?? "desconocido")")
-            .font(Typography.secondary).foregroundStyle(Theme.muted).lineLimit(2)
-            .fixedSize(horizontal: false, vertical: true).help(excluded.map { "\($0.path): \($0.reason)" }.joined(separator: "\n"))
+        return HStack(spacing: 8) {
+            Label("Sin mirar: \(names)\(more)", systemImage: "eye.slash")
+                .font(Typography.secondary).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.tail)
+            InfoTip("Puede que haya restos ahí.\n" + excluded.map { "\($0.path): \($0.reason)" }.joined(separator: "\n"))
+        }
     }
 
     private var trashNote: some View {
-        Text(
-            "Todo va a la Papelera, no se borra: puedes recuperarlo desde ella o con «Deshacer» al terminar. "
-                + "Crewdeck no vacía la Papelera ni cierra la app.")
-            .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+            Label("Va a la Papelera, se puede deshacer", systemImage: "trash")
+                .font(Typography.secondary).foregroundStyle(Theme.muted)
+            InfoTip("Crewdeck no vacía la Papelera ni cierra la app.")
+        }
     }
 
     private var confirmRow: some View {
@@ -419,12 +411,12 @@ public struct UninstallSheet: View {
         if staticRender {
             Text(flow.confirmText.isEmpty ? Command.uninstallPhrase.lowercased() + "…" : flow.confirmText)
                 .font(Typography.mono(13)).foregroundStyle(flow.confirmText.isEmpty ? Theme.faint : Theme.text)
-                .padding(.horizontal, 8).frame(height: 28).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8).frame(height: 32).frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.surface2)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
         } else {
             TextField("", text: $flow.confirmText).textFieldStyle(.plain).font(Typography.mono(13))
-                .foregroundStyle(Theme.text).padding(.horizontal, 8).frame(height: 28)
+                .foregroundStyle(Theme.text).padding(.horizontal, 8).frame(height: 32)
                 .background(Theme.surface2)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
                 .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -439,7 +431,7 @@ public struct UninstallSheet: View {
             TickingProgressPanel(
                 title: "Moviendo a la Papelera (\(1 + flow.selection.count) elementos)…", start: flow.since ?? Date(),
                 accent: accent, onCancel: { Task { await flow.cancel() } })
-            Text("Cancelar para entre elemento y elemento: lo que ya se movió se queda en la Papelera.")
+            Text("Al cancelar, lo ya movido sigue en la Papelera.")
                 .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -451,11 +443,11 @@ public struct UninstallSheet: View {
             if outcome.cancelled {
                 if outcome.moved.isEmpty && outcome.failed.isEmpty && outcome.skipped.isEmpty {
                     // El núcleo murió sin escribir el informe: no se sabe qué llegó a moverse.
-                    Text("Se paró entre dos elementos. Lo que ya se movió está en la Papelera: ábrela para verlo o recuperarlo. Actualizo la lista del Mayordomo.")
+                    Text("Lo que ya se movió está en la Papelera.")
                         .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                 } else {
                     resultSummary(outcome)
-                    Text("Se paró entre dos elementos: lo movido está en la Papelera (puedes devolverlo con «Deshacer») y el resto no se tocó. Actualizo la lista del Mayordomo.")
+                    Text("El resto no se tocó.")
                         .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                     if !outcome.failed.isEmpty { failures(outcome.failed) }
                 }
@@ -489,11 +481,13 @@ public struct UninstallSheet: View {
                 Text("\(Bytes.format(outcome.freedBytes)) liberados").font(Typography.mono(14, semibold: true))
                     .foregroundStyle(Theme.ok)
             }
-            Text("El espacio se libera de verdad cuando vacíes la Papelera.").font(Typography.secondary)
-                .foregroundStyle(Theme.muted)
+            Label("Vacía la Papelera para liberar el espacio", systemImage: "trash")
+                .font(Typography.secondary).foregroundStyle(Theme.muted)
             if !outcome.skipped.isEmpty {
-                Text("\(outcome.skipped.count) sin tocar (ya no existían, se canceló, la app se abrió, un agente seguía cargado o dependían de uno que falló).")
-                    .font(Typography.secondary).foregroundStyle(Theme.muted)
+                HStack(spacing: 8) {
+                    Text("\(outcome.skipped.count) sin tocar").font(Typography.secondary).foregroundStyle(Theme.muted)
+                    InfoTip("Ya no existían, se canceló, la app se abrió, un agente seguía cargado o dependían de uno que falló.")
+                }
             }
         }
     }
@@ -529,14 +523,11 @@ public struct UninstallSheet: View {
             IndeterminateBar(accent: accent)
         } else if !flow.undone.isEmpty {
             let n = flow.undone.count
-            Text(
-                (n == 1 ? "1 elemento devuelto" : "\(n) elementos devueltos")
-                    + " a su sitio. Finder no recuerda de dónde venían (no tiene «Volver a poner»), pero están donde estaban.")
-                .font(Typography.secondary).foregroundStyle(Theme.ok).fixedSize(horizontal: false, vertical: true)
-        } else if !outcome.moved.isEmpty {
-            Text(
-                "«Deshacer» devuelve cada elemento movido a su sitio original. Finder no guardará su «Volver a poner», pero a mano también vale: sácalo de la Papelera.")
-                .font(Typography.secondary).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Label(n == 1 ? "1 elemento devuelto" : "\(n) elementos devueltos", systemImage: "arrow.uturn.backward")
+                    .font(Typography.secondary).foregroundStyle(Theme.ok)
+                InfoTip("Están donde estaban. Finder no recuerda de dónde venían.")
+            }
         }
         if !flow.undoFailures.isEmpty {
             ForEach(flow.undoFailures.sorted(by: { $0.key < $1.key }), id: \.key) { path, reason in

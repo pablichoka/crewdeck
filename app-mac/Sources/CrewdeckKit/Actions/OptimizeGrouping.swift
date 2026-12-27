@@ -2,7 +2,7 @@ import Foundation
 
 /// Textos de `detail` de `clean` y `optimize` (resultado previsto o real que da Mole).
 public enum ActionDetail {
-    public static let needsPrivilegesText = "Necesita permisos de administrador: Crewdeck no lo hace"
+    public static let needsPrivilegesText = "Pide administrador: se omite"
 
     /// Un `detail` desconocido se muestra tal cual.
     public static func text(_ detail: String?) -> String? {

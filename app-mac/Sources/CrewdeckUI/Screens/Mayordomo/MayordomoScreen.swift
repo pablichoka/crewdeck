@@ -20,8 +20,8 @@ public struct MayordomoScreen: View {
                 if let total = model.total {
                     Text("Total \(Bytes.format(total))").font(Typography.mono(16, semibold: true)).foregroundStyle(Theme.text)
                 }
-                Button("Actualizar ⌘R") { Task { await model.refresh() } }
-                    .buttonStyle(CrewButtonStyle(accent: accent)).disabled(model.phase == .loading)
+                IconButton(title: "Actualizar (⌘R)", symbol: "arrow.clockwise", accent: accent) { Task { await model.refresh() } }
+                    .disabled(model.phase == .loading)
             }
             if let at = model.loadedAt { FreshnessLine(verb: "Leído", date: at, stale: model.isStale) }
             if let error = model.error { ErrorBanner(error, onRetry: { Task { await model.refresh() } }) }
@@ -58,7 +58,7 @@ public struct MayordomoScreen: View {
                         .foregroundStyle(Theme.text)
                 }
             }
-            .padding(.horizontal, 10).frame(height: 28).frame(maxWidth: 320)
+            .padding(.horizontal, 10).frame(height: 32).frame(maxWidth: 320)
             .background(Theme.surface2)
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -79,16 +79,16 @@ public struct MayordomoScreen: View {
             .buttonStyle(.plain)
             .font(Typography.ui(13, semibold: true))
             .foregroundStyle(active ? Color.black : Theme.text)
-            .padding(.horizontal, 14).frame(height: 28)
+            .padding(.horizontal, 14).frame(height: 32)
             .background(active ? accent : Theme.surface)
     }
 
     /// Anchos de las columnas: la etiqueta, «Último uso» y el tamaño alinean fila a fila aunque falte un dato.
     enum Column {
-        static let tag: CGFloat = 96
-        static let lastUsed: CGFloat = 170
-        static let size: CGFloat = 84
-        static let action: CGFloat = 112
+        static let tag: CGFloat = 108
+        static let lastUsed: CGFloat = 200
+        static let size: CGFloat = 100
+        static let action: CGFloat = 140
     }
 
     /// Botón «Desinstalar…» (o el motivo por el que no hay) de una fila o del panel de detalle.
@@ -189,7 +189,7 @@ public struct MayordomoScreen: View {
                 .frame(width: Column.action, alignment: .trailing)
         }
         .padding(.horizontal, 12)
-        .frame(height: 34)
+        .frame(height: 40)
         .background(row.key == model.selectedKey ? accent.opacity(0.12) : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture { model.selectedKey = row.key }

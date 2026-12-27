@@ -34,7 +34,7 @@ public struct ConfirmSummary: Equatable, Sendable {
             skippedHeading: skippedHeading(report.items),
             skipped: skippedRows(report.items),
             age: age(of: previewAt, now: now),
-            warning: "Al limpiar, Mole vuelve a calcular todo y puede borrar un poco más o menos que esta vista previa. No se puede deshacer.",
+            warning: "No se puede deshacer. Mole vuelve a calcular al limpiar: puede variar un poco.",
             confirmLabel: "Limpiar \(Bytes.format(total))")
     }
 
@@ -50,7 +50,7 @@ public struct ConfirmSummary: Equatable, Sendable {
             skippedHeading: skippedHeading(report.items),
             skipped: skippedRows(report.items),
             age: age(of: previewAt, now: now),
-            warning: "Al aplicar, Mole vuelve a calcular las tareas y el resultado puede diferir un poco de esta vista previa.",
+            warning: "Mole vuelve a calcular al aplicar: puede variar un poco.",
             confirmLabel: "Aplicar \(noun)")
     }
 
@@ -87,7 +87,7 @@ public struct ConfirmSummary: Equatable, Sendable {
     }
 
     private static func skippedHeading(_ items: [ActionItem]) -> String? {
-        skippedRows(items).isEmpty ? nil : "No se hará (necesita permisos de administrador)"
+        skippedRows(items).isEmpty ? nil : "No se hará"
     }
 
     public static func age(of previewAt: Date?, now: Date) -> String? {

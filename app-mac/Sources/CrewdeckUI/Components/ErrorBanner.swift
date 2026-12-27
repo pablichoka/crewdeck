@@ -50,7 +50,7 @@ public struct ErrorBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let hint = presentacion.hint {
                     Text(hint)
-                        .font(Typography.mono(12))
+                        .font(Typography.secondary)
                         .foregroundStyle(Theme.muted)
                         .lineLimit(Self.hintLines)
                         .truncationMode(.middle)

@@ -45,18 +45,16 @@ public struct DiagnosticoScreen: View {
     private var header: some View {
         HStack(spacing: 14) {
             Monigote(id: "diagnostico", accent: Theme.muted, size: Monigote.headerSize)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Route.diagnostico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
-                Text(Route.diagnostico.summary).font(Typography.secondary).foregroundStyle(Theme.muted)
-            }
+            Text(Route.diagnostico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
             Spacer()
-            Button("Copiar informe") { model.copyReport() }
-                .buttonStyle(CrewButtonStyle(accent: Theme.muted))
+            IconButton(title: "Copiar informe", symbol: "doc.on.doc", accent: Theme.muted) { model.copyReport() }
                 .disabled(model.report == nil && model.core == nil)
-            Button("Abrir guía de primer arranque") { model.showOnboarding = true }
-                .buttonStyle(CrewButtonStyle(accent: Theme.muted))
-            Button("Volver a comprobar") { Task { await model.refresh() } }
-                .buttonStyle(CrewButtonStyle(accent: Theme.muted))
+            IconButton(title: "Guía de primer arranque", symbol: "questionmark", accent: Theme.muted) {
+                model.showOnboarding = true
+            }
+            IconButton(title: "Volver a comprobar", symbol: "arrow.clockwise", accent: Theme.muted) {
+                Task { await model.refresh() }
+            }
         }
     }
 
@@ -89,7 +87,7 @@ public struct DiagnosticoScreen: View {
             Text("\(value)").font(Typography.mono(22, semibold: true)).foregroundStyle(color)
             Text(name).font(Typography.secondary).foregroundStyle(Theme.muted)
         }
-        .frame(width: 78)
+        .frame(width: 90)
     }
 
     // MARK: Mole
@@ -116,15 +114,12 @@ public struct DiagnosticoScreen: View {
     private var cacheCard: some View {
         panel("CACHÉ DE RESULTADOS") {
             VStack(alignment: .leading, spacing: 8) {
-                Text(
-                    "Crewdeck guarda el último resultado de cada pantalla en ~/Library/Caches/Crewdeck para enseñarlo al abrir sin volver a analizar. Se borra sola a los 30 días."
-                )
-                .font(Typography.secondary).foregroundStyle(Theme.muted)
                 HStack(spacing: 12) {
                     Button("Borrar caché") { model.clearCache() }
                         .buttonStyle(CrewButtonStyle(accent: Theme.muted))
                     Text(model.cacheMessage ?? "Ocupa \(Bytes.format(model.cacheBytes))")
                         .font(Typography.secondary).foregroundStyle(Theme.muted)
+                    InfoTip("Último resultado de cada pantalla, en ~/Library/Caches/Crewdeck, para abrir sin volver a analizar. Caduca a los 30 días.")
                 }
             }
         }
@@ -148,7 +143,7 @@ public struct DiagnosticoScreen: View {
         let color = Self.color(check.status)
         return HStack(alignment: .top, spacing: 12) {
             MedicoChip(text: DiagnosticoModel.statusText(check.status).uppercased(), color: color)
-                .frame(width: 76, alignment: .leading)
+                .frame(width: 96, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(check.id).font(Typography.mono(12, semibold: true)).foregroundStyle(Theme.text)
                 if let detail = check.detail {

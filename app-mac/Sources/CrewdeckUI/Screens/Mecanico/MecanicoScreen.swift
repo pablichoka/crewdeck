@@ -14,7 +14,7 @@ public struct MecanicoScreen: View {
     public var body: some View {
         ActionFlowScreen(
             route: .mecanico, flow: model.flow,
-            idleText: "Mole revisa qué ajustes de mantenimiento harían algo y te los muestra agrupados. Aplicas todos los que tocan, no se pueden elegir de uno en uno.",
+            idleText: "Muestra los ajustes agrupados. Se aplican todos los que tocan, no de uno en uno.",
             startLabel: "Revisar tareas",
             previewTitle: "Revisando las tareas de mantenimiento",
             previewEstimate: "Puede tardar varios minutos.",
@@ -43,7 +43,7 @@ public struct MecanicoScreen: View {
                 }
             }
             if !model.flow.canApply {
-                Text("Ninguna tarea cambiaría nada ahora mismo.").font(Typography.secondary).foregroundStyle(Theme.muted)
+                Text("Nada que ajustar ahora.").font(Typography.secondary).foregroundStyle(Theme.muted)
             }
         }
     }

@@ -10,7 +10,7 @@ public struct OnboardingSheet: View {
         self.model = model
     }
 
-    public static let size = CGSize(width: 580, height: 460)
+    public static let size = CGSize(width: 640, height: 520)
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -98,15 +98,15 @@ public struct OnboardingSheet: View {
                 }
             }
             .padding(.vertical, 8)
-            bullet("Nada se borra sin una vista previa y tu confirmación.")
-            bullet("Mayordomo desinstala apps con sus restos: todo va a la Papelera y se puede deshacer. Hace falta el Acceso total al disco.")
-            bullet("Crewdeck nunca usa sudo: lo que pide permisos de administrador se omite y se avisa.")
+            bullet("checkmark.shield", "Nada se borra sin confirmar")
+            bullet("trash", "Desinstalar va a la Papelera: se puede deshacer")
+            bullet("lock", "Sin sudo: tu contraseña solo la pide macOS")
         }
     }
 
-    private func bullet(_ text: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Circle().fill(Theme.green).frame(width: 6, height: 6).padding(.top, 7)
+    private func bullet(_ symbol: String, _ text: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(Theme.green).frame(width: 22)
             Text(text).font(Typography.body).foregroundStyle(Theme.muted)
         }
     }
@@ -116,14 +116,14 @@ public struct OnboardingSheet: View {
     private var diskAccess: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(
-                "Mole lee cachés y carpetas protegidas de ~/Library. Sin este acceso, el análisis y la limpieza se quedan cortos."
+                "Sin este acceso, análisis y limpieza se quedan cortos."
             )
             .font(Typography.body)
             .foregroundStyle(Theme.muted)
             accessStatus
             Text(
                 DiskAccessText.steps(model.advice == .none ? .ask : model.advice)
-                    ?? "En Ajustes del Sistema, Privacidad y seguridad, Acceso completo al disco: activa Crewdeck o añádelo con +."
+                    ?? "Ajustes → Privacidad y seguridad → Acceso total al disco → Crewdeck"
             )
             .font(Typography.secondary)
             .foregroundStyle(Theme.muted)

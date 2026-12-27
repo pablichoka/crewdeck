@@ -47,13 +47,12 @@ public struct CartografoScreen: View {
                 Monigote(id: "cartografo", accent: accent, size: Monigote.headerSize)
                 Text("Cartógrafo").font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
                 Spacer()
-                Button("↑ Subir") { Task { await model.goUp() } }
-                    .buttonStyle(CrewButtonStyle(accent: accent))
+                IconButton(title: "Subir", symbol: "arrow.up", accent: accent) { Task { await model.goUp() } }
                     .disabled(model.parentPath == nil || model.isLoading)
-                Button("Elegir carpeta…") { choose() }
-                    .buttonStyle(CrewButtonStyle(accent: accent)).disabled(model.isLoading)
-                Button("Actualizar ⌘R") { Task { await model.refresh() } }
-                    .buttonStyle(CrewButtonStyle(accent: accent)).disabled(model.currentPath == nil || model.isLoading)
+                IconButton(title: "Elegir carpeta…", symbol: "folder", accent: accent) { choose() }
+                    .disabled(model.isLoading)
+                IconButton(title: "Actualizar (⌘R)", symbol: "arrow.clockwise", accent: accent) { Task { await model.refresh() } }
+                    .disabled(model.currentPath == nil || model.isLoading)
             }
             if !model.breadcrumbs.isEmpty {
                 HStack(spacing: 6) {
@@ -74,8 +73,6 @@ public struct CartografoScreen: View {
     private var start: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(Route.cartografo.summary).font(Typography.body).foregroundStyle(Theme.muted)
-            Text("Elige una carpeta para ver qué ocupa más. El primer análisis no se lanza solo.")
-                .font(Typography.secondary).foregroundStyle(Theme.muted)
             Button("Analizar mi carpeta personal") { Task { await model.analyzeHome() } }
                 .buttonStyle(CrewButtonStyle(accent: accent))
         }
@@ -141,7 +138,7 @@ public struct CartografoScreen: View {
             .buttonStyle(.plain)
             .font(Typography.ui(13, semibold: true))
             .foregroundStyle(active ? Color.black : Theme.text)
-            .padding(.horizontal, 14).frame(height: 28)
+            .padding(.horizontal, 14).frame(height: 32)
             .background(active ? accent : Theme.surface)
     }
 
@@ -193,10 +190,10 @@ public struct CartografoScreen: View {
                     .frame(width: max(2, proxy.size.width * CGFloat(row.size) / CGFloat(maxSize)), height: 4)
                     .frame(maxHeight: .infinity, alignment: .center)
             }
-            .frame(width: 110, height: 28)
+            .frame(width: 110, height: 32)
         }
         .padding(.horizontal, 12)
-        .frame(height: 34)
+        .frame(height: 37)
         .background(selected ? Theme.surface2 : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { if row.isDir { Task { await model.open(row.path) } } }
@@ -205,8 +202,8 @@ public struct CartografoScreen: View {
     private var selectionBar: some View {
         HStack(spacing: 12) {
             if model.selection.isEmpty {
-                Text("Marca carpetas o ficheros para verlos en Finder. Doble clic en una carpeta para entrar.")
-                    .font(Typography.secondary).foregroundStyle(Theme.muted)
+                Fact(symbol: "checkmark.square", value: "Marcar", tip: "Marca carpetas o ficheros para verlos en Finder o moverlos a la Papelera.")
+                Fact(symbol: "cursorarrow.click.2", value: "Entrar", tip: "Doble clic en una carpeta para ver su contenido.")
             } else {
                 Text("\(model.selectedItems.count) \(model.selectedItems.count == 1 ? "seleccionado" : "seleccionados") · \(Bytes.format(model.selectedBytes))")
                     .font(Typography.figure).foregroundStyle(Theme.text)

@@ -115,11 +115,11 @@ public enum DiskAccessText {
         case .none:
             return nil
         case .ask:
-            return "Sin él, los análisis se quedan cortos. Ajustes del Sistema → Privacidad y seguridad → Acceso total al disco: activa Crewdeck."
+            return "Ajustes → Privacidad y seguridad → Acceso total al disco → activa Crewdeck."
         case .repair:
-            return "Aunque lo diste antes, macOS lo ha olvidado (pasa cuando cambia la firma de la app). Ajustes del Sistema → Privacidad y seguridad → Acceso total al disco: quita Crewdeck con − y vuélvelo a añadir con +; después reabre la app."
+            return "En Acceso total al disco: quita Crewdeck (−), vuélvelo a añadir (+) y reabre la app."
         case .repairHelper:
-            return "La app tiene el permiso, pero el programa `crewdeck` que lanza no. Quita Crewdeck de Acceso total al disco con −, añádelo de nuevo con + y reabre la app."
+            return "En Acceso total al disco: quita Crewdeck (−), añádelo otra vez (+) y reabre la app."
         }
     }
 }

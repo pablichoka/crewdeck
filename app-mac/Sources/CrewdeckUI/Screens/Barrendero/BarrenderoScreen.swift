@@ -15,7 +15,7 @@ public struct BarrenderoScreen: View {
     public var body: some View {
         ActionFlowScreen(
             route: .barrendero, flow: model.flow,
-            idleText: "Mole revisa cachés y restos sin borrar nada; después decides tú. Limpia todo lo que Mole propone: no se puede elegir por categorías, y lo que pide permisos de administrador se omite.",
+            idleText: "Limpia todo lo que Mole propone (no se elige por categorías). Lo que pide administrador se omite.",
             startLabel: "Revisar qué se puede limpiar",
             previewTitle: "Revisando qué se puede limpiar",
             previewEstimate: "Suele tardar 8 a 10 minutos.",
@@ -42,7 +42,7 @@ public struct BarrenderoScreen: View {
                     ForEach(report.items, id: \.id) { ActionItemRow(item: $0, isResult: false, accent: accent) }
                 }
                 if !model.flow.canApply {
-                    Text("No hay nada que limpiar sin permisos de administrador. Crewdeck nunca usa sudo.")
+                    Text("Solo queda lo que pide administrador.")
                         .font(Typography.secondary).foregroundStyle(Theme.muted)
                 }
             }

@@ -40,8 +40,7 @@ public struct AgentesScreen: View {
                 Text(Route.agentes.summary).font(Typography.secondary).foregroundStyle(Theme.muted)
             }
             Spacer()
-            Button("Volver a comprobar") { Task { await model.refresh() } }
-                .buttonStyle(CrewButtonStyle(accent: accent))
+            IconButton(title: "Volver a comprobar", symbol: "arrow.clockwise", accent: accent) { Task { await model.refresh() } }
         }
     }
 
@@ -73,7 +72,7 @@ public struct AgentesScreen: View {
         if case .done(let result) = model.probeState, let version = result.schemaVersion {
             return "Contrato MCP v\(version) (crewdeck \(result.serverVersion), protocolo \(result.protocolVersion))."
         }
-        return "Contrato MCP v\(McpSnippets.expectedSchemaVersion) esperado por la app; se confirma al probar la conexión."
+        return "Contrato MCP v\(McpSnippets.expectedSchemaVersion) · sin probar"
     }
 
     // MARK: Bloques para copiar
@@ -94,9 +93,6 @@ public struct AgentesScreen: View {
                 HStack(spacing: 10) {
                     Button(copied ? "Copiado ✓" : "Copiar") { model.copy(client) }
                         .buttonStyle(CrewButtonStyle(accent: copied ? Theme.ok : accent))
-                    if copied {
-                        Text("En el portapapeles").font(Typography.secondary).foregroundStyle(Theme.ok)
-                    }
                 }
             }
         }
@@ -111,14 +107,12 @@ public struct AgentesScreen: View {
                     PixelSwitch(isOn: model.allowApply || model.confirmingEnable, accent: Theme.danger) {
                         model.setAllowApply(!(model.allowApply || model.confirmingEnable))
                     }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Permitir que los agentes apliquen limpiezas")
+                    HStack(spacing: 8) {
+                        Text("Permitir que los agentes limpien")
                             .font(Typography.ui(15, semibold: true)).foregroundStyle(Theme.text)
-                        Text(
-                            "Desactivado por defecto: los agentes solo leen. Activado, pueden ejecutar Barrendero y Mecánico de verdad (`allow_apply` en config.toml)."
-                        )
-                        .font(Typography.secondary).foregroundStyle(Theme.muted)
+                        InfoTip("Desactivado por defecto: solo leen. Activado, ejecutan Barrendero y Mecánico de verdad (`allow_apply` en config.toml).")
                     }
+                    .frame(minHeight: 26)
                 }
                 if let error = model.configError {
                     ErrorBanner(Presentacion(style: .banner, severity: .danger, message: error))
@@ -135,9 +129,10 @@ public struct AgentesScreen: View {
     private var warning: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("ACTIVADO").font(Typography.label).tracking(0.8).foregroundStyle(Theme.danger)
-            Text(Self.riskText).font(Typography.secondary).foregroundStyle(Theme.text)
-            Text("Los agentes ya conectados deben reiniciar el servidor para verlo.")
-                .font(Typography.secondary).foregroundStyle(Theme.muted)
+            HStack(spacing: 8) {
+                Text(Self.riskText).font(Typography.secondary).foregroundStyle(Theme.text)
+                InfoTip(Self.riskDetail + " Los agentes ya conectados deben reiniciar el servidor.")
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,7 +144,10 @@ public struct AgentesScreen: View {
     private var confirmation: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("¿ACTIVAR?").font(Typography.label).tracking(0.8).foregroundStyle(Theme.danger)
-            Text(Self.riskText).font(Typography.body).foregroundStyle(Theme.text)
+            HStack(spacing: 8) {
+                Text(Self.riskText).font(Typography.body).foregroundStyle(Theme.text)
+                InfoTip(Self.riskDetail)
+            }
             HStack(spacing: 10) {
                 Button("Activar") { model.confirmEnable() }
                     .buttonStyle(CrewButtonStyle(accent: Theme.danger, destructive: true))
@@ -164,8 +162,9 @@ public struct AgentesScreen: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    static let riskText =
-        "Un agente podrá borrar cachés y restos, y aplicar ajustes, sin que Crewdeck te pregunte. El texto «APLICAR» que piden las herramientas solo frena errores, no a un agente malicioso. Activa esto solo si tu cliente (Claude, Hermes) te pide permiso en cada llamada destructiva."
+    static let riskText = "Podrán borrar sin preguntarte."
+    static let riskDetail =
+        "El texto «APLICAR» que piden las herramientas solo frena errores, no a un agente malicioso. Actívalo solo si tu cliente (Claude, Hermes) pide permiso en cada llamada destructiva."
 
     // MARK: Auditoría
 
@@ -189,8 +188,8 @@ public struct AgentesScreen: View {
         let color = Self.color(event: entry.event)
         return HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(Self.timeFormat.string(from: entry.date))
-                .font(Typography.mono(12)).foregroundStyle(Theme.muted).frame(width: 118, alignment: .leading)
-            MedicoChip(text: entry.event.uppercased(), color: color).frame(width: 96, alignment: .leading)
+                .font(Typography.mono(12)).foregroundStyle(Theme.muted).frame(width: 142, alignment: .leading)
+            MedicoChip(text: entry.event.uppercased(), color: color).frame(width: 118, alignment: .leading)
             Text(entry.tool).font(Typography.mono(12, semibold: true)).foregroundStyle(Theme.text)
             Text(entry.summary).font(Typography.secondary).foregroundStyle(Theme.muted).lineLimit(1)
             Spacer(minLength: 0)
@@ -225,8 +224,7 @@ public struct AgentesScreen: View {
                         .buttonStyle(CrewButtonStyle(accent: accent))
                         .disabled(model.isProbing || model.binary == nil)
                         .opacity(model.isProbing || model.binary == nil ? 0.45 : 1)
-                    Text("Lanza `crewdeck mcp`, pide `initialize` y `tools/list` y lo cierra. No ejecuta ninguna herramienta.")
-                        .font(Typography.secondary).foregroundStyle(Theme.muted)
+                    InfoTip("Lanza `crewdeck mcp`, lista sus herramientas y lo cierra. No ejecuta ninguna.")
                 }
                 switch model.probeState {
                 case .idle:
@@ -255,7 +253,7 @@ public struct AgentesScreen: View {
                 text: tool.destructive ? "DESTRUCTIVA" : "SOLO LECTURA",
                 color: tool.destructive ? Theme.danger : Theme.ok
             )
-            .frame(width: 118, alignment: .leading)
+            .frame(width: 148, alignment: .leading)
             Text(tool.name).font(Typography.mono(12, semibold: true)).foregroundStyle(Theme.text)
             Spacer(minLength: 0)
         }

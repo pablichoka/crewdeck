@@ -27,12 +27,12 @@ struct ActionItemRow: View {
             }
             if let bytes = item.bytes {
                 Text(Bytes.format(bytes)).font(Typography.figure).foregroundStyle(Theme.text)
-                    .frame(minWidth: 80, alignment: .trailing)
+                    .frame(minWidth: 96, alignment: .trailing)
             }
             if isResult { statusChip }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 7)
+        .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
     }
 
@@ -66,7 +66,7 @@ struct ActionItemRow: View {
         case .skipped: ("Omitida", Theme.muted)
         case .pending: ("Pendiente", Theme.muted)
         }
-        return Text(text).font(Typography.label).foregroundStyle(color).frame(minWidth: 64, alignment: .trailing)
+        return Text(text).font(Typography.label).foregroundStyle(color).frame(minWidth: 82, alignment: .trailing)
     }
 }
 
@@ -130,7 +130,7 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
                             Presentacion(
                                 style: .banner, severity: .info,
                                 message:
-                                    "Resultado guardado de la última revisión. Pulsa «Revisar de nuevo» para poder aplicarlo."))
+                                    "Resultado guardado: revisa de nuevo para aplicarlo."))
                     }
                     body(for: flow.phase)
                 }
@@ -145,7 +145,7 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
             Text(route.title).font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
             Spacer()
             if flow.phase == .previewed || flow.phase == .reported {
-                Button("Revisar de nuevo ⌘R", action: onRefresh).buttonStyle(CrewButtonStyle(accent: accent))
+                IconButton(title: "Revisar de nuevo (⌘R)", symbol: "arrow.clockwise", accent: accent, action: onRefresh)
             }
             if flow.phase == .previewed {
                 Button(applyLabel) { flow.requestApply() }
@@ -161,8 +161,11 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
         case .idle:
             VStack(alignment: .leading, spacing: 14) {
                 Text(route.summary).font(Typography.body).foregroundStyle(Theme.text)
-                Text(idleText).font(Typography.secondary).foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Label("Primero revisa; no borra nada", systemImage: "eye")
+                        .font(Typography.secondary).foregroundStyle(Theme.muted)
+                    InfoTip(idleText)
+                }
                 Button(startLabel, action: onRefresh).buttonStyle(CrewButtonStyle(accent: accent))
             }
             .padding(.top, 4)
