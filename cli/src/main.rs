@@ -8,6 +8,8 @@ use crewdeck_core::contract::*;
 use crewdeck_core::error::{current_euid, refuse_root_for, Error};
 use crewdeck_core::pkg::upstream::display_version;
 use crewdeck_core::pkg::{self, CoreArgs};
+use crewdeck_core::privileged;
+use crewdeck_core::snapshots::{self, SnapshotsReport};
 use crewdeck_core::{doctor, filetype};
 use serde::Serialize;
 use std::ffi::OsString;
@@ -46,6 +48,9 @@ enum Command {
     Clean {
         #[arg(long)]
         apply: bool,
+        /// Con --apply: tareas a hacer como administrador (macOS muestra su diálogo).
+        #[arg(long, value_name = "ID", num_args = 1..)]
+        admin: Vec<String>,
     },
     /// Apps instaladas: vista previa; con --apply desinstala los ids indicados (app:<nombre>).
     /// Subcomandos `leftovers` y `uninstall`: desinstalar con restos a la Papelera (v1.md §5.5).
@@ -62,6 +67,20 @@ enum Command {
     Optimize {
         #[arg(long)]
         apply: bool,
+        /// Con --apply: tareas a hacer como administrador (macOS muestra su diálogo).
+        #[arg(long, value_name = "ID", num_args = 1..)]
+        admin: Vec<String>,
+    },
+    /// Instantáneas locales de Time Machine (macOS): las lista; con --apply borra las indicadas.
+    Snapshots {
+        /// Fechas a borrar (`AAAA-MM-DD-HHMMSS`, las que da la lista).
+        #[arg(requires = "apply")]
+        dates: Vec<String>,
+        #[arg(long)]
+        apply: bool,
+        /// Con --apply: el texto literal BORRAR.
+        #[arg(long, value_name = "TEXTO")]
+        confirm: Option<String>,
     },
     /// Paquete de Mole instalado.
     Core {
@@ -181,6 +200,21 @@ fn fail(e: Error, json: bool, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
     e.exit_code()
 }
 
+fn render_snapshots(r: &SnapshotsReport) -> String {
+    let mut l: Vec<String> = r
+        .items
+        .iter()
+        .map(|i| match &i.detail {
+            Some(d) => format!("{}  {:?} ({d})", i.date, i.status),
+            None => format!("{}  {:?}", i.date, i.status),
+        })
+        .collect();
+    if l.is_empty() {
+        l.push("No hay instantáneas locales".to_string());
+    }
+    l.join("\n")
+}
+
 fn write_line(out: &mut dyn Write, line: &str) -> Result<(), Error> {
     writeln!(out, "{line}").map_err(|e| Error::Internal(e.to_string()))
 }
@@ -260,12 +294,18 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             }
             emit_backend(out, "analyze", b.analyze(&path)?, 0)
         }
-        Command::Clean { apply } => {
+        Command::Clean { apply, admin } => {
+            privileged::validate("clean", admin, *apply)?;
             let b = backend::current(&cfg)?;
             if !json {
                 return b.interactive(Cmd::Clean, *apply, None);
             }
             let r = b.clean(*apply)?;
+            let r = if *apply {
+                privileged::apply(r, admin)
+            } else {
+                privileged::preview("clean", r)
+            };
             let code = r.exit_code();
             emit_backend(out, "clean", r, code)
         }
@@ -294,14 +334,29 @@ fn dispatch(cli: &Cli, euid: u32, out: &mut dyn Write) -> Result<i32, Error> {
             let code = r.exit_code();
             emit_backend(out, "software", r, code)
         }
-        Command::Optimize { apply } => {
+        Command::Optimize { apply, admin } => {
+            privileged::validate("optimize", admin, *apply)?;
             let b = backend::current(&cfg)?;
             if !json {
                 return b.interactive(Cmd::Optimize, *apply, None);
             }
             let r = b.optimize(*apply)?;
+            let r = if *apply {
+                privileged::apply(r, admin)
+            } else {
+                privileged::preview("optimize", r)
+            };
             let code = r.exit_code();
             emit_backend(out, "optimize", r, code)
+        }
+        Command::Snapshots {
+            dates,
+            apply,
+            confirm,
+        } => {
+            let r = snapshots::run(dates, *apply, confirm.as_deref())?;
+            let code = r.exit_code();
+            emit(out, json, "snapshots", r, render_snapshots, code)
         }
         Command::Core { command } => match command {
             CoreCommand::Status { from, offline } => {
