@@ -47,9 +47,7 @@ public struct ProgressPanel: View {
             }
         }
         .padding(16)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .sticker(radius: 18)
     }
 }
 

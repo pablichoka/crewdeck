@@ -103,6 +103,7 @@ public struct RouteContent: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
         .tipHost()
+        .environment(\.colorScheme, .dark)  // `ImageRenderer` ignora `preferredColorScheme`
     }
 
     private var screen: some View {
@@ -122,13 +123,13 @@ public struct RouteContent: View {
 }
 
 /// Barra lateral de 220 pt (3.5): marca, Inicio, cinco ayudantes, Agentes y Diagnóstico abajo; cada fila lleva su
-/// monigote en miniatura a la derecha (U3).
+/// figura en miniatura a la derecha (U3).
 /// Sin `List`: así también se dibuja con `ImageRenderer` en las capturas.
 public struct Sidebar: View {
     @Binding var selection: Route
 
     public static let width: CGFloat = 220
-    /// Alto de cada fila: el monigote en miniatura (32 pt) con 6 pt de aire arriba y abajo.
+    /// Alto de cada fila: la figura en miniatura (32 pt) con 6 pt de aire arriba y abajo.
     public static let rowHeight: CGFloat = 44
 
     /// `true` en la ventana real: sin fondo propio, para que se vea el material translúcido nativo de la
@@ -146,7 +147,7 @@ public struct Sidebar: View {
             Text("CREWDECK")
                 .font(Typography.mono(13, semibold: true))
                 .tracking(13 * 0.3)
-                .foregroundStyle(Theme.green)
+                .foregroundStyle(Theme.cream)
                 .padding(.horizontal, 12)
                 .padding(.top, glass ? 8 : 28)
                 .padding(.bottom, 20)
@@ -160,23 +161,21 @@ public struct Sidebar: View {
         .padding(.horizontal, 10)
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
-        .background { if !glass { Theme.surface } }
+        .background { Theme.sidebar.ignoresSafeArea() }
+        .overlay(alignment: .trailing) { Color(hex: 0x38322A).frame(width: 1).ignoresSafeArea() }
+        .environment(\.colorScheme, .dark)
     }
 
     private func row(_ route: Route) -> some View {
-        SidebarRow(route: route, selected: selection == route, glass: glass) { selection = route }
+        SidebarRow(route: route, selected: selection == route) { selection = route }
     }
 }
 
-/// Fila de la barra lateral: título a la izquierda y, a la derecha, el monigote de la sección en miniatura
-/// (32 pt, sin suavizado). Sin punto de color: el sprite ya lleva el acento (brillo de neón) y el punto repetía
-/// la misma información. Seleccionada: fondo, borde y brillo del acento y monigote animado; con el cursor
-/// encima: fondo suave y monigote animado; en reposo el monigote va atenuado. El atajo de teclado vive en el
-/// tooltip y en `keyboardShortcut`, no en la fila.
+/// Fila de la barra lateral: título a la izquierda y, a la derecha, la figura de la sección. El atajo de
+/// teclado vive en el tooltip y en `keyboardShortcut`, no en la fila.
 struct SidebarRow: View {
     let route: Route
     let selected: Bool
-    let glass: Bool
     let action: () -> Void
     @State private var hovered = false
 
@@ -188,19 +187,16 @@ struct SidebarRow: View {
                     .foregroundStyle(Theme.text)
                 Spacer()
                 if let sprite = route.spriteID {
-                    Monigote(id: sprite, accent: route.accent, size: Monigote.miniatureSize, animated: selected || hovered)
-                        .opacity(selected || hovered ? 1 : 0.8)
+                    Monigote(id: sprite, size: Monigote.miniatureSize)
                 } else {
-                    // Inicio: el logo vectorial de la app (no es pixel art, no se pinta con la rejilla del sprite).
-                    AppIconView(size: Monigote.miniatureSize)
-                        .opacity(selected || hovered ? 1 : 0.8)
+                    // Inicio: el icono de la app, compensando su margen para que mida como las demás figuras.
+                    AppIconView(size: Monigote.miniatureSize * 1024 / 824)
+                        .frame(width: Monigote.miniatureSize, height: Monigote.miniatureSize)
                 }
             }
             .padding(.horizontal, 12)
             .frame(height: Sidebar.rowHeight)
-            .background(rowBackground)
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? route.accent : .clear, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .modifier(SidebarRowBackground(selected: selected, hovered: hovered, accent: route.accent))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -209,10 +205,20 @@ struct SidebarRow: View {
         .accessibilityLabel(route.title)
         .help("\(route.title) · \(route.shortcutLabel)")
     }
+}
 
-    private var rowBackground: Color {
-        if selected { return Theme.surface2.opacity(glass ? 0.6 : 1) }
-        return hovered ? Theme.surface2.opacity(glass ? 0.35 : 0.6) : .clear
+/// Fila activa: pegatina rellena del acento (texto en tinta); con el cursor encima, fondo suave.
+private struct SidebarRowBackground: ViewModifier {
+    let selected: Bool
+    let hovered: Bool
+    let accent: Color
+
+    func body(content: Content) -> some View {
+        if selected {
+            content.sticker(accent, radius: 12)
+        } else {
+            content.background(hovered ? Color(hex: 0x2C2821) : .clear, in: RoundedRectangle(cornerRadius: 12))
+        }
     }
 }
 
@@ -243,6 +249,7 @@ public struct AppShell: View {
     public var body: some View {
         NavigationSplitView {
             Sidebar(selection: $route, glass: true)
+                .background(Theme.sidebar.ignoresSafeArea())
                 .navigationSplitViewColumnWidth(Sidebar.width)
         } detail: {
             RouteContent(route: route, models: models)
@@ -282,7 +289,6 @@ public struct ShellFrame: View {
     public var body: some View {
         HStack(spacing: 0) {
             Sidebar(selection: .constant(route))
-            Rectangle().fill(Theme.border).frame(width: 1)
             RouteContent(route: route, models: models)
         }
         .background(Theme.background)

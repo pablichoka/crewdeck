@@ -78,10 +78,7 @@ private struct TipBubble: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(Theme.surface2)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.muted.opacity(0.5), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .shadow(color: .black.opacity(0.6), radius: 8, y: 3)
+            .sticker(radius: 10)
     }
 }
 

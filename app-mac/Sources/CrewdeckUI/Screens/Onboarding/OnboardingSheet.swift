@@ -30,6 +30,7 @@ public struct OnboardingSheet: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .background(Theme.background)
         .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)
         .task { model.checkAccess() }
         .task(id: model.step) {
             if model.step == .mole { await model.loadMole() }
@@ -43,7 +44,7 @@ public struct OnboardingSheet: View {
             HStack(spacing: 6) {
                 ForEach(OnboardingModel.Step.allCases, id: \.rawValue) { step in
                     Capsule()
-                        .fill(step.rawValue <= model.step.rawValue ? Theme.green : Theme.border)
+                        .fill(step.rawValue <= model.step.rawValue ? Theme.green : Theme.surface2)
                         .frame(width: 36, height: 4)
                 }
                 Spacer()

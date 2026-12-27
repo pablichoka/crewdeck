@@ -2,7 +2,7 @@ import CrewdeckKit
 import SwiftUI
 
 /// Inicio, variante B «Cubierta» (3.6): «¿Qué necesitas?» y cinco tarjetas en rejilla 3 + 2; cada una lleva
-/// siempre el neón de su sección; el comando que ejecuta sale al pasar el cursor.
+/// la pegatina de su sección; el comando que ejecuta sale al pasar el cursor.
 public struct HomeScreen: View {
     @Bindable private var model: HomeModel
 
@@ -80,7 +80,7 @@ public struct HomeScreen: View {
             }
             .padding(.horizontal, 12)
             .frame(height: 32)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
+            .sticker(radius: 12)
             .tip(model.moleLine ?? model.coreError?.message ?? "")
         }
     }
@@ -92,13 +92,15 @@ struct HelperCard: View {
     let action: () -> Void
     var forceHover = false
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var highlighted: Bool { hovering || forceHover }
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 0) {
-                Monigote(id: route.rawValue, accent: route.accent, size: 112, animated: highlighted)
+                Monigote(id: route.rawValue, size: 112)
+                    .rotationEffect(.degrees(highlighted && !reduceMotion ? -6 : 0))
                     .padding(.bottom, 14)
                 HStack(alignment: .firstTextBaseline) {
                     Text(route.title).font(Typography.ui(22, semibold: true)).foregroundStyle(Theme.text)
@@ -115,14 +117,9 @@ struct HelperCard: View {
             }
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.surface)
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .stroke(route.accent.opacity(highlighted ? 1 : 0.55), lineWidth: 1)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .shadow(color: route.accent.opacity(highlighted ? 0.3 : 0), radius: 14)
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+            .sticker(radius: 22)
+            .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(route.accent, lineWidth: highlighted ? 5 : 0))
+            .contentShape(RoundedRectangle(cornerRadius: 22))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }

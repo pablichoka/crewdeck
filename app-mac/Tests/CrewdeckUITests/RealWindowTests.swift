@@ -43,6 +43,7 @@ import Testing
         return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
     }
 
+    static func isCream(_ c: (r: Double, g: Double, b: Double)) -> Bool { c.r > 0.85 && c.g > 0.8 && c.b > 0.65 }
     static func isAmber(_ c: (r: Double, g: Double, b: Double)) -> Bool { c.r > 0.6 && c.g > 0.4 && c.b < 0.25 }
     static func isGreen(_ c: (r: Double, g: Double, b: Double)) -> Bool { c.g > 0.6 && c.r < 0.45 && c.b < 0.35 }
 
@@ -69,14 +70,14 @@ import Testing
         let s = try await shot(.mayordomo)
         let detail = (sidebarW + 20)...(Double(s.size.width) - 20)
         // Ni una sola pieza de la cabecera dentro de la barra de título.
-        let hidden = s.pixels(x: detail, y: 0...(s.barBottom - 1), where: { Self.isAmber($0) })
+        let hidden = s.pixels(x: detail, y: 0...(s.barBottom - 1), where: { Self.isCream($0) || Self.isAmber($0) })
         #expect(hidden.count == 0, "cabecera bajo la barra de título")
         // La cabecera arranca con su margen: justo bajo la barra no hay nada pintado (en la ventana rota la lista
         // empezaba pegada a la barra de título).
         let crowded = s.pixels(x: detail, y: s.barBottom...(s.barBottom + 12), where: { $0.r + $0.g + $0.b > 0.1 })
         #expect(crowded.count == 0, "contenido pegado a la barra de título")
-        // El título ámbar existe justo debajo y contrasta con el fondo negro (WCAG ≥ 4,5).
-        let title = s.pixels(x: detail, y: s.barBottom...(s.barBottom + 90), where: Self.isAmber)
+        // El título crema existe justo debajo y contrasta con el fondo negro (WCAG ≥ 4,5).
+        let title = s.pixels(x: detail, y: s.barBottom...(s.barBottom + 90), where: Self.isCream)
         #expect(title.count > 150, "el título «Mayordomo» no se ve")
         let brightest = title.map { Self.luminance($0.c) }.max() ?? 0
         let bg = s.rgb(sidebarW + 8, s.barBottom + 8)

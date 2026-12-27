@@ -97,7 +97,7 @@ public struct MedicoScreen: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Monigote(id: "medico", accent: accent, size: Monigote.headerSize)
+            Monigote(id: "medico", size: Monigote.headerSize)
             Text(Route.medico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
             Spacer()
             if model.isPaused { MedicoChip(text: "EN PAUSA", color: Theme.warning) }
@@ -394,9 +394,7 @@ struct MedicoCard<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: fill ? .infinity : nil, alignment: .topLeading)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .sticker(radius: 18)
     }
 }
 
@@ -408,12 +406,12 @@ struct MedicoRing: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(Theme.border, lineWidth: 8)
+            Circle().stroke(Theme.surface2, lineWidth: 10)
             Circle()
                 .trim(from: 0, to: min(max(fraction, 0), 1))
-                .stroke(color, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .stroke(color, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .neonGlow(color)
+                .environment(\.colorScheme, .dark)  // relleno: color saturado, no el de texto
             Text(text).font(Typography.mono(17, semibold: true)).foregroundStyle(Theme.text)
         }
     }
@@ -429,6 +427,8 @@ struct MedicoBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Theme.surface2)
                 Capsule().fill(color).frame(width: proxy.size.width * min(max(fraction, 0), 1))
+                    .environment(\.colorScheme, .dark)
+                Capsule().strokeBorder(Theme.ink, lineWidth: 1.5)
             }
         }
         .frame(height: 6)
@@ -501,7 +501,6 @@ struct MedicoChart: View {
                 Circle().fill(color).frame(width: 7, height: 7).position(last)
             }
         }
-        .neonGlow(color)
     }
 
     private func legend(_ name: String, color: Color, value: Double?) -> some View {

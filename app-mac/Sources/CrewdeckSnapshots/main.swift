@@ -52,7 +52,7 @@ func gallery() -> some View {
     }
     .padding(24)
     .background(Theme.background)
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(.dark).environment(\.colorScheme, .dark)
 }
 
 #if DEBUG
@@ -117,7 +117,7 @@ func screenFrame<V: View>(_ route: Route, _ screen: V) -> some View {
         screen
     }
     .background(Theme.background)
-    .preferredColorScheme(.dark)
+    .preferredColorScheme(.dark).environment(\.colorScheme, .dark)
 }
 
 /// Pantalla con una hoja de confirmación encima (`ImageRenderer` no dibuja `.sheet`): fondo atenuado y la hoja centrada.
@@ -217,7 +217,7 @@ struct HangingSoftwareRunner: CrewdeckRunning {
 /// `TextField` de AppKit, como la app (la captura de la ventana de `Crewdeck.app` exige teclear ⌘4).
 @MainActor
 func renderWindow<V: View>(_ view: V, size: CGSize, to name: String) async throws {
-    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark))
+    let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height).preferredColorScheme(.dark).environment(\.colorScheme, .dark))
     let window = QuietWindow.make(size: size)  // fuera de pantalla y sin activar: se pinta, no se ve
     window.appearance = NSAppearance(named: .darkAqua)
     window.contentView = host
@@ -434,7 +434,7 @@ func u4Snapshots() async throws {
         DoctorReport.self,
         from: Data(#"{"summary":{"ok":0,"warn":1,"error":0,"skipped":0},"checks":[{"id":"full_disk_access","status":"warn","detail":null,"hint":null}]}"#.utf8))
     helper.applyHelper(report)
-    try render(DiskAccessNotice(model: helper).padding(20).background(Theme.background).preferredColorScheme(.dark), size: CGSize(width: 900, height: 190), to: "u4-fda-aviso-ayudante.png")
+    try render(DiskAccessNotice(model: helper).padding(20).background(Theme.background).preferredColorScheme(.dark).environment(\.colorScheme, .dark), size: CGSize(width: 900, height: 190), to: "u4-fda-aviso-ayudante.png")
 
     // Cartógrafo con caché y aviso parcial: sin permiso, con permiso concedido y completo/obsoleto.
     let sin = cartografo(.denied)
@@ -813,7 +813,7 @@ func snapshots() async throws {
                 }
             }
         }
-        .padding(24).background(Theme.background).preferredColorScheme(.dark),
+        .padding(24).background(Theme.background).preferredColorScheme(.dark).environment(\.colorScheme, .dark),
         size: CGSize(width: 700, height: 300), to: "barra-fases.png")
     try await onboardingSnapshots()
     try await actionSnapshots()

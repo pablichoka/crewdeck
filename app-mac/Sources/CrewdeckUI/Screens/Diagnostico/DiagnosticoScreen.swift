@@ -44,7 +44,7 @@ public struct DiagnosticoScreen: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Monigote(id: "diagnostico", accent: Theme.muted, size: Monigote.headerSize)
+            Monigote(id: "diagnostico", size: Monigote.headerSize)
             Text(Route.diagnostico.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
             Spacer()
             IconButton(title: "Copiar informe", symbol: "doc.on.doc", accent: Theme.muted) { model.copyReport() }
@@ -77,9 +77,7 @@ public struct DiagnosticoScreen: View {
             counter("Omitidas", summary.skipped, Theme.muted)
         }
         .padding(16)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(color.opacity(0.5), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .sticker(radius: 18)
     }
 
     private func counter(_ name: String, _ value: Int, _ color: Color) -> some View {

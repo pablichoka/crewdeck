@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# gen-icon.sh: regenera el icono de la app (C vectorial de cristal, `AppIconView`) sin Xcode.
+# gen-icon.sh: regenera el icono de la app (pegatina de la gorra, `AppIconView` + `Resources/Icon/app.svg`) sin Xcode.
 #
 #   scripts/gen-icon.sh            # escribe Resources/Icon/icono-1024.png y Resources/Icon/AppIcon.icns
 #   scripts/gen-icon.sh --check    # no escribe: falla si el PNG versionado no es válido o el .icns no tiene todas las tallas

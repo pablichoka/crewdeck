@@ -11,9 +11,6 @@ import struct
 import sys
 import zlib
 
-OLD_DOTS = {"cian": (0, 229, 255), "magenta": (255, 43, 214), "ámbar": (255, 176, 0), "violeta": (178, 102, 255)}
-
-
 def decode(path):
     data = open(path, "rb").read()
     assert data[:8] == b"\x89PNG\r\n\x1a\n", "no es un PNG"
@@ -71,28 +68,16 @@ def main():
             errors.append(f"esquina {name} no transparente (alfa máx {worst})")
     if alpha(w // 2, 130) != 255 or alpha(130, h // 2) != 255:
         errors.append("el borde del squircle no es opaco")
-    # Marco o fondo: la fila de borde de la imagen (y la de 10 px) ha de ser transparente; la sombra solo llega
-    # a unas decenas de px del squircle.
+    # Marco o fondo: la fila de borde de la imagen (y la de 10 px) ha de ser transparente.
     for y in (0, 10, h - 10, h - 1):
         for x in range(0, w, 8):
             px = rows[y][x * 4:x * 4 + 4]
             if px[3] > 8:
                 errors.append(f"hay alfa {px[3]} fuera del margen en ({x},{y})")
                 break
-    found = {k: 0 for k in OLD_DOTS}
-    for row in rows:
-        for x in range(0, w * 4, 4):
-            if row[x + 3] < 200:
-                continue
-            for k, (r, g, b) in OLD_DOTS.items():
-                if abs(row[x] - r) + abs(row[x + 1] - g) + abs(row[x + 2] - b) < 60:
-                    found[k] += 1
-    for k, n in found.items():
-        if n:
-            errors.append(f"aparece el color del punto {k} ({n} píxeles)")
     if errors:
         sys.exit("icono no válido: " + "; ".join(errors))
-    print(f"icono OK: {w} x {h}, esquinas transparentes, sin colores de puntos")
+    print(f"icono OK: {w} x {h}, esquinas transparentes")
 
 
 main()

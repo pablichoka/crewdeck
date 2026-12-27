@@ -34,7 +34,7 @@ public struct AgentesScreen: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Monigote(id: "agentes", accent: accent, size: Monigote.headerSize)
+            Monigote(id: "agentes", size: Monigote.headerSize)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Route.agentes.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
                 Text(Route.agentes.summary).font(Typography.secondary).foregroundStyle(Theme.muted)
@@ -88,8 +88,7 @@ public struct AgentesScreen: View {
                     .textSelection(.enabled)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.surface2)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                    .sticker(radius: 12)
                 HStack(spacing: 10) {
                     Button(copied ? "Copiado ✓" : "Copiar") { model.copy(client) }
                         .buttonStyle(CrewButtonStyle(accent: copied ? Theme.ok : accent))

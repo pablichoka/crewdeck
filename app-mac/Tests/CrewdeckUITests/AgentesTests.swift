@@ -48,7 +48,7 @@ private struct Rig {
     }
 
     @Test func spritesExistForBothFrames() {
-        #expect(Monigote.image(id: "agentes", frame: 1) != nil && Monigote.image(id: "agentes", frame: 2) != nil)
+        #expect(Monigote.image(id: "agentes") != nil)
     }
 
     @Test func startsDisabledAndShowsTheLocatedBinary() async throws {

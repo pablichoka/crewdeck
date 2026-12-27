@@ -34,13 +34,11 @@ mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Helpers" "$OUT/Contents/Resources"
 cp "$bin_path/Crewdeck" "$OUT/Contents/MacOS/Crewdeck"
 cp "$crewdeck_bin" "$OUT/Contents/Helpers/crewdeck"
 cp -R "$APP_DIR/Resources/Fonts" "$APP_DIR/Resources/Monigotes" "$OUT/Contents/Resources/"
-rm -f "$OUT/Contents/Resources/Monigotes/.gitkeep"
-rm -r "$OUT/Contents/Resources/Monigotes/src"
 cp "$APP_DIR/Resources/LICENSE-NOTICE.txt" "$REPO/LICENSE" "$OUT/Contents/Resources/"
 sed "s/@VERSION@/$version/g" "$APP_DIR/Resources/Info.plist.in" > "$OUT/Contents/Info.plist"
 plutil -lint "$OUT/Contents/Info.plist"
 
-# --- icono (3.2): C vectorial de cristal (AppIconView). AppIcon.icns y icono-1024.png salen de gen-icon.sh y van
+# --- icono (3.2): pegatina de la gorra (AppIconView). AppIcon.icns y icono-1024.png salen de gen-icon.sh y van
 # versionados; --check valida el PNG (1024, esquinas transparentes, sin colores de puntos) y las 10 tallas del .icns.
 echo "== icono"
 "$SELF/gen-icon.sh" --check

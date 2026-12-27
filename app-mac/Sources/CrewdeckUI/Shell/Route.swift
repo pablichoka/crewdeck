@@ -78,7 +78,7 @@ public enum Route: String, CaseIterable, Identifiable, Hashable, Sendable {
         "⌘" + String(describing: shortcut.character).uppercased()
     }
 
-    /// Monigote de la ruta (`Resources/Monigotes/<id>.png`): el del ayudante; Inicio no tiene (lleva el logo vectorial).
+    /// Figura de la ruta (`Resources/Monigotes/<id>.svg`); Inicio no tiene (lleva el icono de la app).
     public var spriteID: String? {
         self == .home ? nil : rawValue
     }

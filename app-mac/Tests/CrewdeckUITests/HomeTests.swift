@@ -66,61 +66,16 @@ import Testing
 
 @Suite @MainActor struct HomeIdentityTests {
     /// Colores distintos y píxeles semitransparentes de un PNG, y su tamaño.
-    private func inspect(_ url: URL) throws -> (width: Int, height: Int, colors: Set<UInt32>, semi: Int) {
-        let rep = try #require(NSBitmapImageRep(data: try Data(contentsOf: url)), "\(url.lastPathComponent)")
-        var colors = Set<UInt32>()
-        var semi = 0
-        for y in 0..<rep.pixelsHigh {
-            for x in 0..<rep.pixelsWide {
-                let c = try #require(rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
-                let a = Int((c.alphaComponent * 255).rounded())
-                if a != 0 && a != 255 { semi += 1 }
-                if a == 255 {
-                    let r = UInt32((c.redComponent * 255).rounded())
-                    let g = UInt32((c.greenComponent * 255).rounded())
-                    let b = UInt32((c.blueComponent * 255).rounded())
-                    colors.insert(r << 16 | g << 8 | b)
-                }
-            }
+    @Test func everySectionHasItsStickerFigure() {
+        for route in Route.allCases where route != .home {
+            #expect(Monigote.image(id: route.rawValue) != nil, "\(route.rawValue)")
         }
-        return (rep.pixelsWide, rep.pixelsHigh, colors, semi)
-    }
-
-    @Test func fiveMonigotesArePixelArtSprites() throws {
-        for route in Route.helpers {
-            for frame in [1, 2] {
-                for (suffix, scale) in [("", 1), ("@4x", 4), ("@8x", 8)] {
-                    let info = try inspect(Monigote.url(id: route.rawValue, frame: frame, scale: suffix))
-                    #expect(info.width == 32 * scale && info.height == 32 * scale, "\(route) \(frame) \(suffix)")
-                    #expect(info.semi == 0, "\(route) \(frame) \(suffix): píxeles semitransparentes")
-                    #expect(info.colors.count >= 3 && info.colors.count <= 8, "\(route) \(frame): \(info.colors.count) colores")
-                }
-            }
-            #expect(Monigote.image(id: route.rawValue) != nil && Monigote.image(id: route.rawValue, frame: 2) != nil)
-            #expect(Monigote(route: route, size: 44) != nil)
-        }
+        for route in Route.helpers { #expect(Monigote(route: route, size: 44) != nil) }
         #expect(Monigote(route: .home, size: 44) == nil && Monigote(route: .diagnostico, size: 44) == nil)
     }
 
-    @Test func monigoteDrawnSizeIsAnIntegerStepOfTheGrid() {
-        // Retina (2x): pasos de 16 pt (32 píxeles de pantalla, un píxel de pantalla por píxel de sprite).
-        #expect(Monigote.drawnSize(for: 44, scale: 2) == 32 && Monigote.drawnSize(for: 52, scale: 2) == 48)
-        #expect(Monigote.drawnSize(for: 112, scale: 2) == 112 && Monigote.drawnSize(for: 8, scale: 2) == 16)
-        // 1x: un píxel del sprite es un píxel de pantalla, así que los pasos son de 32 pt.
-        #expect(Monigote.drawnSize(for: 44, scale: 1) == 32 && Monigote.drawnSize(for: 52, scale: 1) == 32)
-        #expect(Monigote.drawnSize(for: 112, scale: 1) == 96 && Monigote.drawnSize(for: 8, scale: 1) == 32)
-        for scale: CGFloat in [1, 2] {
-            for size in stride(from: CGFloat(8), through: 120, by: 1) {
-                let drawn = Monigote.drawnSize(for: size, scale: scale)
-                let pixels = drawn * scale
-                #expect(drawn == drawn.rounded() && pixels.truncatingRemainder(dividingBy: Monigote.grid) == 0, "\(size)@\(scale)x")
-            }
-        }
-    }
-
-    /// U6: el icono es una «C» vectorial de cristal: PNG 1024 con esquinas transparentes, bordes suaves (sin la
-    /// rejilla del pixel art), sin los colores de los cuatro puntos antiguos, `.icns` con las 10 tallas y la vista renderiza.
-    @Test func appIconIsVectorGlassWithoutDots() throws {
+    /// El icono es la pegatina de la gorra: PNG 1024 con esquinas transparentes, `.icns` con las 10 tallas y la vista renderiza.
+    @Test func appIconIsAStickerWithTransparentMargin() throws {
         let rep = try #require(NSBitmapImageRep(data: try Data(contentsOf: AppIconView.url())))
         #expect(rep.pixelsWide == 1024 && rep.pixelsHigh == 1024 && rep.hasAlpha)
         func alpha(_ x: Int, _ y: Int) -> CGFloat { rep.colorAt(x: x, y: y)?.alphaComponent ?? -1 }
@@ -128,22 +83,6 @@ import Testing
             #expect(alpha(x, y) == 0, "esquina (\(x),\(y)) no transparente")
         }
         #expect(alpha(512, 140) == 1 && alpha(140, 512) == 1)
-        let dots: [(String, (Int, Int, Int))] = [("cian", (0, 229, 255)), ("magenta", (255, 43, 214)),
-                                                  ("ámbar", (255, 176, 0)), ("violeta", (178, 102, 255))]
-        var found: [String: Int] = [:]
-        var distinct = Set<UInt32>()
-        for y in stride(from: 0, to: 1024, by: 4) {
-            for x in stride(from: 0, to: 1024, by: 4) {
-                let c = try #require(rep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
-                guard c.alphaComponent > 0.98 else { continue }
-                let (r, g, b) = (Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
-                distinct.insert(UInt32(r << 16 | g << 8 | b))
-                for (name, d) in dots where abs(r - d.0) + abs(g - d.1) + abs(b - d.2) < 60 { found[name, default: 0] += 1 }
-            }
-        }
-        #expect(found.isEmpty, "colores de los puntos antiguos: \(found)")
-        // Degradados y brillos continuos: el pixel art tenía ≤ 8 colores.
-        #expect(distinct.count > 2000, "solo \(distinct.count) colores: no parece cristal con degradados")
 
         let renderer = ImageRenderer(content: AppIconView())
         renderer.scale = 1

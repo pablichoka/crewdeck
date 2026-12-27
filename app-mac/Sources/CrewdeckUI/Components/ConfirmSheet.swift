@@ -67,9 +67,7 @@ public struct ConfirmSheet: View {
         }
         .padding(24)
         .frame(width: Self.width)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .sticker(radius: 18)
         .defaultFocus($focus, Self.initialFocus)
         .onExitCommand { respond(to: .escape) }
         .onAppear { focus = Self.initialFocus }
@@ -129,8 +127,6 @@ public struct ConfirmSheet: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.background)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(Theme.surface2, radius: 12)
     }
 }

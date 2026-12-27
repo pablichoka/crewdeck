@@ -66,9 +66,7 @@ public struct UninstallSheet: View {
         }
         .padding(24)
         .frame(width: Self.width)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .sticker(radius: 18)
         .tipHost()
         .interactiveDismissDisabled(flow.phase == .applying || flow.isUndoing)
     }
@@ -160,9 +158,7 @@ public struct UninstallSheet: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.background)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.warning.opacity(0.6), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(Theme.surface2, radius: 12)
     }
 
     private var runningNotice: some View {
@@ -174,9 +170,7 @@ public struct UninstallSheet: View {
             Button("Comprobar de nuevo") { Task { await flow.recheck() } }.buttonStyle(CrewButtonStyle(accent: accent))
         }
         .padding(10)
-        .background(Theme.background)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.warning.opacity(0.6), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(Theme.surface2, radius: 12)
     }
 
     private func brewNote(_ cask: HomebrewCask) -> some View {
@@ -194,9 +188,7 @@ public struct UninstallSheet: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.background)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(Theme.surface2, radius: 12)
     }
 
     // MARK: Lista de restos
@@ -245,9 +237,7 @@ public struct UninstallSheet: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: staticRender ? nil : listHeight(all))
-        .background(Theme.background)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(Theme.surface2, radius: 12)
     }
 
     static let staticLines = 9
@@ -514,9 +504,7 @@ public struct UninstallSheet: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.background)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.danger.opacity(0.6), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(Theme.surface2, radius: 12)
     }
 
     @ViewBuilder private func undoSection(_ outcome: UninstallOutcome) -> some View {

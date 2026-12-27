@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Botón de la interfaz: borde y texto en el acento; el destructivo es peligro con texto negro (3.1).
+/// Botón «pegatina»: crema con contorno negro (el acento al pulsar); el destructivo es rojo con texto en tinta (3.1).
 /// Dibujado en SwiftUI puro para que también salga en las capturas (`ImageRenderer`).
 public struct CrewButtonStyle: ButtonStyle {
     let accent: Color
@@ -14,12 +14,10 @@ public struct CrewButtonStyle: ButtonStyle {
     public func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Typography.ui(13, semibold: true))
-            .foregroundStyle(destructive ? Color.black : Theme.text)
+            .foregroundStyle(destructive ? Theme.ink : Theme.text)
             .padding(.horizontal, 12)
             .frame(height: 32)
-            .background(destructive ? Theme.danger : (configuration.isPressed ? Theme.border : Theme.surface2))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(destructive ? Theme.danger : accent, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .sticker(destructive ? Theme.dangerFill : (configuration.isPressed ? accent : Theme.cream), radius: 10)
     }
 }
 
@@ -76,12 +74,14 @@ public struct IndeterminateBar: View {
                     if reduceMotion {
                         let length = proxy.size.width * Self.segmentFraction
                         Capsule().fill(accent)
+                            .environment(\.colorScheme, .dark)  // relleno saturado también sobre crema
                             .frame(width: length)
                             .offset(x: (proxy.size.width - length) / 2)
                             .opacity(Self.reducedMotionOpacity(at: time))
                     } else {
                         let seg = Self.segment(phase: frozenPhase ?? Self.phase(at: time), track: proxy.size.width)
                         Capsule().fill(accent)
+                            .environment(\.colorScheme, .dark)
                             .frame(width: seg.end - seg.start)
                             .offset(x: seg.start)
                     }

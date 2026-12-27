@@ -90,7 +90,7 @@ public enum TreemapFamily: CaseIterable, Sendable {
 
     public var color: Color {
         switch self {
-        case .folder: return Theme.cyan
+        case .folder: return Theme.chartFolders
         case .media: return Theme.chartMedia
         case .documents: return Theme.chartDocuments
         case .code: return Theme.chartCode
@@ -162,8 +162,7 @@ public struct TreemapView: View {
                 .simultaneousGesture(SpatialTapGesture().onEnded { hit($0.location, cells, onSelect) })
             }
             .frame(height: 220)
-            .background(Theme.surface)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
+            .sticker(radius: 12)
             .accessibilityLabel("Mapa de tamaños de \(items.count) elementos")
             legend
         }
@@ -181,13 +180,13 @@ public struct TreemapView: View {
         guard rect.width > 0, rect.height > 0 else { return }
         let isSelected = selected.contains(item.id)
         let path = Path(roundedRect: rect, cornerRadius: 3)
-        context.fill(path, with: .color(color.opacity(isSelected ? 0.4 : 0.18)))
-        context.stroke(path, with: .color(color.opacity(isSelected ? 1 : 0.7)), lineWidth: isSelected ? 2 : 1)
+        context.fill(path, with: .color(color.opacity(isSelected ? 1 : 0.75)))
+        context.stroke(path, with: .color(Theme.ink), lineWidth: isSelected ? 4 : 2)
         guard rect.width >= 70, rect.height >= 34 else { return }
         var clipped = context
         clipped.clip(to: Path(rect))
         let name = Text((item.isDir ? "▸ " : "") + item.name).font(Typography.ui(12, semibold: true)).foregroundColor(Theme.text)
-        let size = Text(Bytes.format(item.sizeBytes)).font(Typography.mono(11)).foregroundColor(Theme.muted)
+        let size = Text(Bytes.format(item.sizeBytes)).font(Typography.mono(11)).foregroundColor(Theme.text)
         clipped.draw(name, at: CGPoint(x: rect.minX + 8, y: rect.minY + 6), anchor: .topLeading)
         clipped.draw(size, at: CGPoint(x: rect.minX + 8, y: rect.minY + 24), anchor: .topLeading)
     }

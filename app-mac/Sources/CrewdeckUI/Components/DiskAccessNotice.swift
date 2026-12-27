@@ -40,9 +40,7 @@ public struct DiskAccessNotice: View {
                 .padding(.leading, 28)
             }
             .padding(12)
-            .background(Theme.surface)
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.warning.opacity(0.6), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .sticker(radius: 12)
             .accessibilityElement(children: .contain)
         }
     }

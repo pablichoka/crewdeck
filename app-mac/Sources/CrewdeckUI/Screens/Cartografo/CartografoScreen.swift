@@ -44,8 +44,8 @@ public struct CartografoScreen: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
-                Monigote(id: "cartografo", accent: accent, size: Monigote.headerSize)
-                Text("Cartógrafo").font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
+                Monigote(id: "cartografo", size: Monigote.headerSize)
+                Text("Cartógrafo").font(Typography.screenTitle).foregroundStyle(Theme.text)
                 Spacer()
                 IconButton(title: "Subir", symbol: "arrow.up", accent: accent) { Task { await model.goUp() } }
                     .disabled(model.parentPath == nil || model.isLoading)
@@ -127,8 +127,6 @@ public struct CartografoScreen: View {
             tabButton("Contenido (\(data.entries.count))", .entries)
             tabButton("Ficheros grandes (\(data.largeFiles?.count ?? 0))", .large)
         }
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
         .fixedSize()
     }
 
@@ -137,9 +135,9 @@ public struct CartografoScreen: View {
         return Button(title) { model.tab = tab }
             .buttonStyle(.plain)
             .font(Typography.ui(13, semibold: true))
-            .foregroundStyle(active ? Color.black : Theme.text)
+            .foregroundStyle(Theme.text)
             .padding(.horizontal, 14).frame(height: 32)
-            .background(active ? accent : Theme.surface)
+            .sticker(active ? accent : Theme.cream, radius: 10)
     }
 
     private struct Row: Identifiable {
@@ -165,9 +163,7 @@ public struct CartografoScreen: View {
         }
         return stack
             .frame(maxWidth: .infinity, alignment: .top)
-            .background(Theme.surface)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .sticker(radius: 12)
     }
 
     private func rowView(_ row: Row, maxSize: Int) -> some View {

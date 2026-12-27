@@ -76,9 +76,7 @@ public struct ErrorBanner: View {
             }
         }
         .padding(10)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.6), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .sticker(radius: 12)
         .accessibilityElement(children: .combine)
     }
 

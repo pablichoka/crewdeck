@@ -77,9 +77,7 @@ struct ActionList<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) { content }
-            .background(Theme.surface)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .sticker(radius: 12)
     }
 }
 
@@ -142,8 +140,8 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Monigote(id: route.rawValue, accent: accent, size: Monigote.headerSize)
-            Text(route.title).font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
+            Monigote(id: route.rawValue, size: Monigote.headerSize)
+            Text(route.title).font(Typography.screenTitle).foregroundStyle(Theme.text)
             Spacer()
             if flow.phase == .previewed || flow.phase == .reported {
                 IconButton(title: "Revisar de nuevo (⌘R)", symbol: "arrow.clockwise", accent: accent, action: onRefresh)

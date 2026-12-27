@@ -14,8 +14,8 @@ public struct MayordomoScreen: View {
         @Bindable var model = model
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                Monigote(id: "mayordomo", accent: accent, size: Monigote.headerSize)
-                Text("Mayordomo").font(Typography.screenTitle).foregroundStyle(accent).neonGlow(accent)
+                Monigote(id: "mayordomo", size: Monigote.headerSize)
+                Text("Mayordomo").font(Typography.screenTitle).foregroundStyle(Theme.text)
                 Spacer()
                 if let total = model.total {
                     Text("Total \(Bytes.format(total))").font(Typography.mono(16, semibold: true)).foregroundStyle(Theme.text)
@@ -63,15 +63,11 @@ public struct MayordomoScreen: View {
                 }
             }
             .padding(.horizontal, 10).frame(height: 32).frame(maxWidth: 320)
-            .background(Theme.surface2)
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            HStack(spacing: 0) {
+            .sticker(radius: 10)
+            HStack(spacing: 8) {
                 sortButton("Tamaño", .size)
                 sortButton("Nombre", .name)
             }
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
             Spacer()
             Text("\(model.visible.count) de \(model.report?.items.count ?? 0)").font(Typography.secondary).foregroundStyle(Theme.muted)
         }
@@ -82,9 +78,9 @@ public struct MayordomoScreen: View {
         return Button(title) { model.sort = sort }
             .buttonStyle(.plain)
             .font(Typography.ui(13, semibold: true))
-            .foregroundStyle(active ? Color.black : Theme.text)
+            .foregroundStyle(Theme.text)
             .padding(.horizontal, 14).frame(height: 32)
-            .background(active ? accent : Theme.surface)
+            .sticker(active ? accent : Theme.cream, radius: 10)
     }
 
     /// Anchos de las columnas: la etiqueta, «Último uso» y el tamaño alinean fila a fila aunque falte un dato.
@@ -132,9 +128,7 @@ public struct MayordomoScreen: View {
             uninstallControl(item, compact: false).frame(maxWidth: 360, alignment: .trailing)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Theme.surface)
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(accent.opacity(0.7), lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(radius: 12)
     }
 
     private var list: some View {
@@ -153,15 +147,13 @@ public struct MayordomoScreen: View {
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Theme.surface)
         .overlay {
             if model.visible.isEmpty {
                 Text(model.query.isEmpty ? "No hay apps en la lista." : "Ninguna app se llama así.")
                     .font(Typography.body).foregroundStyle(Theme.muted)
             }
         }
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .sticker(radius: 12)
     }
 
     private func row(_ row: MayordomoModel.Row, isFirst: Bool) -> some View {

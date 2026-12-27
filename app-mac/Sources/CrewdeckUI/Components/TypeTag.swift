@@ -50,8 +50,8 @@ public struct TypeTag: View {
             .padding(.vertical, 2)
             .padding(.horizontal, 6)
             .background(accent.opacity(0.1))
-            .overlay(RoundedRectangle(cornerRadius: 3).stroke(accent.opacity(0.6), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(accent, lineWidth: 2))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
             .fixedSize()
             .overlay(alignment: .topLeading) {
                 if hovering || focused || forceHover {
@@ -60,8 +60,7 @@ public struct TypeTag: View {
                         .foregroundStyle(Theme.text)
                         .padding(.vertical, 4)
                         .padding(.horizontal, 8)
-                        .background(Theme.surface2)
-                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(accent.opacity(0.6), lineWidth: 1))
+                        .sticker(radius: 8)
                         .fixedSize()
                         .offset(y: bubbleBelow ? 24 : -28)
                         .allowsHitTesting(false)

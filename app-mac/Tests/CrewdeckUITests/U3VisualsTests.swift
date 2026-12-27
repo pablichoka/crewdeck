@@ -6,7 +6,7 @@ import Testing
 
 @testable import CrewdeckUI
 
-/// U3: barra de progreso, monigotes de cabecera y de la barra lateral, tamaño de ventana.
+/// U3: barra de progreso, figuras de cabecera y de la barra lateral, tamaño de ventana.
 @Suite @MainActor struct U3VisualsTests {
     // MARK: Barra indeterminada
 
@@ -48,55 +48,19 @@ import Testing
         }
     }
 
-    // MARK: Monigotes
+    // MARK: Figuras de sección
 
-    private static let spriteRoutes = Route.allCases.filter { $0 != .home }
-
-    private func renderRoute(_ route: Route, models: ScreenModels) -> NSBitmapImageRep? {
-        let renderer = ImageRenderer(
-            content: RouteContent(route: route, models: models).frame(width: 979, height: 780).preferredColorScheme(.dark))
-        renderer.scale = 2
-        guard let image = renderer.nsImage, let tiff = image.tiffRepresentation else { return nil }
-        return NSBitmapImageRep(data: tiff)
+    /// Color sRGB del píxel en el punto (`x`, `y`) de una captura a escala 2.
+    private func rgb(_ rep: NSBitmapImageRep, _ x: CGFloat, _ y: CGFloat) throws -> [Int] {
+        let c = try #require(rep.colorAt(x: Int(x * 2), y: Int(y * 2))?.usingColorSpace(.sRGB))
+        return [c.redComponent, c.greenComponent, c.blueComponent].map { Int(($0 * 255).rounded()) }
     }
 
-    /// Fracción de píxeles opacos del sprite cuyo color aparece en `rep` en la caja `origin` (pt) de lado `size`.
-    /// Compara componentes crudos (el volcado de `ImageRenderer` no tiene por qué ir en sRGB) y admite hasta
-    /// 4 píxeles de desfase (el renderizador desplaza el sprite un píxel de sprite respecto al borde del marco).
-    private func spriteMatch(_ id: String, in rep: NSBitmapImageRep, origin: CGFloat, size: CGFloat) throws -> Double {
-        let sprite = try #require(NSBitmapImageRep(data: Data(contentsOf: Monigote.url(id: id))))
-        let cell = size * 2 / Monigote.grid  // píxeles de pantalla por píxel del sprite (escala 2)
-        var best = 0.0
-        var want = [Int](repeating: 0, count: 5)
-        var got = [Int](repeating: 0, count: 5)
-        for dy in -4...4 {
-            for dx in -4...4 {
-                var opaque = 0
-                var matched = 0
-                for y in 0..<32 {
-                    for x in 0..<32 {
-                        sprite.getPixel(&want, atX: x, y: y)
-                        guard want[3] == 255 else { continue }
-                        opaque += 1
-                        var hit = false
-                        for sy in -1...1 where !hit {
-                            for sx in -1...1 where !hit {
-                                rep.getPixel(
-                                    &got, atX: Int(origin * 2 + (CGFloat(x) + 0.5) * cell) + dx + sx,
-                                    y: Int(origin * 2 + (CGFloat(y) + 0.5) * cell) + dy + sy)
-                                hit = (0..<3).allSatisfy { abs(got[$0] - want[$0]) <= 12 }
-                            }
-                        }
-                        if hit { matched += 1 }
-                    }
-                }
-                best = max(best, opaque == 0 ? 0 : Double(matched) / Double(opaque))
-            }
-        }
-        return best
+    private func close(_ a: [Int], _ hex: Int) -> Bool {
+        zip(a, [hex >> 16 & 0xFF, hex >> 8 & 0xFF, hex & 0xFF]).allSatisfy { abs($0 - $1) <= 30 }
     }
 
-    @Test func everyHelperHeaderShowsItsMonigoteAtTheSamePlace() async throws {
+    @Test func everyHeaderShowsItsOwnStickerAtTheSamePlace() async throws {
         _ = Fonts.register()
         let models = ScreenModels(runner: FixtureRunner(platform: "macos"))
         await models.medico.refresh()
@@ -104,40 +68,39 @@ import Testing
         await models.diagnostico.refresh()
         SnapshotMode.isActive = true
         defer { SnapshotMode.isActive = false }
-        #expect(Monigote.drawnSize(for: Monigote.headerSize, scale: 2) == Monigote.headerSize)
-        #expect(Monigote.drawnSize(for: Monigote.headerSize, scale: 1) <= Monigote.headerSize)
-        for route in Self.spriteRoutes {
-            let rep = try #require(renderRoute(route, models: models), "\(route)")
-            if let dir = ProcessInfo.processInfo.environment["U3_DUMP"], let png = rep.representation(using: .png, properties: [:]) {
-                try png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("hdr-\(route.rawValue).png"))
-            }
-            let match = try spriteMatch(try #require(route.spriteID), in: rep, origin: 28, size: Monigote.headerSize)
-            // Umbral 0,6: `ImageRenderer` mezcla los bordes del sprite; sin monigote la coincidencia es < 0,35 y con el
-            // sprite de otro ayudante, < 0,5 (control negativo).
-            #expect(match > 0.6, "\(route.rawValue): el monigote no está en la cabecera (coincide \(match))")
-            let other = Self.spriteRoutes.first { $0 != route }!
-            let control = try spriteMatch(try #require(other.spriteID), in: rep, origin: 28, size: Monigote.headerSize)
-            #expect(control < match, "\(route.rawValue): el sprite de \(other.rawValue) coincide más (\(control) ≥ \(match))")
+        // Fondo de la placa de cada SVG.
+        let plate: [Route: Int] = [
+            .medico: 0x22B463, .cartografo: 0x12B5D0, .barrendero: 0xF4569B, .mayordomo: 0xFFBA1F,
+            .mecanico: 0x9370EE, .agentes: 0xFF7426, .diagnostico: 0xEE4B36,
+        ]
+        for (route, hex) in plate {
+            let renderer = ImageRenderer(content: RouteContent(route: route, models: models).frame(width: 979, height: 780))
+            renderer.scale = 2
+            let tiff = try #require(renderer.nsImage?.tiffRepresentation)
+            let rep = try #require(NSBitmapImageRep(data: tiff))
+            let found = try rgb(rep, 28 + 4, 28 + Monigote.headerSize / 2)
+            #expect(close(found, hex), "\(route.rawValue): la figura no está en la cabecera (\(found))")
         }
     }
 
-    @Test func everyRouteHasItsSpriteFiles() {
-        for route in Route.allCases {
-            // Inicio no tiene sprite: lleva el logo vectorial.
-            guard let sprite = route.spriteID else { continue }
-            #expect(Monigote.image(id: sprite) != nil, "\(route.rawValue)")
-            for scale in ["", "@4x", "@8x"] {
-                #expect(FileManager.default.fileExists(atPath: Monigote.url(id: sprite, scale: scale).path))
-            }
+    /// El mismo `Theme.text` es crema sobre el negro y tinta dentro de una pegatina.
+    @Test func themeColorsFollowTheSurfaceTheyArePaintedOn() throws {
+        let view = HStack(spacing: 0) {
+            Theme.text.frame(width: 20, height: 20)
+            Theme.text.frame(width: 10, height: 10).frame(width: 20, height: 20).sticker(radius: 2)
         }
-        #expect(Route.home.spriteID == nil && Route.diagnostico.spriteID == "diagnostico")
-        #expect(Monigote.image(id: "diagnostico", frame: 2) != nil)
+        .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 2
+        let tiff = try #require(renderer.nsImage?.tiffRepresentation)
+        let rep = try #require(NSBitmapImageRep(data: tiff))
+        let onBlack = try rgb(rep, 10, 10)
+        let onCream = try rgb(rep, 30, 10)
+        #expect(close(onBlack, 0xFFF6E0), "\(onBlack)")
+        #expect(close(onCream, 0x161310), "\(onCream)")
     }
 
-    @Test func miniatureFitsTheSidebarRowOnTheGridAtBothScales() {
-        #expect(Monigote.drawnSize(for: Monigote.miniatureSize, scale: 2) == Monigote.miniatureSize)
-        #expect(Monigote.drawnSize(for: Monigote.miniatureSize, scale: 1) == Monigote.miniatureSize)
-        #expect(Monigote.miniatureSize.truncatingRemainder(dividingBy: 16) == 0)
+    @Test func miniatureFitsTheSidebarRow() {
         #expect(Monigote.miniatureSize + 12 <= Sidebar.rowHeight)
     }
 

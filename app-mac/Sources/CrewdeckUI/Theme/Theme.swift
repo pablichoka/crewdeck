@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 extension Color {
@@ -11,52 +12,69 @@ extension Color {
     }
 }
 
-/// Paleta y escala tipográfica de la propuesta (3.1, 3.4). Solo modo oscuro (I-12).
+/// Paleta «pegatina»: color plano, contorno negro grueso y crema sobre negro OLED (3.1, 3.4). La app va en modo
+/// oscuro (I-12); las tarjetas (`sticker`) ponen su contenido en modo claro y cada color se resuelve solo:
+/// claro sobre el negro de la pantalla, tinta o un tono más oscuro sobre crema.
 public enum Theme {
-    // Superficies y texto
-    public static let background = Color(hex: 0x000000)
-    public static let surface = Color(hex: 0x0B0B0F)
-    public static let surface2 = Color(hex: 0x14141A)
-    public static let border = Color(hex: 0x26262E)
-    public static let text = Color(hex: 0xFFFFFF)
-    public static let muted = Color(hex: 0xBABAC4)
+    // Constantes: no dependen de dónde se pinten.
+    public static let ink = Color(hex: 0x161310)
+    public static let cream = Color(hex: 0xFFF6E0)
+    public static let dangerFill = Color(hex: 0xEE4B36)
+
+    // Superficies y texto (sobre negro / sobre crema)
+    public static let background = adaptive(0x000000, 0xF3E9D0)
+    public static let surface2 = adaptive(0x1C1914, 0xEFE3C4)
+    /// Barra lateral: un punto más clara que el fondo para que se distinga.
+    public static let sidebar = Color(hex: 0x1C1914)
+    public static let border = adaptive(0x38322A, 0x161310)
+    public static let text = adaptive(0xFFF6E0, 0x161310)
+    public static let muted = adaptive(0xC9C0AD, 0x4A443A)
     /// Solo texto de 18 pt o más, o no esencial (atajos, decoración).
-    public static let faint = Color(hex: 0x91919C)
+    public static let faint = adaptive(0x9C9484, 0x6B6455)
 
     // Acentos: global y uno por ayudante
-    public static let green = Color(hex: 0x39FF14)
-    public static let cyan = Color(hex: 0x00E5FF)
-    public static let magenta = Color(hex: 0xFF2BD6)
-    public static let amber = Color(hex: 0xFFB000)
-    public static let violet = Color(hex: 0xB266FF)
+    public static let green = adaptive(0x22B463, 0x11693A)
+    public static let cyan = adaptive(0x12B5D0, 0x0A6576)
+    public static let magenta = adaptive(0xF4569B, 0xA82A64)
+    public static let amber = adaptive(0xFFBA1F, 0x7A5200)
+    public static let violet = adaptive(0x9370EE, 0x5B39B8)
     /// Agentes (MCP).
-    public static let orange = Color(hex: 0xFF6A00)
+    public static let orange = adaptive(0xFF7426, 0x9C430C)
 
     // Estados (no cambian con la sección)
-    public static let ok = Color(hex: 0x00FF9C)
-    public static let warning = Color(hex: 0xFFE600)
-    public static let danger = Color(hex: 0xFF3B5C)
-    public static let info = Color(hex: 0x4D9DFF)
+    public static let ok = green
+    public static let warning = amber
+    public static let danger = adaptive(0xEE4B36, 0xB3261E)
+    public static let info = adaptive(0x3F6FE8, 0x2952B8)
 
-    // Familias del gráfico (3.1)
-    public static let chartMedia = Color(hex: 0xFF6EC7)
-    public static let chartDocuments = Color(hex: 0x4D9DFF)
-    public static let chartCode = Color(hex: 0xC6FF00)
-    public static let chartArchives = Color(hex: 0xFF7A1A)
-    public static let chartApps = Color(hex: 0xB266FF)
-    public static let chartDesign = Color(hex: 0xFFE600)
-    public static let chartSystem = Color(hex: 0x9A9AA5)
-    public static let chartUnclassified = Color(hex: 0x6B6B76)
+    // Familias del gráfico (3.1): rellenos planos con texto en tinta.
+    public static let chartFolders = Color(hex: 0x12B5D0)
+    public static let chartMedia = Color(hex: 0xF4569B)
+    public static let chartDocuments = Color(hex: 0x6F94F0)
+    public static let chartCode = Color(hex: 0x9BCB3C)
+    public static let chartArchives = Color(hex: 0xFF7426)
+    public static let chartApps = Color(hex: 0x9370EE)
+    public static let chartDesign = Color(hex: 0xFFBA1F)
+    public static let chartSystem = Color(hex: 0xB8AE9A)
+    public static let chartUnclassified = Color(hex: 0xD9CFB8)
 
-    /// Brillo neón de monigotes y bordes activos; nunca en texto corrido.
-    public static let glowOpacity = 0.6
-    public static let glowRadius: CGFloat = 6
+    private static func adaptive(_ onBlack: UInt32, _ onCream: UInt32) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? onBlack : onCream
+            return NSColor(Color(hex: hex))
+        })
+    }
 }
 
 extension View {
-    /// Brillo neón con el color de acento (3.1).
-    public func neonGlow(_ color: Color) -> some View {
-        shadow(color: color.opacity(Theme.glowOpacity), radius: Theme.glowRadius)
+    /// Tarjeta «pegatina»: relleno plano, contorno negro grueso y, dentro, la paleta sobre crema.
+    /// El relleno se resuelve fuera de la tarjeta, así un acento usado de relleno conserva su color saturado.
+    public func sticker(_ fill: Color = Theme.cream, radius: CGFloat = 16) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius)
+        return environment(\.colorScheme, .light)
+            .background(fill, in: shape)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Theme.ink, lineWidth: 3))
     }
 }
 
