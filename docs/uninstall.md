@@ -30,7 +30,7 @@ Mayordomo desinstala apps de macOS dentro de la app, sin Terminal. Usa el núcle
 | App protegida o de sistema | Sin botón; la fila dice «Protegida» y el panel da el motivo |
 | Fila sin `.app` en /Applications ni ~/Applications | Sin botón («Sin .app») |
 | Sin Acceso total al disco | La hoja explica el permiso y abre Ajustes; no intenta el `apply` |
-| `needs_privileges` aun con permiso | Se enseña el motivo exacto por ítem (no se presenta como «necesita sudo»); a mano: arrastrar a la Papelera desde Finder |
+| El `.app` pide administrador (es de otro usuario o de root) | La app pasa `--finder-auth`: lo mueve Finder y macOS pide la contraseña (Crewdeck no la ve). La primera vez pide también permiso de Automatización. «Deshacer» puede no poder devolverlo: «Volver a poner» en Finder |
 | Sin restos | Solo el `.app` |
 | Resto de otra app con un id parecido (`com.acme.foo2` al quitar `com.acme.foo`) | No se ofrece: tras el id solo vale el fin o `.componente` (`contracts/v1.md` §5.5, «Frontera del bundle id») |
 | Carpeta con nombre genérico (`Helper`, `Music`, `Mail`…) o prefijo en carpeta de proveedor | `compartido`, siempre desmarcado. La lista de nombres genéricos está en `core/data/leftovers.toml` |

@@ -31,7 +31,7 @@ public enum Command: Sendable, Hashable {
         case .softwareLeftovers(let app): return ["--json", "software", "leftovers", app]
         case .softwareUninstall(let app, let items):
             return ["--json", "software", "uninstall", app]
-                + (items.isEmpty ? [] : ["--items"] + items) + ["--apply", "--confirm", Self.uninstallPhrase]
+                + (items.isEmpty ? [] : ["--items"] + items) + ["--apply", "--confirm", Self.uninstallPhrase, "--finder-auth"]
         case .coreStatus(let offline): return ["--json", "core", "status"] + (offline ? ["--offline"] : [])
         case .doctor: return ["--json", "doctor"]
         }

@@ -23,6 +23,9 @@ pub enum SoftwareCommand {
         /// Con --apply: el texto literal DESINSTALAR.
         #[arg(long, value_name = "TEXTO")]
         confirm: Option<String>,
+        /// Si el .app pide administrador, moverlo con Finder (macOS pide la contraseña).
+        #[arg(long)]
+        finder_auth: bool,
     },
 }
 
@@ -45,6 +48,7 @@ pub fn run(action: &SoftwareCommand, json: bool, out: &mut dyn Write) -> Result<
             items,
             apply,
             confirm,
+            finder_auth,
         } => {
             if *apply {
                 software::install_cancel_handlers();
@@ -56,6 +60,7 @@ pub fn run(action: &SoftwareCommand, json: bool, out: &mut dyn Write) -> Result<
                 *apply,
                 confirm.as_deref(),
                 &software::cancel_requested,
+                *finder_auth,
             )?;
             let code = r.exit_code();
             emit(out, json, "software_uninstall", r, render_uninstall, code)

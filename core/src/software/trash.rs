@@ -12,6 +12,8 @@ pub enum MoveError {
     /// EXDEV: otro volumen; la Papelera de `~` no puede recibirlo con `rename`.
     OtherVolume,
     Missing,
+    /// Finder no lo movió (contraseña cancelada, sin permiso de Automatización…).
+    Finder(String),
     Other(String),
 }
 
@@ -25,7 +27,7 @@ impl MoveError {
                 "está en otro volumen: no se puede mover a tu Papelera sin Finder".to_string()
             }
             MoveError::Missing => "ya no existe".to_string(),
-            MoveError::Other(m) => m.clone(),
+            MoveError::Finder(m) | MoveError::Other(m) => m.clone(),
         }
     }
 }
@@ -78,6 +80,50 @@ pub fn move_to_trash(src: &Path, trash: &Path) -> Result<PathBuf, MoveError> {
     let dest = free_name(trash, &name);
     std::fs::rename(src, &dest).map_err(map)?;
     Ok(dest)
+}
+
+/// La ruta llega como argumento (`argv`), nunca interpolada en el script.
+const FINDER_DELETE: &str = r#"on run argv
+    set f to (POSIX file (item 1 of argv)) as alias
+    with timeout of 300 seconds
+        tell application "Finder" to set t to (delete f) as alias
+    end timeout
+    return POSIX path of t
+end run"#;
+
+fn finder_failure(stderr: &str) -> String {
+    if stderr.contains("(-128)") {
+        "cancelaste la autorización en Finder".to_string()
+    } else if stderr.contains("(-1743)") {
+        "Crewdeck no tiene permiso para controlar Finder (Ajustes del Sistema → Privacidad y seguridad → Automatización)".to_string()
+    } else {
+        format!("Finder no pudo moverlo: {}", stderr.trim())
+    }
+}
+
+/// Pide a Finder que mande `src` a la Papelera. Si hace falta ser administrador, es macOS quien
+/// pide la contraseña: Crewdeck no la ve ni ejecuta nada con privilegios. Solo carpetas de
+/// verdad: `as alias` seguiría un enlace simbólico hasta su destino.
+pub fn finder_trash(src: &Path) -> Result<PathBuf, MoveError> {
+    let meta = std::fs::symlink_metadata(src).map_err(map)?;
+    if !meta.is_dir() {
+        return Err(MoveError::Finder("no es una carpeta .app".to_string()));
+    }
+    let out = std::process::Command::new("/usr/bin/osascript")
+        .args(["-e", FINDER_DELETE])
+        .arg(src)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .map_err(|e| MoveError::Finder(format!("osascript: {e}")))?;
+    if !out.status.success() {
+        return Err(MoveError::Finder(finder_failure(&String::from_utf8_lossy(
+            &out.stderr,
+        ))));
+    }
+    let dest = String::from_utf8_lossy(&out.stdout);
+    Ok(PathBuf::from(
+        dest.trim_end_matches('\n').trim_end_matches('/'),
+    ))
 }
 
 static SIGNAL: AtomicI32 = AtomicI32::new(0);

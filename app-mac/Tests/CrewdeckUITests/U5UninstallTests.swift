@@ -216,7 +216,7 @@ func u5Target(bundle: String = "com.acme.foo", source: String = "App") -> Uninst
                 "--json", "software", "uninstall", "/Applications/Foo.app", "--items",
                 "/Users/user/Library/Preferences/com.google.android.studio.plist",
                 "/Users/user/Library/Application Support/Google/AndroidStudio2025.1.2",
-                "--apply", "--confirm", "DESINSTALAR",
+                "--apply", "--confirm", "DESINSTALAR", "--finder-auth",
             ])
         #expect(flow.phase == .result)
         #expect(flow.outcome?.moved.count == 4 && flow.outcome?.isComplete == true)
@@ -258,8 +258,8 @@ func u5Target(bundle: String = "com.acme.foo", source: String = "App") -> Uninst
         #expect(flow.phase == .review && flow.outcome == nil)
         let error = try #require(flow.error)
         #expect(error.message.contains("Operation not permitted"))
-        #expect(error.hint?.contains("Acceso total al disco") == true)
-        #expect(error.hint?.contains("arrastra la app a la Papelera") == true)
+        #expect(error.hint?.contains("contraseña de administrador") == true)
+        #expect(error.hint?.contains("Automatización") == true)
         #expect(error.hint?.contains("nunca usa sudo") == true)
         #expect(!flow.lock.isBusy)
     }
@@ -505,7 +505,7 @@ final class U5Box<T>: @unchecked Sendable {
         #expect(Command.softwareLeftovers(app: "/Applications/Foo.app").arguments == ["--json", "software", "leftovers", "/Applications/Foo.app"])
         #expect(
             Command.softwareUninstall(app: "/Applications/Foo.app", items: []).arguments
-                == ["--json", "software", "uninstall", "/Applications/Foo.app", "--apply", "--confirm", "DESINSTALAR"])
+                == ["--json", "software", "uninstall", "/Applications/Foo.app", "--apply", "--confirm", "DESINSTALAR", "--finder-auth"])
         #expect(Command.softwareUninstall(app: "a", items: ["b"]).isDestructive)
         #expect(!Command.softwareLeftovers(app: "a").isDestructive)
         #expect(Command.softwareLeftovers(app: "a").expectedKind == "software_leftovers")

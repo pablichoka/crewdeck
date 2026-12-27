@@ -1,9 +1,10 @@
 //! `crewdeck software uninstall`: vista previa y, con `apply`, mover a la Papelera el `.app` y los
 //! restos elegidos. Ninguna ruta del llamador se toca si no está en la lista que `leftovers`
-//! recalcula en el momento; sin sudo; nunca mata la app.
+//! recalcula en el momento; sin sudo (si el `.app` pide
+//! administrador y el llamador lo permite, lo mueve Finder, que pide la contraseña); nunca mata la app.
 
 use super::leftovers::{is_running, leftovers, resolve_app};
-use super::trash::{move_to_trash, MoveError};
+use super::trash::{finder_trash, move_to_trash, MoveError};
 use super::{Leftover, Locations, Role, UninstallItem, UninstallReport};
 use crate::contract::{ItemStatus, Mode};
 use crate::error::Error;
@@ -38,6 +39,8 @@ fn item(path: &str, role: Role, l: Option<&Leftover>, size: Option<u64>) -> Unin
     }
 }
 
+type Elevate<'a> = &'a dyn Fn(&Path) -> Result<PathBuf, MoveError>;
+
 /// Comprobaciones del entorno que `uninstall` repite justo antes de mover cada ítem. En producción
 /// son `ps`, `launchctl` y la señal de parada; las pruebas las sustituyen por falsas.
 pub(super) struct Probes<'a> {
@@ -47,6 +50,8 @@ pub(super) struct Probes<'a> {
     pub running: &'a dyn Fn(&Path) -> Result<bool, Error>,
     /// ¿Tiene launchd cargado el agente con esa etiqueta (dominio `gui/<uid>`, sin sudo)?
     pub agent_loaded: &'a dyn Fn(&str) -> Result<bool, Error>,
+    /// Segundo intento para el `.app` sin permisos: Finder, que pide la contraseña. `None` = no.
+    pub elevate: Option<Elevate<'a>>,
 }
 
 /// `launchctl print gui/<uid>/<etiqueta>`: salida 0 = cargado; otra salida = no cargado. Sin
@@ -80,6 +85,7 @@ pub fn uninstall(
     apply: bool,
     confirm: Option<&str>,
     cancel: &dyn Fn() -> Option<i32>,
+    finder_auth: bool,
 ) -> Result<UninstallReport, Error> {
     uninstall_with(
         loc,
@@ -91,6 +97,7 @@ pub fn uninstall(
             cancel,
             running: &is_running,
             agent_loaded: &launchctl_loaded,
+            elevate: finder_auth.then_some(&finder_trash as Elevate),
         },
     )
 }
@@ -238,7 +245,13 @@ pub(super) fn uninstall_with(
                 }
             }
         }
-        match move_to_trash(Path::new(&it.path), &loc.trash) {
+        let mut moved = move_to_trash(Path::new(&it.path), &loc.trash);
+        if let (Err(MoveError::Permission(_)), Role::App, Some(elevate)) =
+            (&moved, it.role, probes.elevate)
+        {
+            moved = elevate(Path::new(&it.path));
+        }
+        match moved {
             Ok(dest) => {
                 it.status = ItemStatus::Done;
                 it.trash_path = Some(dest.display().to_string());
@@ -248,7 +261,7 @@ pub(super) fn uninstall_with(
                 it.status = ItemStatus::Skipped;
                 it.detail = Some(MoveError::Missing.reason());
             }
-            Err(e @ MoveError::Permission(_)) if it.role == Role::App => {
+            Err(e @ (MoveError::Permission(_) | MoveError::Finder(_))) if it.role == Role::App => {
                 return Err(Error::NeedsPrivileges(format!(
                     "{}: {}. No se movió nada; Crewdeck no usa sudo",
                     it.path,
@@ -277,14 +290,15 @@ pub fn uninstall_guarded(
     apply: bool,
     confirm: Option<&str>,
     cancel: &dyn Fn() -> Option<i32>,
+    finder_auth: bool,
 ) -> Result<UninstallReport, Error> {
     if !apply {
-        return uninstall(loc, app_arg, items, false, confirm, cancel);
+        return uninstall(loc, app_arg, items, false, confirm, cancel, false);
     }
     let _lock = ApplyLock::acquire()?;
     let tool = "software_uninstall";
     let _ = audit("started", tool, None, json!({ "items": items.len() }));
-    let r = uninstall(loc, app_arg, items, true, confirm, cancel);
+    let r = uninstall(loc, app_arg, items, true, confirm, cancel, finder_auth);
     let (event, detail) = match &r {
         Ok(rep) if rep.cancelled => (
             "cancelled",

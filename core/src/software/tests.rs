@@ -116,6 +116,7 @@ impl Fx {
             apply,
             apply.then_some(CONFIRM_TEXT),
             NO_CANCEL,
+            false,
         )
     }
 }
@@ -428,6 +429,7 @@ fn preview_changes_nothing_and_apply_needs_the_confirm_text() {
             true,
             bad,
             NO_CANCEL,
+            false,
         );
         assert!(matches!(e, Err(Error::Usage(_))), "{bad:?}");
     }
@@ -668,6 +670,7 @@ fn cancellation_returns_the_partial_report_with_what_was_moved() {
         true,
         Some(CONFIRM_TEXT),
         &cancel,
+        false,
     )
     .unwrap();
     assert!(r.cancelled);
@@ -711,6 +714,7 @@ fn cancellation_before_anything_moves_reports_everything_pending() {
         true,
         Some(CONFIRM_TEXT),
         &cancel,
+        false,
     )
     .unwrap();
     assert!(r.cancelled && app.exists() && a.exists());
@@ -735,6 +739,7 @@ fn probes<'a>(
         cancel: NO_CANCEL,
         running,
         agent_loaded: loaded,
+        elevate: None,
     }
 }
 
@@ -1217,4 +1222,54 @@ fn generic_names_list_is_loaded_from_the_data_file() {
         assert!(names.contains(n), "{n}");
     }
     assert!(!names.contains("spotify"));
+}
+
+/// El `.app` sin permiso de mover (carpeta padre de solo lectura) pasa a `elevate`; los restos no.
+#[test]
+fn an_app_without_permission_goes_to_finder_and_nothing_moves_if_it_is_refused() {
+    if is_root() {
+        return;
+    }
+    let fx = Fx::new("elevate");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    fx.populate();
+    let a = fx.lib("Caches/com.acme.foobar");
+    let parent = app.parent().unwrap().to_path_buf();
+    let run = |elevate: &dyn Fn(&Path) -> Result<PathBuf, trash::MoveError>| {
+        let running = |_: &Path| Ok(false);
+        let loaded = |_: &str| Ok(false);
+        let mut p = probes(&running, &loaded);
+        p.elevate = Some(elevate);
+        run_with(&fx, &app, std::slice::from_ref(&a), &p)
+    };
+    fs::set_permissions(&parent, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let refused = |_: &Path| Err(trash::MoveError::Finder("cancelaste".to_string()));
+    let e = run(&refused).unwrap_err();
+    assert!(
+        matches!(&e, Error::NeedsPrivileges(m) if m.contains("cancelaste")),
+        "{e:?}"
+    );
+    assert!(app.exists() && a.exists());
+
+    let finder = |src: &Path| {
+        fs::set_permissions(&parent, fs::Permissions::from_mode(0o755)).unwrap();
+        trash::move_to_trash(src, &fx.loc.trash)
+    };
+    let r = run(&finder).unwrap();
+    assert!(r.items.iter().all(|i| i.status == ItemStatus::Done));
+    assert!(!app.exists() && !a.exists());
+}
+
+#[test]
+fn finder_never_follows_a_link() {
+    let fx = Fx::new("finderlink");
+    let app = fx.app("Foo Bar", ID, "Foo Bar");
+    let link = app.with_file_name("Link.app");
+    std::os::unix::fs::symlink(&app, &link).unwrap();
+    assert!(matches!(
+        trash::finder_trash(&link),
+        Err(trash::MoveError::Finder(_))
+    ));
+    assert!(app.exists());
 }

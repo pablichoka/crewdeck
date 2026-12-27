@@ -30,6 +30,8 @@
     <string>Fonts</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Crewdeck pide a Finder que mueva a la Papelera las apps que necesitan permisos de administrador.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

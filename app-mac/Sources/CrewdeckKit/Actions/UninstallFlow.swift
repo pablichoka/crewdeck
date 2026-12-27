@@ -14,7 +14,11 @@ public struct FileManagerRestorer: Restoring {
         let fm = FileManager.default
         guard fm.fileExists(atPath: trash.path) else { throw RestoreError.missingInTrash }
         guard !fm.fileExists(atPath: original.path) else { throw RestoreError.destinationExists }
-        try fm.moveItem(at: trash, to: original)
+        do {
+            try fm.moveItem(at: trash, to: original)
+        } catch CocoaError.fileWriteNoPermission {
+            throw RestoreError.needsFinder
+        }
     }
 }
 
@@ -23,6 +27,7 @@ public enum RestoreError: Error, Equatable, Sendable {
     case destinationExists
     case notInTrash
     case unexpectedDestination
+    case needsFinder
 
     public var text: String {
         switch self {
@@ -30,6 +35,7 @@ public enum RestoreError: Error, Equatable, Sendable {
         case .destinationExists: return "Ya hay algo en su sitio original: no se pisa."
         case .notInTrash: return "La ruta que devolvió Crewdeck no está en tu Papelera."
         case .unexpectedDestination: return "El destino no es el que se movió."
+        case .needsFinder: return "Pide administrador: en la Papelera de Finder, clic derecho → «Volver a poner»."
         }
     }
 }
@@ -368,10 +374,8 @@ public final class UninstallFlow {
         }
     }
 
-    /// Explica cómo hacerlo a mano sin `sudo`: el motivo habitual es la Papelera, no la contraseña.
+    /// El `.app` pasa por Finder (que pide la contraseña) cuando hace falta; esto sale si ni así se pudo.
     public nonisolated static let needsPrivilegesHint =
-        "Lo más probable es que Crewdeck no tenga Acceso total al disco (macOS no le deja escribir en tu Papelera): "
-        + "actívalo en Ajustes del Sistema → Privacidad y seguridad → Acceso total al disco. "
-        + "A mano, sin Terminal: arrastra la app a la Papelera desde Finder (si macOS pide tu contraseña, es normal). "
+        "Repite y pon tu contraseña de administrador. Si no la pide: Ajustes → Automatización → Finder. "
         + "Crewdeck nunca usa sudo."
 }
