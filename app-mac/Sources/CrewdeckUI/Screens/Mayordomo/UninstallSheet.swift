@@ -69,6 +69,7 @@ public struct UninstallSheet: View {
         .background(Theme.surface)
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        .tipHost()
         .interactiveDismissDisabled(flow.phase == .applying || flow.isUndoing)
     }
 
@@ -275,7 +276,7 @@ public struct UninstallSheet: View {
     private var appRow: some View {
         HStack(spacing: 10) {
             Image(systemName: "checkmark.square.fill").foregroundStyle(Theme.faint).font(.system(size: 14))
-                .help("La app siempre se desinstala: es lo que pediste.")
+                .tip("La app siempre se desinstala")
             Text("La app «\(flow.target?.name ?? "")»").font(Typography.body).foregroundStyle(Theme.text).lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 8)
@@ -333,7 +334,7 @@ public struct UninstallSheet: View {
             Button { actions.reveal(leftover.path) } label: {
                 Image(systemName: "folder").font(.system(size: 12)).foregroundStyle(Theme.muted)
             }
-            .buttonStyle(.plain).help("Mostrar en Finder").frame(width: 26)
+            .buttonStyle(.plain).tip("Mostrar en Finder").frame(width: 26)
         }
         .frame(height: Self.rowHeight + 6)
         .contentShape(Rectangle())

@@ -86,6 +86,7 @@ public struct RouteContent: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
+        .tipHost()
     }
 
     private var screen: some View {
