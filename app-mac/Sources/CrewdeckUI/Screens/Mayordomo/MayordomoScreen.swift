@@ -102,10 +102,10 @@ public struct MayordomoScreen: View {
                 .disabled(model.uninstall.isOpen)
         case .protected(let reason):
             Text(compact ? "Protegida" : reason).font(Typography.secondary).foregroundStyle(Theme.muted)
-                .lineLimit(compact ? 1 : 2).help(reason)
+                .lineLimit(compact ? 1 : 2).tip(reason)
         case .notFound:
             Text(compact ? "Sin .app" : MayordomoModel.notFoundText).font(Typography.secondary)
-                .foregroundStyle(Theme.muted).lineLimit(compact ? 1 : 2).help(MayordomoModel.notFoundText)
+                .foregroundStyle(Theme.muted).lineLimit(compact ? 1 : 2).tip(MayordomoModel.notFoundText)
         }
     }
 

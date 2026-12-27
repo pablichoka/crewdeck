@@ -110,6 +110,7 @@ public struct MedicoScreen: View {
             HStack(spacing: 14) {
                 MedicoRing(fraction: Double(score) / 100, color: MedicoFormat.healthColor(score), text: "\(score)")
                     .frame(width: 82, height: 82)
+                    .tip("Puntuación de salud de Mole, sobre 100")
                 if let message {
                     Text(MedicoFormat.spanish(message)).font(Typography.secondary).foregroundStyle(Theme.muted)
                 }
@@ -150,7 +151,7 @@ public struct MedicoScreen: View {
                     Spacer()
                     if let pressure = memory.pressure {
                         let chip = MedicoFormat.pressure(pressure)
-                        MedicoChip(text: chip.label, color: chip.color)
+                        MedicoChip(text: chip.label, color: chip.color).tip("Presión de memoria")
                     }
                 }
                 MedicoBar(fraction: fraction, color: MedicoFormat.usageColor(fraction))
