@@ -103,6 +103,12 @@ public final class CLIBridge: CrewdeckRunning, @unchecked Sendable {
         for run in runs { run.cancel() }
     }
 
+    /// Al cerrar la app: corta las lecturas en curso. Un `--apply` confirmado se deja terminar.
+    public func cancelReads() {
+        let runs = lock.withLock { active.filter { !$0.key.isDestructive }.flatMap(\.value) }
+        for run in runs { run.cancel() }
+    }
+
     private func register(_ command: Command, _ run: ProcessRun) {
         lock.withLock { active[command, default: []].append(run) }
     }

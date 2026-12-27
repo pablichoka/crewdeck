@@ -30,6 +30,21 @@ public struct MedicoScreen: View {
             await model.run()
         }
         .onDisappear { model.setVisible(false) }
+        .sheet(
+            isPresented: Binding(
+                get: { model.snapshots.phase == .confirming }, set: { if !$0 { model.snapshots.dismiss() } })
+        ) {
+            if let summary = model.snapshots.summary {
+                ConfirmSheet(
+                    summary: summary, accent: accent,
+                    onConfirm: {
+                        Task {
+                            await model.snapshots.confirm()
+                            await model.refresh()
+                        }
+                    }, onCancel: { model.snapshots.dismiss() })
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.setAppActive(true)
         }
@@ -58,6 +73,9 @@ public struct MedicoScreen: View {
                 header
                 if let error = model.error {
                     ErrorBanner(error) { Task { await model.refresh() } }
+                }
+                if let notice = model.snapshots.notice {
+                    ErrorBanner(notice, onDismiss: { model.snapshots.clearNotice() })
                 }
                 if let status = model.status {
                     summaryRow(status)
@@ -194,6 +212,16 @@ public struct MedicoScreen: View {
                             Fact(
                                 symbol: "arrow.3.trianglepath", value: "+\(Bytes.format(purgeable))",
                                 tip: "Purgable: macOS lo libera solo cuando le hace falta. Finder lo cuenta como libre.")
+                        }
+                        if disk.mount == "/", disk.purgeableBytes != nil {
+                            Button(model.snapshots.isBusy ? "Un momento…" : "Limpiar…") {
+                                Task {
+                                    await model.snapshots.begin()
+                                }
+                            }
+                            .buttonStyle(CrewButtonStyle(accent: accent))
+                            .disabled(model.snapshots.isBusy)
+                            .tip("Borrar las instantáneas locales de Time Machine")
                         }
                     }
                 }

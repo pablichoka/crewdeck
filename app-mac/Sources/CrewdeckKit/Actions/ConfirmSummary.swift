@@ -25,11 +25,15 @@ public struct ConfirmSummary: Equatable, Sendable {
     // MARK: Barrendero
 
     public static func clean(_ report: ActionReport, previewAt: Date?, now: Date) -> ConfirmSummary {
-        let apply = report.items.filter { $0.status == .pending && !$0.needsPrivileges }
+        let apply = report.items.filter { $0.status == .pending && (!$0.needsPrivileges || AdminTask.isOffered($0)) }
         let total = report.totalBytes ?? apply.compactMap(\.bytes).reduce(0, +)
         return ConfirmSummary(
             title: "¿Limpiar \(Bytes.format(total))?",
-            rows: apply.map { Row(id: $0.id, title: Labels.name(for: $0), size: $0.bytes.map(Bytes.format), detail: count($0.count)) },
+            rows: apply.map {
+                Row(
+                    id: $0.id, title: Labels.name(for: $0), size: $0.bytes.map(Bytes.format),
+                    detail: AdminTask.isOffered($0) ? ActionDetail.asksPasswordText : count($0.count))
+            },
             total: Bytes.format(total),
             skippedHeading: skippedHeading(report.items),
             skipped: skippedRows(report.items),
@@ -41,11 +45,15 @@ public struct ConfirmSummary: Equatable, Sendable {
     // MARK: Mecánico
 
     public static func optimize(_ report: ActionReport, previewAt: Date?, now: Date) -> ConfirmSummary {
-        let apply = report.items.filter { OptimizeGrouping.kind(of: $0) == .willApply }
+        let apply = report.items.filter { OptimizeGrouping.kind(of: $0) == .willApply || AdminTask.isOffered($0) }
         let noun = apply.count == 1 ? "1 tarea" : "\(apply.count) tareas"
         return ConfirmSummary(
             title: "¿Aplicar \(noun)?",
-            rows: apply.map { Row(id: $0.id, title: Labels.name(for: $0), size: nil, detail: nil) },
+            rows: apply.map {
+                Row(
+                    id: $0.id, title: Labels.name(for: $0), size: nil,
+                    detail: AdminTask.isOffered($0) ? ActionDetail.asksPasswordText : nil)
+            },
             total: nil,
             skippedHeading: skippedHeading(report.items),
             skipped: skippedRows(report.items),
@@ -70,6 +78,25 @@ public struct ConfirmSummary: Equatable, Sendable {
             confirmLabel: "Mover a la Papelera")
     }
 
+    // MARK: Instantáneas locales (Médico)
+
+    public static func snapshots(_ dates: [String]) -> ConfirmSummary {
+        let noun = dates.count == 1 ? "1 instantánea" : "\(dates.count) instantáneas"
+        return ConfirmSummary(
+            title: "¿Borrar las instantáneas locales?",
+            rows: dates.map { Row(id: $0, title: snapshotTitle($0), size: nil, detail: nil) },
+            total: nil, skippedHeading: nil, skipped: [], age: nil,
+            warning: "No se puede deshacer. La copia del disco externo no se toca; el resto de lo purgable lo gestiona macOS.",
+            confirmLabel: "Borrar \(noun)")
+    }
+
+    /// `2026-12-17-113107` → `17/12/2026 · 11:31`; lo que no tenga esa forma se deja igual.
+    static func snapshotTitle(_ date: String) -> String {
+        let p = date.split(separator: "-").map(String.init)
+        guard p.count == 4, p[3].count == 6 else { return date }
+        return "\(p[2])/\(p[1])/\(p[0]) · \(p[3].prefix(2)):\(p[3].dropFirst(2).prefix(2))"
+    }
+
     // MARK: Piezas
 
     static func count(_ n: Int?) -> String? {
@@ -82,7 +109,7 @@ public struct ConfirmSummary: Equatable, Sendable {
     }
 
     private static func skippedRows(_ items: [ActionItem]) -> [Row] {
-        items.filter { $0.needsPrivileges || $0.detail == detailNeedsPrivileges }
+        items.filter { ($0.needsPrivileges || $0.detail == detailNeedsPrivileges) && !AdminTask.isOffered($0) }
             .map { Row(id: $0.id, title: Labels.name(for: $0), size: nil, detail: ActionDetail.needsPrivilegesText) }
     }
 

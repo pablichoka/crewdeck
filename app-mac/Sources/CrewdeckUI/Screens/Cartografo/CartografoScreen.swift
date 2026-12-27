@@ -33,7 +33,7 @@ public struct CartografoScreen: View {
         } footer: {
             if model.current != nil, !model.isLoading { selectionBar }
         }
-        .task { model.restoreLast() }
+        .task { await model.autoload() }
         .sheet(isPresented: Binding(get: { model.trash.pending != nil }, set: { if !$0 { model.trash.dismiss() } })) {
             CartografoTrashSheet(model: model)
         }

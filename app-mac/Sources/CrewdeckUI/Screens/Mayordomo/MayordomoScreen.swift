@@ -23,7 +23,11 @@ public struct MayordomoScreen: View {
                 IconButton(title: "Actualizar (⌘R)", symbol: "arrow.clockwise", accent: accent) { Task { await model.refresh() } }
                     .disabled(model.phase == .loading)
             }
-            if let at = model.loadedAt { FreshnessLine(verb: "Leído", date: at, stale: model.isStale) }
+            if model.phase == .loading && model.report != nil {
+                UpdatingLine()
+            } else if let at = model.loadedAt {
+                FreshnessLine(verb: "Leído", date: at, stale: model.isStale)
+            }
             if let error = model.error { ErrorBanner(error, onRetry: { Task { await model.refresh() } }) }
             if let notice = model.notice { ErrorBanner(notice) }
             if model.phase == .loading && model.report == nil {
@@ -39,7 +43,7 @@ public struct MayordomoScreen: View {
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.background)
-        .task { await model.loadIfNeeded() }
+        .task { await model.autoload() }
         .sheet(isPresented: Binding(get: { model.uninstall.isOpen }, set: { if !$0 { model.uninstall.dismiss() } })) {
             UninstallSheet(flow: model.uninstall)
         }

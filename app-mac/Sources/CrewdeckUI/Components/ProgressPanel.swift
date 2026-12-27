@@ -80,3 +80,22 @@ public struct TickingProgressPanel: View {
         }
     }
 }
+
+/// «Actualizando…» de una línea, cuando lo anterior sigue en pantalla.
+struct UpdatingLine: View {
+    var since: Date?
+    var onCancel: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(Theme.muted)
+            Text("Actualizando…").font(Typography.secondary).foregroundStyle(Theme.muted)
+            if let since {
+                Text(since, style: .timer).font(Typography.figure).foregroundStyle(Theme.muted)
+            }
+            if let onCancel {
+                Button("Cancelar", action: onCancel).buttonStyle(CrewButtonStyle(accent: Theme.muted))
+            }
+        }
+    }
+}

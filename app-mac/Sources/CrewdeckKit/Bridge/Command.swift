@@ -4,16 +4,20 @@ import Foundation
 public enum Command: Sendable, Hashable {
     /// Texto literal que `software uninstall --apply` exige (contracts/v1.md §5.6).
     public static let uninstallPhrase = "DESINSTALAR"
+    public static let snapshotsPhrase = "BORRAR"
 
     case status
     case analyze(path: String?)
-    case clean(apply: Bool)
-    case optimize(apply: Bool)
+    /// `admin`: tareas que piden contraseña (solo con `apply`).
+    case clean(apply: Bool, admin: [String] = [])
+    case optimize(apply: Bool, admin: [String] = [])
     case software
     /// Restos de una app (solo lectura). `app` es la ruta absoluta del `.app`.
     case softwareLeftovers(app: String)
     /// Manda a la Papelera el `.app` y los restos elegidos (`--apply --confirm DESINSTALAR`).
     case softwareUninstall(app: String, items: [String])
+    /// Instantáneas locales: sin fechas las lista; con fechas las borra (`--apply --confirm BORRAR`).
+    case snapshots(delete: [String])
     case coreStatus(offline: Bool)
     case doctor
 
@@ -25,13 +29,17 @@ public enum Command: Sendable, Hashable {
             guard let path else { return ["--json", "analyze"] }
             // Una ruta que empieza por `-` pasaría por opción.
             return ["--json", "analyze", path.hasPrefix("-") ? "./" + path : path]
-        case .clean(let apply): return ["--json", "clean"] + (apply ? ["--apply"] : [])
-        case .optimize(let apply): return ["--json", "optimize"] + (apply ? ["--apply"] : [])
+        case .clean(let apply, let admin):
+            return ["--json", "clean"] + (apply ? ["--apply"] : []) + (admin.isEmpty ? [] : ["--admin"] + admin)
+        case .optimize(let apply, let admin):
+            return ["--json", "optimize"] + (apply ? ["--apply"] : []) + (admin.isEmpty ? [] : ["--admin"] + admin)
         case .software: return ["--json", "software"]
         case .softwareLeftovers(let app): return ["--json", "software", "leftovers", app]
         case .softwareUninstall(let app, let items):
             return ["--json", "software", "uninstall", app]
                 + (items.isEmpty ? [] : ["--items"] + items) + ["--apply", "--confirm", Self.uninstallPhrase, "--finder-auth"]
+        case .snapshots(let dates):
+            return ["--json", "snapshots"] + (dates.isEmpty ? [] : dates + ["--apply", "--confirm", Self.snapshotsPhrase])
         case .coreStatus(let offline): return ["--json", "core", "status"] + (offline ? ["--offline"] : [])
         case .doctor: return ["--json", "doctor"]
         }
@@ -47,6 +55,7 @@ public enum Command: Sendable, Hashable {
         case .software: return .seconds(180)
         case .softwareLeftovers: return .seconds(120)
         case .softwareUninstall: return .seconds(600)
+        case .snapshots: return .seconds(300)
         case .coreStatus, .doctor: return .seconds(120)
         }
     }
@@ -54,8 +63,9 @@ public enum Command: Sendable, Hashable {
     /// `clean` y `optimize` con `--apply`: lo único que modifica el Mac (I-06).
     public var isDestructive: Bool {
         switch self {
-        case .clean(let apply), .optimize(let apply): return apply
+        case .clean(let apply, _), .optimize(let apply, _): return apply
         case .softwareUninstall: return true
+        case .snapshots(let dates): return !dates.isEmpty
         default: return false
         }
     }
@@ -70,6 +80,7 @@ public enum Command: Sendable, Hashable {
         case .software: return "software"
         case .softwareLeftovers: return "software_leftovers"
         case .softwareUninstall: return "software_uninstall"
+        case .snapshots: return "snapshots"
         case .coreStatus: return "core_status"
         case .doctor: return "doctor"
         }

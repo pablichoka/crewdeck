@@ -70,6 +70,8 @@ public enum ResponseDecoder {
         // Desinstalar con algún resto fallido: informe parcial con salida 1 (contracts/v1.md §5.6).
         case 1:
             if case .softwareUninstall = command { return true }
+            // Alguna instantánea que no se dejó borrar: informe parcial con salida 1 (§5.7).
+            if case .snapshots = command { return command.isApply }
             return false
         // Desinstalar cancelado (SIGTERM = 143, SIGINT = 130): informe parcial de lo ya movido.
         case 130, 143:

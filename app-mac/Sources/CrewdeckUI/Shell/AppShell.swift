@@ -44,6 +44,22 @@ public final class ScreenModels {
         home.onNavigate = navigate
     }
 
+    /// Al abrir la app: deja cada sección cargada (lo guardado al instante y lo nuevo por detrás). Solo
+    /// vistas previas; lo más largo (analizar y limpiar) va al final. Sin Acceso al disco, solo la lista de apps.
+    public func preload() async {
+        home.onboarding.checkAccess()
+        cartografo.restoreLast()
+        barrendero.flow.restoreCached()
+        mecanico.flow.restoreCached()
+        guard home.onboarding.access != .denied else { return await mayordomo.autoload() }
+        async let apps: Void = mayordomo.autoload()
+        async let tasks: Void = mecanico.flow.autoload()
+        _ = await (apps, tasks)
+        async let disk: Void = cartografo.autoload()
+        async let clean: Void = barrendero.flow.autoload()
+        _ = await (disk, clean)
+    }
+
     /// ⌘R: repite la lectura de la pantalla actual.
     public func refresh(_ route: Route) async {
         switch route {
@@ -204,6 +220,8 @@ struct SidebarRow: View {
 public struct AppShell: View {
     @State private var route: Route
     @State private var models: ScreenModels
+    /// Solo la app real: pruebas y capturas cargan lo suyo.
+    private let preloads: Bool
 
     public init(runner: any CrewdeckRunning) {
         _route = State(initialValue: .home)
@@ -212,12 +230,14 @@ public struct AppShell: View {
         models.cartografo.moleCache = .live()
         models.cartografo.pathExists = { FileManager.default.fileExists(atPath: $0) }
         _models = State(initialValue: models)
+        preloads = true
     }
 
     /// Pruebas y capturas: mismos modelos ya cargados y ruta inicial elegida.
     public init(models: ScreenModels, route: Route) {
         _route = State(initialValue: route)
         _models = State(initialValue: models)
+        preloads = false
     }
 
     public var body: some View {
@@ -234,6 +254,7 @@ public struct AppShell: View {
         .background(Theme.background)
         .preferredColorScheme(.dark)
         .tint(route.accent)
+        .task { if preloads { await models.preload() } }
         .onAppear {
             let selection = $route
             models.bindNavigation { selection.wrappedValue = $0 }

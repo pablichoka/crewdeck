@@ -157,6 +157,19 @@ public final class MayordomoModel {
         await refresh()
     }
 
+    private var autoloaded = false
+
+    /// Una vez por sesión: la lista guardada al instante y la de ahora por detrás. No cuelga de la vista.
+    public func autoload() async {
+        guard !autoloaded else { return }
+        autoloaded = true
+        await Task {
+            let cached = self.report == nil && self.cache?.load(SoftwareReport.self, screen: .mayordomo) != nil
+            await self.loadIfNeeded()
+            if cached { await self.refresh() }
+        }.value
+    }
+
     /// El resultado guardado supera su caducidad: se avisa, no se vuelve a leer solo.
     public var isStale: Bool {
         guard let loadedAt else { return false }

@@ -39,6 +39,7 @@ struct ActionItemRow: View {
     private var locked: Bool { item.needsPrivileges || item.detail == detailNeedsPrivileges }
 
     private var detailText: String? {
+        if AdminTask.isOffered(item) { return ActionDetail.asksPasswordText }
         if locked { return ActionDetail.needsPrivilegesText }
         return ActionDetail.text(item.detail)
     }
@@ -104,7 +105,7 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(Theme.background)
-            .task { flow.restoreCached() }
+            .task { await flow.autoload() }
             .sheet(
                 isPresented: Binding(get: { flow.isConfirming }, set: { if !$0 { flow.dismissSheet() } })
             ) {
@@ -169,6 +170,10 @@ struct ActionFlowScreen<Preview: View, Result: View>: View {
                 Button(startLabel, action: onRefresh).buttonStyle(CrewButtonStyle(accent: accent))
             }
             .padding(.top, 4)
+        case .previewing where flow.preview != nil:
+            // Lo anterior sigue a la vista mientras se recalcula; aplicar espera a lo nuevo.
+            UpdatingLine(since: flow.since) { Task { await flow.cancelPreview() } }
+            preview
         case .previewing:
             TickingProgressPanel(
                 title: previewTitle, start: flow.since ?? Date(), estimate: previewEstimate, accent: accent,

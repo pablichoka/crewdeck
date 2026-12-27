@@ -6,6 +6,10 @@ import SwiftUI
 /// Cierre protegido (I-06): con una acción destructiva en marcha, cerrar pide confirmación.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let runner = CLIBridge()
+
+    func applicationWillTerminate(_ notification: Notification) { runner.cancelReads() }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         QuitGuard.shouldQuit(lock: .shared, confirm: Self.confirm) ? .terminateNow : .terminateCancel
     }
@@ -25,8 +29,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct CrewdeckApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    private let runner = CLIBridge()
-
     init() {
         Fonts.register()
     }
@@ -36,7 +38,7 @@ struct CrewdeckApp: App {
         // (`WindowSizing`, acotado al área visible de la pantalla); SwiftUI recuerda después el tamaño y la
         // posición que fije el usuario (`NSWindow Frame main`) y ese valor guardado manda sobre el inicial.
         Window("Crewdeck", id: "main") {
-            AppShell(runner: runner)
+            AppShell(runner: delegate.runner)
                 .frame(minWidth: WindowSizing.minimum.width, minHeight: WindowSizing.minimum.height)
                 .preferredColorScheme(.dark)
         }

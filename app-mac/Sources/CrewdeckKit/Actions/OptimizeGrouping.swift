@@ -3,12 +3,14 @@ import Foundation
 /// Textos de `detail` de `clean` y `optimize` (resultado previsto o real que da Mole).
 public enum ActionDetail {
     public static let needsPrivilegesText = "Pide administrador: se omite"
+    public static let asksPasswordText = "Te pedirá la contraseña"
 
     /// Un `detail` desconocido se muestra tal cual.
     public static func text(_ detail: String?) -> String? {
         guard let detail, !detail.isEmpty else { return nil }
         switch detail {
         case detailNeedsPrivileges: return needsPrivilegesText
+        case AdminTask.cancelled: return "Sin permiso: no se hizo"
         case "applied": return "Aplicada"
         case "unchanged": return "Sin cambios"
         case "skipped": return "Omitida"
@@ -29,7 +31,7 @@ public enum OptimizeGroupKind: CaseIterable, Sendable {
         case .unchanged: return "Sin cambios"
         case .skipped: return "Omitida"
         case .unavailable: return "No disponible"
-        case .needsPrivileges: return "Requiere permisos de administrador"
+        case .needsPrivileges: return "Con tu contraseña"
         case .other: return "Otras"
         }
     }

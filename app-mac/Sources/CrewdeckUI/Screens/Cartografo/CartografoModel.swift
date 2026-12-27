@@ -267,6 +267,23 @@ public final class CartografoModel {
         show(last.value)
     }
 
+    private var autoloaded = false
+
+    /// Una vez por sesión: la última carpeta guardada, o la personal si no hay nada; si lo guardado ha
+    /// caducado se reanaliza por detrás. Sin Acceso al disco no se lanza solo (macOS pediría permisos).
+    public func autoload() async {
+        restoreLast()
+        guard !autoloaded, onboarding?.access != .denied else { return }
+        autoloaded = true
+        await Task {
+            if let path = self.currentPath {
+                if self.isStale { await self.reanalyzeQuietly(path, forgetting: []) }
+            } else {
+                await self.analyzeHome()
+            }
+        }.value
+    }
+
     private func persist(_ path: String) {
         guard let cache, let analysis = analyses[path] else { return }
         cache.store(

@@ -16,6 +16,8 @@ public final class MedicoModel {
     }
 
     public let runner: any CrewdeckRunning
+    /// «Limpiar» lo purgable.
+    public let snapshots: SnapshotsFlow
     /// Caché de disco: pinta al instante el último informe al abrir (después se relee; es barato).
     @ObservationIgnored public var cache: ResultCache?
     public private(set) var status: Status?
@@ -34,6 +36,7 @@ public final class MedicoModel {
         sleep: @escaping @Sendable (Duration) async throws -> Void = MedicoModel.systemSleep
     ) {
         self.runner = runner
+        self.snapshots = SnapshotsFlow(runner: runner)
         self.sleep = sleep
     }
 

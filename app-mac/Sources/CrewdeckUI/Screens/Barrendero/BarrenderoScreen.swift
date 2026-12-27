@@ -15,7 +15,7 @@ public struct BarrenderoScreen: View {
     public var body: some View {
         ActionFlowScreen(
             route: .barrendero, flow: model.flow,
-            idleText: "Limpia todo lo que Mole propone (no se elige por categorías). Lo que pide administrador se omite.",
+            idleText: "Limpia todo lo que Mole propone (no se elige por categorías). Lo de sistema te pide la contraseña.",
             startLabel: "Revisar qué se puede limpiar",
             previewTitle: "Revisando qué se puede limpiar",
             previewEstimate: "Suele tardar 8 a 10 minutos.",
@@ -42,7 +42,7 @@ public struct BarrenderoScreen: View {
                     ForEach(report.items, id: \.id) { ActionItemRow(item: $0, isResult: false, accent: accent) }
                 }
                 if !model.flow.canApply {
-                    Text("Solo queda lo que pide administrador.")
+                    Text("Nada que limpiar ahora.")
                         .font(Typography.secondary).foregroundStyle(Theme.muted)
                 }
             }

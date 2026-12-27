@@ -32,18 +32,26 @@ public struct FixtureRunner: CrewdeckRunning {
         switch command {
         case .status: return "status"
         case .analyze: return "analyze"
-        case .clean(let apply): return apply ? "clean-applied" : "clean"
-        case .optimize(let apply): return apply ? "optimize-applied" : "optimize"
+        case .clean(let apply, _): return apply ? "clean-applied" : "clean"
+        case .optimize(let apply, _): return apply ? "optimize-applied" : "optimize"
         case .software: return "software"
         case .softwareLeftovers: return "software-leftovers"
         case .softwareUninstall: return "software-uninstall"
+        case .snapshots(let dates): return dates.isEmpty ? "snapshots" : "snapshots-applied"
         case .coreStatus: return "core-status"
         case .doctor: return "doctor"
         }
     }
 
     public func run<T: Decodable & Sendable>(_ command: Command, as type: T.Type) async throws -> Outcome<T> {
-        let name = overrides[command] ?? Self.fileName(for: command)
+        // Las muestras no distinguen qué tareas de administrador se pidieron.
+        let key: Command =
+            switch command {
+            case .clean(let apply, _): .clean(apply: apply)
+            case .optimize(let apply, _): .optimize(apply: apply)
+            default: command
+            }
+        let name = overrides[key] ?? Self.fileName(for: command)
         let json = directory.appendingPathComponent(name + ".json")
         guard let stdout = try? Data(contentsOf: json) else {
             throw BridgeError.launchFailed("falta la muestra \(json.path)")

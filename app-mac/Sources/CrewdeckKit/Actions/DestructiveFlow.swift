@@ -8,10 +8,10 @@ public final class DestructiveFlow {
     public enum Helper: Sendable {
         case clean, optimize
 
-        public func command(apply: Bool) -> Command {
+        public func command(apply: Bool, admin: [String] = []) -> Command {
             switch self {
-            case .clean: return .clean(apply: apply)
-            case .optimize: return .optimize(apply: apply)
+            case .clean: return .clean(apply: apply, admin: admin)
+            case .optimize: return .optimize(apply: apply, admin: admin)
             }
         }
 
@@ -60,8 +60,8 @@ public final class DestructiveFlow {
     public var applyItems: [ActionItem] {
         guard let preview else { return [] }
         switch helper {
-        case .clean: return preview.items.filter { $0.status == .pending && !$0.needsPrivileges }
-        case .optimize: return preview.items.filter { OptimizeGrouping.kind(of: $0) == .willApply }
+        case .clean: return preview.items.filter { $0.status == .pending && (!$0.needsPrivileges || AdminTask.isOffered($0)) }
+        case .optimize: return preview.items.filter { OptimizeGrouping.kind(of: $0) == .willApply || AdminTask.isOffered($0) }
         }
     }
 
@@ -76,6 +76,18 @@ public final class DestructiveFlow {
     }
 
     // MARK: Lectura
+
+    private var autoloaded = false
+
+    /// Una vez por sesión (al abrir la app o al entrar en la sección): pinta lo guardado y calcula la vista
+    /// previa sin que nadie pulse nada. La tarea no cuelga de la vista: cambiar de sección no la corta.
+    public func autoload() async {
+        restoreCached()
+        guard !autoloaded else { return }
+        autoloaded = true
+        guard phase == .idle || previewFromCache else { return }
+        await Task { await self.loadPreview() }.value
+    }
 
     /// Al abrir la pantalla: muestra la última vista previa guardada, sin lanzar nada. No sirve para aplicar.
     public func restoreCached() {
@@ -142,7 +154,7 @@ public final class DestructiveFlow {
         since = now()
         error = nil
         notice = nil
-        let command = helper.command(apply: true)
+        let command = helper.command(apply: true, admin: applyItems.filter(AdminTask.isOffered).map(\.id))
         do {
             let outcome = try await runner.run(command, as: ActionReport.self)
             report = outcome.data
