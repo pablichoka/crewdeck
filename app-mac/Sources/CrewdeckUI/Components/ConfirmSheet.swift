@@ -13,7 +13,7 @@ public struct ConfirmSheet: View {
     public static func choice(for key: Key) -> Choice { .cancel }
     /// Botón con el foco al abrir la hoja.
     public static let initialFocus: Choice = .cancel
-    public static let width: CGFloat = 520
+    public static let width: CGFloat = 560
 
     let summary: ConfirmSummary
     let accent: Color
@@ -83,10 +83,10 @@ public struct ConfirmSheet: View {
     }
 
     /// Alto máximo de la lista; se corta en fila entera y el resto se resume en «+N más».
-    static let listBudget: CGFloat = 240
+    static let listBudget: CGFloat = 270
     static let moreHeight: CGFloat = 24
 
-    private static func rowHeight(_ row: ConfirmSummary.Row) -> CGFloat { row.detail == nil ? 30 : 44 }
+    private static func rowHeight(_ row: ConfirmSummary.Row) -> CGFloat { row.detail == nil ? 34 : 50 }
 
     /// Filas que caben enteras en `listBudget` (con hueco para el indicador si queda alguna fuera).
     static func visibleCount(_ rows: [ConfirmSummary.Row]) -> Int {

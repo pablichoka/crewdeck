@@ -16,7 +16,7 @@ public struct CrewButtonStyle: ButtonStyle {
             .font(Typography.ui(13, semibold: true))
             .foregroundStyle(destructive ? Color.black : Theme.text)
             .padding(.horizontal, 12)
-            .frame(height: 28)
+            .frame(height: 32)
             .background(destructive ? Theme.danger : (configuration.isPressed ? Theme.border : Theme.surface2))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(destructive ? Theme.danger : accent, lineWidth: 1))
             .clipShape(RoundedRectangle(cornerRadius: 6))

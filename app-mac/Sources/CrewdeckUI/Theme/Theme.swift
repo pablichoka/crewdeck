@@ -19,9 +19,9 @@ public enum Theme {
     public static let surface2 = Color(hex: 0x14141A)
     public static let border = Color(hex: 0x26262E)
     public static let text = Color(hex: 0xFFFFFF)
-    public static let muted = Color(hex: 0x9A9AA5)
+    public static let muted = Color(hex: 0xBABAC4)
     /// Solo texto de 18 pt o más, o no esencial (atajos, decoración).
-    public static let faint = Color(hex: 0x6B6B76)
+    public static let faint = Color(hex: 0x91919C)
 
     // Acentos: global y uno por ayudante
     public static let green = Color(hex: 0x39FF14)
@@ -65,15 +65,21 @@ public enum Typography {
     public static let familyUI = "Chakra Petch"
     public static let familyMono = "JetBrains Mono"
 
+    /// Las vistas piden el tamaño nominal; aquí se agranda lo pequeño para que se lea en un Mac
+    /// (11 → 13,5; 13 → 15,5; 14 → 16,5). De 22 en adelante no cambia.
+    public static func scaled(_ size: CGFloat) -> CGFloat {
+        size < 16 ? max(size + 2.5, 13.5) : size < 22 ? size + 2 : size
+    }
+
     public static func ui(_ size: CGFloat, semibold: Bool = false) -> Font {
-        .custom(familyUI, size: size).weight(semibold ? .semibold : .regular)
+        .custom(familyUI, size: scaled(size)).weight(semibold ? .semibold : .medium)
     }
 
     public static func mono(_ size: CGFloat, semibold: Bool = false) -> Font {
-        .custom(familyMono, size: size).weight(semibold ? .semibold : .regular)
+        .custom(familyMono, size: scaled(size)).weight(semibold ? .semibold : .medium)
     }
 
-    /// Título de inicio 40 pt; título de pantalla 24; texto 14; secundario 13; etiquetas y cifras 11 a 12,5.
+    /// Nominales: título de inicio 40; título de pantalla 24; texto 14; secundario 13; etiquetas y cifras 11 a 12,5.
     public static let homeTitle = ui(40, semibold: true)
     public static let screenTitle = ui(24, semibold: true)
     public static let body = ui(14)

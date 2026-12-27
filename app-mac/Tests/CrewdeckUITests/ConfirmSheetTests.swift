@@ -30,7 +30,7 @@ import Testing
         let summary = ConfirmSummary.clean(FixturePreview.clean, previewAt: Date(), now: Date())
         let rows = summary.rows
         let shown = ConfirmSheet.visibleCount(rows)
-        let heights = rows.map { $0.detail == nil ? CGFloat(30) : 44 }
+        let heights = rows.map { $0.detail == nil ? CGFloat(34) : 50 }
         let used = heights.prefix(shown).reduce(0, +)
         if shown < rows.count {
             #expect(used + ConfirmSheet.moreHeight <= ConfirmSheet.listBudget)
