@@ -5,20 +5,21 @@
 //! (`do shell script … with administrator privileges`). Nada de lo que el usuario puede escribir
 //! (Mole, configuración, argumentos) llega a ejecutarse como root, y Crewdeck no ve la contraseña.
 
+use crate::backend::mole::run_captured;
 use crate::contract::{ActionItem, ActionReport, ItemStatus, Mode};
 use crate::error::Error;
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 /// `detail` de lo que no se hizo porque el usuario cerró el diálogo.
 pub const CANCELLED: &str = "admin_cancelled";
 
 /// Tareas de `optimize` que Crewdeck sabe hacer como root.
-const OPTIMIZE: [&str; 5] = [
+const OPTIMIZE: [&str; 4] = [
     "network_optimization",
     "network_stack_optimize",
     "disk_permissions_repair",
     "spotlight_index_optimize",
-    "periodic_maintenance",
 ];
 /// La sección «System» de `clean`.
 const SYSTEM: &str = "system";
@@ -30,7 +31,6 @@ fn label(id: &str) -> &str {
         "network_stack_optimize" => "Network Stack Refresh",
         "disk_permissions_repair" => "Permission Repair",
         "spotlight_index_optimize" => "Spotlight Optimization",
-        "periodic_maintenance" => "Periodic Maintenance",
         other => other,
     }
 }
@@ -54,13 +54,16 @@ pub fn validate(command: &str, ids: &[String], apply: bool) -> Result<(), Error>
     }
 }
 
+/// Imprime el tamaño de cada fichero que casa.
+const MEASURE: &str = "-exec /usr/bin/stat -f %z {} \\;";
+
 /// Borrados de sistema: carpetas fijas de `root`, solo ficheros (sin seguir enlaces) de más de
 /// 7 días. Los mismos sitios y antigüedades que la sección «System» de Mole, sin `com.apple.*`.
 fn system_finds(root: &str, action: &str) -> String {
     let sweep = |dir: &str, depth: u8, names: &str| {
         format!(
             "[ -d '{root}{dir}' ] && /usr/bin/find -x '{root}{dir}' -maxdepth {depth} -type f {names} \
-             ! -path '*/com.apple.*' -mtime +7 -exec /usr/bin/stat -f %z {{}} \\; {action} 2>/dev/null"
+             ! -path '*/com.apple.*' -mtime +7 {action} 2>/dev/null"
         )
     };
     [
@@ -86,12 +89,17 @@ const SUM: &str = "/usr/bin/awk '{s+=$1} END {printf \"%.0f\", s}'";
 fn script(ids: &[String], uid: u32, root: &str) -> String {
     let mut s = String::from(
         "run() { id=\"$1\"; shift; if out=$(\"$@\" 2>&1); then echo \"@$id ok\"; \
-         else echo \"@$id fail $(echo \"$out\" | tail -n 1)\"; fi; }\n",
+         else echo \"@$id fail $(echo \"$out\" | /usr/bin/tail -n 1)\"; fi; }\n",
     );
     for id in ids {
         let step = match id.as_str() {
+            // Lo liberado es la diferencia: lo que no se dejó borrar no cuenta.
             SYSTEM => format!(
-                "echo \"@system ok $({{\n{}\n}} | {SUM})\"",
+                "left() {{\n{}\n}}\nbefore=$(left | {SUM})\n{}\nafter=$(left | {SUM})\n\
+                 if [ \"$after\" != 0 ] && [ \"$after\" = \"$before\" ]; \
+                 then echo '@system fail no se pudo borrar'; \
+                 else echo \"@system ok $((before > after ? before - after : 0))\"; fi",
+                system_finds(root, MEASURE),
                 system_finds(root, "-delete")
             ),
             "network_optimization" => format!(
@@ -104,7 +112,6 @@ fn script(ids: &[String], uid: u32, root: &str) -> String {
                 format!("run {id} /usr/sbin/diskutil resetUserPermissions / {uid}")
             }
             "spotlight_index_optimize" => format!("run {id} /usr/bin/mdutil -E /"),
-            "periodic_maintenance" => format!("run {id} /usr/sbin/periodic daily weekly monthly"),
             _ => continue,
         };
         s.push_str(&step);
@@ -115,7 +122,7 @@ fn script(ids: &[String], uid: u32, root: &str) -> String {
 
 /// Lo que el usuario puede ver sin ser administrador: una cota inferior de lo que se borraría.
 fn system_bytes(root: &str) -> Option<u64> {
-    let script = format!("{{\n{}\n}} | {SUM}", system_finds(root, ""));
+    let script = format!("{{\n{}\n}} | {SUM}", system_finds(root, MEASURE));
     let out = Command::new("/bin/sh")
         .args(["-c", &script])
         .stdin(Stdio::null())
@@ -134,13 +141,19 @@ const DIALOG: &str = r#"on run argv
     end timeout
 end run"#;
 
+/// Tope del diálogo y de las órdenes. La app le suma este margen a su vigilante (`Command.swift`).
+const DIALOG_LIMIT: Duration = Duration::from_secs(930);
+
 /// `Ok(None)`: el usuario canceló.
+///
+/// Con `run_captured`, si llega SIGTERM o SIGINT (la app corta) o se agota el tope, `osascript` muere
+/// con `crewdeck`: un diálogo sin contestar ya no puede ejecutar nada después.
 fn as_admin(script: &str, prompt: &str) -> Result<Option<String>, String> {
-    let out = Command::new("/usr/bin/osascript")
-        .args(["-e", DIALOG, script, prompt])
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("osascript: {e}"))?;
+    let mut cmd = Command::new("/usr/bin/osascript");
+    cmd.args(["-e", DIALOG, script, prompt]);
+    // El error de `run_captured` repite el guion entero: no sirve como `detail`.
+    let out = run_captured(cmd, DIALOG_LIMIT)
+        .map_err(|_| "el diálogo de administrador no respondió".to_string())?;
     if out.status.success() {
         return Ok(Some(String::from_utf8_lossy(&out.stdout).into_owned()));
     }
@@ -265,6 +278,8 @@ mod tests {
     fn only_listed_tasks_are_accepted() {
         assert!(validate("clean", &ids(&["system; rm -rf /"]), true).is_err());
         assert!(validate("optimize", &ids(&["system"]), true).is_err());
+        // `periodic` ejecuta guiones de `/usr/local/etc/periodic`: no se corre como root.
+        assert!(validate("optimize", &ids(&["periodic_maintenance"]), true).is_err());
         assert!(validate("clean", &ids(&["system"]), false).is_err());
         assert!(validate("clean", &[], false).is_ok());
     }
@@ -353,6 +368,25 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "@system ok 4");
         assert!(!gone.exists() && kept_apple.exists() && kept_out.exists());
         assert!(caches.join("new.cache").exists());
+
+        // Lo que no se deja borrar no cuenta como liberado.
+        let locked = caches.join("ro");
+        std::fs::create_dir_all(&locked).unwrap();
+        old(&locked.join("d.cache"));
+        let mode = |m| {
+            std::fs::set_permissions(&locked, std::os::unix::fs::PermissionsExt::from_mode(m))
+                .unwrap()
+        };
+        mode(0o555);
+        let out = Command::new("/bin/sh")
+            .args(["-c", &script(&ids(&["system"]), 501, root_str)])
+            .output()
+            .unwrap();
+        mode(0o755);
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "@system fail no se pudo borrar"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 }

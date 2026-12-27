@@ -50,8 +50,9 @@ public enum Command: Sendable, Hashable {
         switch self {
         case .status: return .seconds(90)
         case .analyze: return .seconds(660)
-        case .clean: return .seconds(1260)
-        case .optimize: return .seconds(660)
+        // Con tareas de administrador hay que sumar el tope del diálogo (930 s, `privileged.rs`).
+        case .clean(_, let admin): return .seconds(admin.isEmpty ? 1260 : 2190)
+        case .optimize(_, let admin): return .seconds(admin.isEmpty ? 660 : 1590)
         case .software: return .seconds(180)
         case .softwareLeftovers: return .seconds(120)
         case .softwareUninstall: return .seconds(600)

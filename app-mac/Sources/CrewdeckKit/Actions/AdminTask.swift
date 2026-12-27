@@ -5,7 +5,7 @@ public enum AdminTask {
 
     static let ids: Set<String> = [
         "system", "network_optimization", "network_stack_optimize", "disk_permissions_repair",
-        "spotlight_index_optimize", "periodic_maintenance",
+        "spotlight_index_optimize",
     ]
 
     /// Se hará si el usuario da permiso: pendiente, pide administrador y Crewdeck sabe hacerlo.

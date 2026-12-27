@@ -182,6 +182,9 @@ import Testing
         #expect(Command.clean(apply: true).isDestructive && Command.optimize(apply: true).isDestructive)
         #expect(!Command.clean(apply: false).isDestructive && !Command.software.isDestructive)
         #expect(Command.clean(apply: false).watchdog == .seconds(1260))
+        // Con diálogo de contraseña, el vigilante espera más que él: si no, correría tras darlo por fallido.
+        #expect(Command.clean(apply: true, admin: ["system"]).watchdog == .seconds(2190))
+        #expect(Command.optimize(apply: true, admin: ["spotlight_index_optimize"]).watchdog == .seconds(1590))
         #expect(Command.status.watchdog == .seconds(90))
         #expect(Command.analyze(path: nil).watchdog == .seconds(660))
     }
