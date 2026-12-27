@@ -71,6 +71,7 @@ public struct Disk: Codable, Sendable, Equatable {
     public let device: String?
     public let totalBytes: Int
     public let freeBytes: Int
+    public let purgeableBytes: Int?
     public let fstype: String?
     public let external: Bool?
 }

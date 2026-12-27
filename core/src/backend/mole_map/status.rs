@@ -159,6 +159,41 @@ fn map_hardware(hw: Option<RawHardware>) -> Hardware {
     }
 }
 
+/// Por debajo de esto la diferencia es ruido entre dos lecturas, no espacio purgable.
+const PURGEABLE_MIN: u64 = 100_000_000;
+
+/// Mole da para el disco de arranque el «disponible» de Finder, que suma lo purgable. Se sustituye
+/// por lo libre de verdad (`probe`, por punto de montaje) y la diferencia se informa aparte.
+pub fn apply_real_free(status: &mut Status, probe: &dyn Fn(&str) -> Option<u64>) {
+    for d in &mut status.disks {
+        if let Some(real) = probe(&d.mount) {
+            d.purgeable_bytes = d
+                .free_bytes
+                .checked_sub(real)
+                .filter(|p| *p >= PURGEABLE_MIN);
+            d.free_bytes = real;
+        }
+    }
+}
+
+/// Bytes libres para un usuario normal según el sistema de ficheros (lo mismo que `df`).
+pub fn real_free_bytes(mount: &str) -> Option<u64> {
+    let path = std::ffi::CString::new(mount).ok()?;
+    #[cfg(target_os = "macos")]
+    // SAFETY: `path` es una cadena C válida y `s` un `statfs` propio que la llamada rellena.
+    unsafe {
+        let mut s: libc::statfs = std::mem::zeroed();
+        (libc::statfs(path.as_ptr(), &mut s) == 0).then(|| s.f_bavail * u64::from(s.f_bsize))
+    }
+    #[cfg(not(target_os = "macos"))]
+    // SAFETY: igual que arriba con `statvfs`.
+    unsafe {
+        let mut s: libc::statvfs = std::mem::zeroed();
+        #[allow(clippy::unnecessary_cast)]
+        (libc::statvfs(path.as_ptr(), &mut s) == 0).then(|| s.f_bavail as u64 * s.f_frsize as u64)
+    }
+}
+
 pub fn map(stdout: &[u8]) -> Result<Status, Error> {
     let raw: Raw = serde_json::from_slice(stdout).map_err(|e| {
         Error::BackendFailed(format!(
@@ -212,6 +247,7 @@ pub fn map(stdout: &[u8]) -> Result<Status, Error> {
                 device: text(d.device),
                 total_bytes: d.total,
                 free_bytes: d.total.saturating_sub(d.used),
+                purgeable_bytes: None,
                 fstype: text(d.fstype),
                 external: d.external,
             })

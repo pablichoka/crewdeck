@@ -398,7 +398,9 @@ fn path_arg(path: &Path) -> PathBuf {
 pub fn status_json(mo: &Path, shim_dir: &Path) -> Result<Status, Error> {
     let mut cmd = mole_command(mo, shim_dir);
     cmd.args(["status", "--json"]);
-    status::map(&run_ok(cmd, TIMEOUT_STATUS)?)
+    let mut s = status::map(&run_ok(cmd, TIMEOUT_STATUS)?)?;
+    status::apply_real_free(&mut s, &status::real_free_bytes);
+    Ok(s)
 }
 
 pub fn analyze_json(mo: &Path, shim_dir: &Path, path: &Path) -> Result<Analyze, Error> {

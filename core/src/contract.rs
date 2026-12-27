@@ -200,7 +200,11 @@ pub struct Disk {
     pub mount: String,
     pub device: Option<String>,
     pub total_bytes: u64,
+    /// Libre ahora mismo (`statfs`), sin contar lo purgable.
     pub free_bytes: u64,
+    /// Lo que macOS contaría además como disponible (Finder) y liberaría solo si le hace falta.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purgeable_bytes: Option<u64>,
     pub fstype: Option<String>,
     pub external: Option<bool>,
 }

@@ -586,3 +586,19 @@ fn action_rejects_a_report_that_is_not_the_one_requested() {
         Mode::Applied,
     ));
 }
+
+#[test]
+fn real_free_space_replaces_finders_number_and_reports_the_purgeable_part() {
+    let mut s = status::map(&mac("status-json")).unwrap();
+    let finder = s.disks[0].free_bytes;
+    status::apply_real_free(&mut s, &|_| Some(finder - 200_000_000_000));
+    assert_eq!(s.disks[0].free_bytes, finder - 200_000_000_000);
+    assert_eq!(s.disks[0].purgeable_bytes, Some(200_000_000_000));
+    // Ruido entre lecturas, o sin lectura: no hay purgable que contar.
+    let real = s.disks[0].free_bytes;
+    status::apply_real_free(&mut s, &|_| Some(real - 1_000));
+    assert_eq!(s.disks[0].purgeable_bytes, None);
+    status::apply_real_free(&mut s, &|_| None);
+    assert_eq!(s.disks[0].free_bytes, real - 1_000);
+    assert!(status::real_free_bytes("/").is_some_and(|b| b > 0));
+}

@@ -44,6 +44,7 @@ fn linux_status() -> Status {
             device: Some("/dev/vda1".into()),
             total_bytes: 977896124416,
             free_bytes: 858850787328,
+            purgeable_bytes: None,
             fstype: Some("ext4".into()),
             external: Some(false),
         }],
