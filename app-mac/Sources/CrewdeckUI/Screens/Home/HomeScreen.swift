@@ -2,7 +2,7 @@ import CrewdeckKit
 import SwiftUI
 
 /// Inicio, variante B «Cubierta» (3.6): «¿Qué necesitas?» y cinco tarjetas en rejilla 3 + 2; cada una lleva
-/// siempre el neón de su sección y el comando que ejecuta.
+/// siempre el neón de su sección; el comando que ejecuta sale al pasar el cursor.
 public struct HomeScreen: View {
     @Bindable private var model: HomeModel
 
@@ -15,11 +15,18 @@ public struct HomeScreen: View {
     public var body: some View {
         ScreenScroll {
             VStack(alignment: .leading, spacing: 0) {
-                Text(Route.home.summary)
-                    .font(Typography.homeTitle)
-                    .foregroundStyle(Theme.text)
-                Text("Elige un ayudante. Nada se borra sin una vista previa y tu confirmación.")
-                    .font(Typography.ui(15))
+                HStack(spacing: 10) {
+                    Text(Route.home.summary)
+                        .font(Typography.homeTitle)
+                        .foregroundStyle(Theme.text)
+                    Spacer()
+                    molePill
+                    IconButton(title: "Guía de primer arranque", symbol: "questionmark", accent: Theme.muted) {
+                        model.showOnboarding = true
+                    }
+                }
+                Label("Nada se borra sin confirmar", systemImage: "checkmark.shield")
+                    .font(Typography.body)
                     .foregroundStyle(Theme.muted)
                     .padding(.top, 6)
                     .padding(.bottom, 24)
@@ -27,7 +34,6 @@ public struct HomeScreen: View {
                     DiskAccessNotice(model: model.onboarding).padding(.bottom, 18)
                 }
                 grid
-                footer.padding(.top, 18)
             }
             .padding(.horizontal, 48)
             .padding(.vertical, 40)
@@ -54,30 +60,28 @@ public struct HomeScreen: View {
                 .padding(.leading, (width + Self.gap) / 2)
             }
         }
-        .frame(minHeight: 2 * 250 + Self.gap, maxHeight: 2 * 250 + Self.gap)
+        .frame(minHeight: 2 * 264 + Self.gap, maxHeight: 2 * 264 + Self.gap)
     }
 
     private func card(_ route: Route, width: CGFloat) -> some View {
         HelperCard(route: route) { model.open(route) }
-            .frame(width: width, height: 250)
+            .frame(width: width, height: 264)
     }
 
-    // MARK: Pie y avisos
+    // MARK: Estado de Mole
 
-    private var footer: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(model.moleReady ? Theme.ok : Theme.warning)
-                .frame(width: 8, height: 8)
-                .opacity(model.core == nil ? 0 : 1)
-            if let line = model.moleLine {
-                Text(line).font(Typography.mono(11.5)).foregroundStyle(Theme.muted)
-            } else if let error = model.coreError {
-                Text(error.message).font(Typography.mono(11.5)).foregroundStyle(Theme.warning)
+    @ViewBuilder private var molePill: some View {
+        if model.core != nil || model.coreError != nil {
+            HStack(spacing: 8) {
+                Circle().fill(model.moleReady ? Theme.ok : Theme.warning).frame(width: 8, height: 8)
+                Text(model.core?.installed.map { "Mole \($0.moleVersion)" } ?? "Falta Mole")
+                    .font(Typography.mono(11.5))
+                    .foregroundStyle(model.moleReady ? Theme.muted : Theme.warning)
             }
-            Spacer()
-            Button("Guía de primer arranque") { model.showOnboarding = true }
-                .buttonStyle(CrewButtonStyle(accent: Theme.muted))
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border, lineWidth: 1))
+            .tip(model.moleLine ?? model.coreError?.message ?? "")
         }
     }
 }
@@ -104,11 +108,10 @@ struct HelperCard: View {
                 Text(route.summary)
                     .font(Typography.body)
                     .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
-                Spacer(minLength: 8)
-                Text("crewdeck \(route.command ?? "")")
-                    .font(Typography.mono(11.5))
-                    .foregroundStyle(route.accent)
+                Spacer(minLength: 0)
             }
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -123,6 +126,7 @@ struct HelperCard: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .help("crewdeck \(route.command ?? "")")
         .accessibilityLabel("\(route.title). \(route.summary)")
     }
 }
